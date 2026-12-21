@@ -1,5 +1,17 @@
 # OpenVampArena release operations
 
+## GitHub release notes
+
+Keep the official website link immediately below the summary in every release, including patch updates. Use this opening when creating or regenerating a draft.
+
+```markdown
+Vamp Arena, Classic Arena and Race for Windows and Linux (x64). OpenArena assets are included.
+
+[Official website](https://openvamparena.95-156-225-8.sslip.io/)
+```
+
+Before publishing, check the link in the rendered preview. After publication, verify it on the release page. For Steam chat, share https://github.com/s0ckage/OpenVampArena/releases/latest so the link follows the current stable release.
+
 ## Authority and recovery
 
 The project owner is the only publisher. The offline Ed25519 root authenticates narrowly delegated keys, policy updates and the one-time compatibility envelope. The launcher embeds the public key. Each platform release generates a temporary signing key in memory. The root certificate binds project, repository, version, platform and public key. Discard the signing key after packaging. Never sign a key supplied by a build job.
