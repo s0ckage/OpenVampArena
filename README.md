@@ -2,7 +2,9 @@
 
 Standalone multiplayer FPS for Windows and Linux. Play Vamp Arena, Classic Arena or Race.
 
-[Downloads](https://github.com/s0ckage/OpenVampArena/releases)
+## Website
+
+[OpenVampArena website](https://openvamparena.95-156-225-8.sslip.io/) · [Downloads](https://github.com/s0ckage/OpenVampArena/releases)
 
 ## Install the game
 
