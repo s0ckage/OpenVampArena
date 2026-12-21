@@ -1,0 +1,4 @@
+# Preserve the byte sequences recorded in the media receipts.
+*.json -text whitespace=cr-at-eol
+*.py -text whitespace=cr-at-eol
+*.shader -text whitespace=cr-at-eol

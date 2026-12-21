@@ -1,0 +1,11 @@
+Acknowledgement
+
+Mino (MinoMino) and the minqlx contributors inspired the private !myperm
+command and aspects of the server administration and community tooling.
+https://github.com/MinoMino/minqlx
+https://github.com/MinoMino/minqlx-plugins/blob/master/permission.py
+Upstream plugin copyright (C) 2015 Mino, GNU GPL version 3 or later.
+
+The OVA session permissions and command are independently implemented.
+This acknowledgement does not relicense either project or distribute
+the upstream plugin.

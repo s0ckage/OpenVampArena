@@ -1,0 +1,50 @@
+{
+  "openarena-085-data_0.8.5split.orig.tar.bz2": {
+    "sha256": "3e75fe284217c1c670c6232db5929a0dd02bef4df6e63276495b1cfa2a483c0b",
+    "bytes": 107517351,
+    "url": "https://deb.debian.org/debian/pool/main/o/openarena-085-data/openarena-085-data_0.8.5split.orig.tar.bz2",
+    "metadata": "openarena-085-data_0.8.5split-17.dsc"
+  },
+  "openarena-088-data_0.8.8.orig.tar.bz2": {
+    "sha256": "66db4a12ed575f4fee8eb2171acdd925c105e3b49570a12baf99968d13d302f0",
+    "bytes": 189161133,
+    "url": "https://deb.debian.org/debian/pool/main/o/openarena-088-data/openarena-088-data_0.8.8.orig.tar.bz2",
+    "metadata": "openarena-088-data_0.8.8-17.dsc"
+  },
+  "openarena-data_0.8.5split.orig.tar.bz2": {
+    "sha256": "66c7bcf44022ce96331c15718e7145d5367aa23bff95e2fce7abfc844ae6e588",
+    "bytes": 91071346,
+    "url": "https://deb.debian.org/debian/pool/main/o/openarena-data/openarena-data_0.8.5split.orig.tar.bz2",
+    "metadata": "openarena-data_0.8.5split-17.dsc"
+  },
+  "openarena-maps_0.8.5split.orig.tar.bz2": {
+    "sha256": "f9922a8e080e5f1de3e190deb355f50f8ca1700dcbe28aab88be07e6a45dea60",
+    "bytes": 41711739,
+    "url": "https://deb.debian.org/debian/pool/main/o/openarena-maps/openarena-maps_0.8.5split.orig.tar.bz2",
+    "metadata": "openarena-maps_0.8.5split-17.dsc"
+  },
+  "openarena-misc_0.8.5split.orig.tar.bz2": {
+    "sha256": "ba65afb212c6909e974b32d9f0b2696e33c579bf63e44e1d9320c7b183f00c6c",
+    "bytes": 37021328,
+    "url": "https://deb.debian.org/debian/pool/main/o/openarena-misc/openarena-misc_0.8.5split.orig.tar.bz2",
+    "metadata": "openarena-misc_0.8.5split-17.dsc"
+  },
+  "openarena-players-mature_0.8.5split.orig.tar.bz2": {
+    "sha256": "791a2cb1c906d2a62c116b4c423cdcb4261bd62ceee49e944ec5ff89bc4118a5",
+    "bytes": 46036321,
+    "url": "https://deb.debian.org/debian/pool/main/o/openarena-players-mature/openarena-players-mature_0.8.5split.orig.tar.bz2",
+    "metadata": "openarena-players-mature_0.8.5split-17.dsc"
+  },
+  "openarena-players_0.8.5split.orig.tar.bz2": {
+    "sha256": "7e443d7171414ae97514209e2512388d616dafbaadfdcf63204821491ffcb5c6",
+    "bytes": 104856904,
+    "url": "https://deb.debian.org/debian/pool/main/o/openarena-players/openarena-players_0.8.5split.orig.tar.bz2",
+    "metadata": "openarena-players_0.8.5split-17.dsc"
+  },
+  "openarena-textures_0.8.5split.orig.tar.bz2": {
+    "sha256": "40229bb6852675e29684817af80b66a839c89b7062043ff3df5f3f420846bb0a",
+    "bytes": 449360566,
+    "url": "https://deb.debian.org/debian/pool/main/o/openarena-textures/openarena-textures_0.8.5split.orig.tar.bz2",
+    "metadata": "openarena-textures_0.8.5split-17.dsc"
+  }
+}

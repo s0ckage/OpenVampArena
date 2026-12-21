@@ -1,0 +1,168 @@
+{
+  "scope": "Verified OpenArena Taunt 2 model and source-lineage changes from the private 0.9.8.6 stage",
+  "packages": {
+    "zzz_ova_ayumi_taunts.pk3": {
+      "base_sha256": "92f0d3109964f2f96104f248631a407065a3dff06f87fee1d006d96f9636b656",
+      "candidate_sha256": "33309b1960cc01b148b9337af015f52ec80a269e4613d4c5f7223eb2d3eff1c2",
+      "member_order_preserved": true,
+      "other_member_bytes_preserved": true,
+      "provenance_member": "ova/taunts/ayumi-source.json",
+      "models": {
+        "models/players/ayumi/upper_taunt.md3": {
+          "input_sha256": "10058994fbd51c8bab71f004b340c621895e6e3ae2ce4e0cc3e27606760a0149",
+          "sha256": "71521cc3e33eb833b1121d73b813be1b2a645dde7add6d4048959551542e6c83",
+          "recipe": "tools/ova/repair_oa_offensive.py:ayumi"
+        }
+      }
+    },
+    "zzz_ova_beret_taunts.pk3": {
+      "base_sha256": "29cc3c84390aefb931e4eb2985620c2ea4e6c23ef0335f39bff41687a4e8da92",
+      "candidate_sha256": "79b34f06f4c496f0f970dc3e579203190f1c8edbcb8e8a34577615788d64b9f0",
+      "member_order_preserved": true,
+      "other_member_bytes_preserved": true,
+      "provenance_member": "ova/taunts/beret-source.json",
+      "models": {
+        "models/players/beret/upper_taunt.md3": {
+          "input_sha256": "d658e762bdb5cc9f09d96c7b76402b0fc17aa72f600d176e9c836f81bb6c0a49",
+          "sha256": "ac9a227907e8087f0aa9f147f4d119f4d2491709f4adf96622a6191cc68db76a",
+          "recipe": "tools/ova/repair_oa_offensive.py:beret"
+        }
+      }
+    },
+    "zzz_ova_liz_taunts.pk3": {
+      "base_sha256": "5565b1f8d1f05a4efd86753a37623fb7106382c97f55e919e5b1a0252f38f255",
+      "candidate_sha256": "24293aa664b5d1486aabea32d1e69b1e9a2c58c8a52f232829eba2dcc3dd48c2",
+      "member_order_preserved": true,
+      "other_member_bytes_preserved": true,
+      "provenance_member": "ova/taunts/liz-source.json",
+      "models": {
+        "models/players/liz/upper_taunt.md3": {
+          "input_sha256": "e51180a6401f95eb35d7c46bd6676299dea023a19c85ad731ac98a927ed9bf34",
+          "sha256": "f57946b367e78a2af3bb6a46017b9d3bc5ed20529757f2128549289c12684074",
+          "recipe": "tools/ova/repair_oa_offensive.py:liz"
+        }
+      }
+    },
+    "zzz_ova_major_taunts.pk3": {
+      "base_sha256": "482315346c4242e763b5747a3376459c1f48f01eacc129d2f4e099bfb17338c0",
+      "candidate_sha256": "557df4325d95168339e9692334142c7b9ab3bafc858062a77a2ec2c787b9a937",
+      "member_order_preserved": true,
+      "other_member_bytes_preserved": true,
+      "provenance_member": "ova/taunts/major-source.json",
+      "models": {
+        "models/players/major/upper_taunt.md3": {
+          "input_sha256": "3381dcedac73e87e69db86dadd13e558ee2ec035dce26fffc0e664d417b81601",
+          "sha256": "8356a709c3d868dbd32b1c9e5738d06625ab4a2205c6c3548e56b679f4c4701a",
+          "recipe": "tools/ova/repair_oa_offensive.py:major"
+        }
+      }
+    },
+    "zzz_ova_oa_player_hq.pk3": {
+      "base_sha256": "6a07b56f9df0c20dfcaf89e40d335edc5ad0f1f1fd55dc3a6e814a35fa38f214",
+      "candidate_sha256": "67b568fa32db46a09236d46bea2edcf9b73493543b69d3634c33d31e7fb96be4",
+      "member_order_preserved": true,
+      "other_member_bytes_preserved": true,
+      "provenance_member": "ova-oa-player-hq.json",
+      "models": {
+        "models/players/liz/upper_taunt_hq.md3": {
+          "input_sha256": "0e2b643aa62f0305b0437084329794e56225c60285ebf1a4a8214096266c0af5",
+          "sha256": "26ef18cd204f504b0d636e2018a09ebf5fb319e94c0a307af9e11bf08daf29d9",
+          "recipe": "tools/ova/repair_oa_offensive.py:liz"
+        },
+        "models/players/major/upper_taunt_hq.md3": {
+          "input_sha256": "f00410dc7c5eebe2c523e140d7f2eb4707927ab468c33f959f0f0914d669e675",
+          "sha256": "676a65a98e9fe81c5fbc5544174b614090a144219abb2d95e663ec7eb891e2dd",
+          "recipe": "tools/ova/repair_oa_offensive.py:major"
+        },
+        "models/players/ayumi/upper_taunt_hq.md3": {
+          "input_sha256": "77766288f943310f83707e929b57e1d45395a73930416c67f9567d752f01dc35",
+          "sha256": "e821312babbdaee20b6dbd4c6b8f4d424a9ef0f9b3cd856189ce06514cbd0d6f",
+          "recipe": "tools/ova/repair_oa_offensive.py:ayumi"
+        },
+        "models/players/beret/upper_taunt_hq.md3": {
+          "input_sha256": "f20401541f3ca3e70bf2573f498858174a923345c45d8e08f3d0e98acd863981",
+          "sha256": "3f08977915239bbe07609c90f5cfb1715cc795e212d97373e6c101208e96fdb7",
+          "recipe": "tools/ova/repair_oa_offensive.py:beret"
+        },
+        "models/players/sergei/upper_taunt_hq.md3": {
+          "input_sha256": "160dce45efa541922407cc2619fc591ac37fbb80d2988576a8497aafc54b819f",
+          "sha256": "35fec5f68abccdcd6180ec059c2eaba002661bddd743a5b5100c5de0c4752e8e",
+          "recipe": "tools/ova/repair_oa_offensive.py:sergei"
+        }
+      }
+    },
+    "zzz_ova_player_reduced_lods.pk3": {
+      "base_sha256": "1aa495f1a93ea3ee24016f2b763cbccde4078180f5f20742a11b84d0037b366c",
+      "candidate_sha256": "0948d248d196e3ee3a95384feae2ee8654ea3ac622660ee38bd9a87709f4c8fc",
+      "member_order_preserved": true,
+      "other_member_bytes_preserved": true,
+      "provenance_member": "ova/player-stock-lods.json",
+      "models": {
+        "ova/player-lods/models/players/liz/upper_taunt_1.md3": {
+          "input_sha256": "6e232d5b3182d08541e17af70c6692b1e5ac87138f4f218dee872be07023c1c2",
+          "sha256": "711e85271c450cdb04f69f2db9477d438582071fbfc60dce438d6c7e4e5215e2",
+          "recipe": "tools/ova/repair_oa_offensive.py:liz"
+        },
+        "ova/player-lods/models/players/liz/upper_taunt_2.md3": {
+          "input_sha256": "64936c4769240a56302782cc3746305c470fdad85379eb0ec13c0b0a8ab8e5d5",
+          "sha256": "375a0be8d4b474b4093233400c6a40424ae8b90103d1b9c6cdb7e63f212d84f1",
+          "recipe": "tools/ova/repair_oa_offensive.py:liz"
+        },
+        "ova/player-lods/models/players/major/upper_taunt_1.md3": {
+          "input_sha256": "49944feda000af898e55e362ffcdff838b61c714335da9bd9e1988c4b5d11069",
+          "sha256": "6fc26b51d77e52507801aeaf462e40c2c1153b9ee572e9e09705c5bfe4a47e63",
+          "recipe": "tools/ova/repair_oa_offensive.py:major"
+        },
+        "ova/player-lods/models/players/major/upper_taunt_2.md3": {
+          "input_sha256": "77b0764e78fe47ea3a21c46dca46587c16d7290eccd84884f6caae4358b46bcb",
+          "sha256": "22e9343527be4069855638d7a503cfb51c6c895b2e9721c5bad23668ddc5b9e8",
+          "recipe": "tools/ova/repair_oa_offensive.py:major"
+        },
+        "ova/player-lods/models/players/ayumi/upper_taunt_1.md3": {
+          "input_sha256": "9081bce1392e88bbd3efcf8cab2efd4333aaf714738bf2b86bddd2b6eecf4bcc",
+          "sha256": "85d37c21d6651ef5567337f376c19577d82731abc5ab1337dbf5d9d6f5802433",
+          "recipe": "tools/ova/repair_oa_offensive.py:ayumi"
+        },
+        "ova/player-lods/models/players/ayumi/upper_taunt_2.md3": {
+          "input_sha256": "01bef2717cc15ddf68ae6d286e15de433ae294766ef2d8298ec98fd30a001a6f",
+          "sha256": "e9aa26e730717bd09f5262d010049f9a89daa04108654392507254de873f5226",
+          "recipe": "tools/ova/repair_oa_offensive.py:ayumi"
+        },
+        "ova/player-lods/models/players/beret/upper_taunt_1.md3": {
+          "input_sha256": "49a2dff27d8f65632fb249979c374ebb60c61c17d181cbc72c16286f891f0f48",
+          "sha256": "d867bac9500ad2608552bd630dfec3c3972a82ed5aa43af6969d120863249f93",
+          "recipe": "tools/ova/repair_oa_offensive.py:beret"
+        },
+        "ova/player-lods/models/players/beret/upper_taunt_2.md3": {
+          "input_sha256": "8850e958d89de729ab1baee70298bb6187b1cc41e6ed082dc6992d4bfa0d9146",
+          "sha256": "d1d2673b824555b97cbb99db43819ffd818e41ff9a60da73584743e9a803b2c1",
+          "recipe": "tools/ova/repair_oa_offensive.py:beret"
+        }
+      }
+    },
+    "zzz_ova_sergei_taunts.pk3": {
+      "base_sha256": "f28883f2245959ad1d8f86bdfa568b24f76c9c7270a8a6411b1da6e6ee346c40",
+      "candidate_sha256": "19177067c3318277a0bcb2912881f918659d674165f69f271d3c16a619dadc11",
+      "member_order_preserved": true,
+      "other_member_bytes_preserved": true,
+      "provenance_member": "ova/taunts/sergei-source.json",
+      "models": {
+        "models/players/sergei/upper_taunt.md3": {
+          "input_sha256": "66ba473e5e4d6e99ff9532400c591374c2f33225345293f2a27f950e57de37a3",
+          "sha256": "df1e59fea7c509347cc7893d16b3f60828d171a8736694d968a97b2faaa73414",
+          "recipe": "tools/ova/repair_oa_offensive.py:sergei"
+        },
+        "models/players/sergei/upper_taunt_1.md3": {
+          "input_sha256": "cc95c92752acd3184f39e53970ce2b7aeb349da164b6d205991b3feb4ea02f8f",
+          "sha256": "a1d0080ebc8a4f6caa73f519331d22ce5f767ec19de0c0b14ed4886239d68a01",
+          "recipe": "tools/ova/repair_oa_offensive.py:sergei"
+        },
+        "models/players/sergei/upper_taunt_2.md3": {
+          "input_sha256": "871f0c7272af63c0eeda73af5a66bbe69c4c8bba59fbba94f194c78bf0d846a4",
+          "sha256": "e5c0523d02fc3dd063c693666b02cf3f53cdb59610d56b74a33b04ad99abd6fa",
+          "recipe": "tools/ova/repair_oa_offensive.py:sergei"
+        }
+      }
+    }
+  }
+}

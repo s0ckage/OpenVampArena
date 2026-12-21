@@ -1,0 +1,22 @@
+# 0.9.8.5 license and asset review
+
+| Material | Evidence and disposition |
+| --- | --- |
+| Quake3e and OVA native engine | Root COPYING.txt and source file notices. Distribute the corresponding source, build and installation scripts and retained notices alongside each shipped build. Confirm exact third-party inputs and platform libraries. [Quake3e](https://github.com/ec-/Quake3e) · [GPL v2 text](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html) |
+| GAME, CGAME, UI and Map Generator | Preserve `gamecode/LICENSE`, per-file notices and `tools/ova/mapgen/LICENSE.txt`. Pair each shipped QVM and generated map with its actual recipe and source inputs. |
+| Libraries | Ogg, Vorbis, OpenAL headers and their notices are in the source. Record versions and build provenance for linked libcurl, SDL, zlib/minizip, JPEG and package-provided OpenAL Soft and supporting libraries. The historical Windows package carries an OpenAL Soft source archive. Check each actual shipped file and its corresponding source before Steam distribution. |
+| OpenArena content | Historical packages carry OpenArena notices. Broad distribution requires mapping maps, shaders, models, animations, skins and sounds to each original or derived source and applicable notice. The Major MD3 reference is listed in the asset catalog as OpenArena-derived. Independently trace the preferred editable sources for each derived model and animation. [OpenArena projects](https://github.com/orgs/OpenArena/repositories) |
+| Project and author-supplied content | The package notices record owner authorisation for the title track and private owner-test authorisation for MG1 Race maps. Verify the track's underlying rights chain, author permissions and preferred sources for model, texture and animation inputs. Private permission for MG1 does not establish wider redistribution rights. |
+| OVA Architecture v2 | The handover documents identify newly authored geometry and textures. The original checksums were verified for all imported layout, module and material files. Obtain explicit distribution terms and attribution for these attached inputs and the resulting maps before including them in a public release. |
+| OVA branding | The replacement graphics are original geometric OVA artwork. Source and output hashes are tracked with the gamecode assets. The catalogue stores stock asset paths; stock textures remain in the local installation. |
+| Steam App 282440 | Keep archives, models, textures, sounds, derivative caches and stock maps local to the user's installation and profile. Maintain existing local support and check each returned public package against its allowlist and private-content exclusion fingerprints. |
+| GeoIP | Verify the bundled database against `gamecode/assets/geoip/SOURCE.json` and retain the license and attribution. |
+| Steamworks | Valve warns that copyleft licenses including GPL can conflict with the SDK. Its public SDK agreement limits redistribution to the designated redistributables in object form. A module boundary or dynamic loading still requires review of the combination and distribution terms. Record the exact agreements for the project and establish the necessary permissions from the relevant copyright holders before shipping an SDK-linked build. [Valve guidance on open source](https://partner.steamgames.com/doc/sdk/uploading/distributing_opensource) [Steamworks SDK Access Agreement](https://partner.steamgames.com/documentation/sdk_access_agreement) [GNU FAQ on GPL combinations](https://www.gnu.org/licenses/gpl-faq.html#GPLIncompatibleLibs) |
+
+The tracked source, predecessor package notices and recorded origins provide evidence for this review. Steam approval remains open pending complete per-asset rights, editable sources, dependency receipts and the SDK/distribution review.
+
+## Verified items in the private client stages
+
+The Windows stage carries `OpenAL64.dll`, the OpenAL Soft 1.25.2 source archive, its provenance record, `COPYING` and the PFFFT notice. Its optional Python runtime has a separate `tools/ova/python/LICENSE.txt`. Audit the CPython build and bundled native dependencies, including their exact sources and notices, when preparing a distribution package.
+
+The Linux stage uses the system OpenAL library and has no accompanying OpenAL Soft source copy. The shared historical notice lists the Windows OpenAL packaging without stating the platform scope. Use platform-specific notices for the final archives. Include the matching build dependency inventory with the client and dedicated files.

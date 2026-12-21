@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "release": "2026-10",
+  "source": "https://download.db-ip.com/free/dbip-country-lite-2026-10.csv.gz",
+  "sourceSha256": "097426b8ddae89157d444a59ac1847e873f7943c32d52becc4371c8b0273af80",
+  "uncompressedMd5": "4c77817b3a3397de2b871257670f9687",
+  "uncompressedSha1": "c8ad1dfe98cb29bcacd82a5c3ec361c880e5bb59",
+  "officialChecksumsVerified": true,
+  "license": "CC-BY-4.0",
+  "attribution": "IP Geolocation by DB-IP",
+  "attributionUrl": "https://db-ip.com",
+  "ipv4Records": 362122,
+  "output": "ova_ipv4.bin",
+  "outputSha256": "cb3d700ae5a70111ae3997b27f2a6189158c25deb76cdf585ce51fbb1fc9530f",
+  "limitations": "Country estimate only; VPN/proxy/mobile routing may be inaccurate; IPv6 and missing data return Unknown."
+}

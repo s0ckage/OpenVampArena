@@ -1,0 +1,87 @@
+{
+  "source": "3826f6c8fb3117245cf6a90c1c178ad353146e4c",
+  "scope": "Local Store candidate inventory. Complete frame and submission review remain pending.",
+  "providers": [
+    "OpenArena stock archives with pinned originals",
+    "OVA gamecode",
+    "OVA CC0 Race maps"
+  ],
+  "capture_settings": {
+    "asset_mode": "oa",
+    "renderer": "vulkan",
+    "network": "offline",
+    "hud": false,
+    "view_weapon": false
+  },
+  "logo": {
+    "file": "OpenVampArena-Logo.png",
+    "runtime_path": "gfx/openvamparena/ui/final/header-logo.png",
+    "sha256": "415fe7262d7741192b3cb3c02f8ed8924ba5d93c8444bd344353b99076578a1e",
+    "evidence": [
+      "media-provenance-77c55088.json",
+      "owner-distribution-grant-0.9.8.6.json"
+    ]
+  },
+  "captures": [
+    {
+      "label": "vamp-courtyard",
+      "game": "ova_competitive",
+      "map": "oa_dm1",
+      "output": "vamp-courtyard.jpg",
+      "pixels": [
+        1920,
+        1080
+      ],
+      "sha256": "0eb96c813063e63c900ab4f2ad48d5285811688052afccf4b2645c6c7873c0c6",
+      "state": "candidate"
+    },
+    {
+      "label": "vamp-arena",
+      "game": "ova_competitive",
+      "map": "oa_dm3",
+      "output": "vamp-arena.jpg",
+      "pixels": [
+        1920,
+        1080
+      ],
+      "sha256": "49a32000116de3ce829ba616562ad31e485ec939a9024165470cd49290ae39f8",
+      "state": "candidate"
+    },
+    {
+      "label": "classic-corridor",
+      "game": "ql_vanilla",
+      "map": "oa_dm5",
+      "output": "classic-corridor.jpg",
+      "pixels": [
+        1920,
+        1080
+      ],
+      "sha256": "3d0c430a69f73f27b69c0bc198d474ab3afa6aaa1bc93e7283fc13d55ee78cdb",
+      "state": "candidate"
+    },
+    {
+      "label": "classic-arena",
+      "game": "ql_vanilla",
+      "map": "oa_dm6",
+      "output": "classic-arena.jpg",
+      "pixels": [
+        1920,
+        1080
+      ],
+      "sha256": "e0a026ab25168c2a72c8ba4b010e8a2ff21641c7f0bfb4ab8e0d2a7ed25851af",
+      "state": "candidate"
+    },
+    {
+      "label": "race-course",
+      "game": "race",
+      "map": "ova_race_circuit",
+      "output": "race-course.jpg",
+      "pixels": [
+        1920,
+        1080
+      ],
+      "sha256": "f232518cebf8c9941ed847b61e64d1aa28984c6674e4ce8c8ce94e9c8f926fc3",
+      "state": "candidate"
+    }
+  ]
+}

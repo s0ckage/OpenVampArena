@@ -1,0 +1,24 @@
+{
+  "baseline": "fff31a63a7540f63db612682beccda8f362c44ce",
+  "tool": "tools/ova/repair_angelyss_coat.py",
+  "sourceRigSha256": "0e5c4dc43d25a25a9e00c4cf730b06a132983e7dafa04a8a40bbd15ab27e8617",
+  "stagedArchive": "angelyss-lod1-coat-repaired-integrated-taunts.pk3",
+  "archiveSha256": "7fbb2b8cf3765d05c34e47652bb07e340aa0ca525b7b17e441ffe3f151691225",
+  "stockMd3Sha256": "386b81a1a7a4128e4b1c13ee403ba49a98be5d49c7211bf29f04a76ea867630f",
+  "onlyChangedMember": "models/players/angelyss/lower_1.ovat",
+  "oldAtlasSha256": "a9223420538df981f877a64cc119c73c5a86e962bf834d31eac0be853fa63227",
+  "newAtlasSha256": "e2d4935770d7f66a817c24185826de261e46de05b9cfb62441cedb295881a848",
+  "changedOffensiveFrames": [
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100
+  ],
+  "combinedNekoArchiveSha256": "9fcc2abf50a91ceae833bf5fab2baec4cca5530ee35ae185544014c3706f80d7",
+  "sameDecodedAtlasAsVisualQa": true,
+  "sameBoundsAsOriginal": true
+}

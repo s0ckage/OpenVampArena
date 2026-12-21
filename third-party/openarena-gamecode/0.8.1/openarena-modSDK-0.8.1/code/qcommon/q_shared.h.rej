@@ -1,0 +1,37 @@
+***************
+*** 26,42 ****
+  // q_shared.h -- included first by ALL program modules.
+  // A user mod should never modify this file
+  
+- #define Q3_VERSION            "ioQ3 1.33"
+  #ifndef SVN_VERSION
+    #define SVN_VERSION Q3_VERSION
+  #endif
+- #define CLIENT_WINDOW_TITLE   "icculus.org/quake3"
+- #define CLIENT_WINDOW_ICON    "ioq3"
+- #define CONSOLE_WINDOW_TITLE  "icculus.org/quake3 console"
+- #define CONSOLE_WINDOW_ICON   "ioq3 console"
+  // 1.32 released 7-10-2002
+  
+- #define BASEGAME              "baseq3"
+  
+  #define MAX_TEAMNAME 32
+  
+--- 26,42 ----
+  // q_shared.h -- included first by ALL program modules.
+  // A user mod should never modify this file
+  
++ #define Q3_VERSION            "ioQ3 1.33+oa"
+  #ifndef SVN_VERSION
+    #define SVN_VERSION Q3_VERSION
+  #endif
++ #define CLIENT_WINDOW_TITLE   "OpenArena"
++ #define CLIENT_WINDOW_ICON    "OpenArena"
++ #define CONSOLE_WINDOW_TITLE  "OpenArena console"
++ #define CONSOLE_WINDOW_ICON   "OpenArena console"
+  // 1.32 released 7-10-2002
+  
++ #define BASEGAME              "baseoa"
+  
+  #define MAX_TEAMNAME 32
+  

@@ -1,0 +1,77 @@
+{
+  "source": "04_Machine_Gun.blend",
+  "sha256": "e259be73d08a90d7df0e8081399ca638cf3d88e208edf4bb05cf8c22bc6ff6a1",
+  "lods": [
+    {
+      "surfaces": 12,
+      "vertices": 6604,
+      "triangles": 4418,
+      "bounds": [
+        [
+          -6.53125,
+          -2.5,
+          -3.359375
+        ],
+        [
+          21.28125,
+          2.5,
+          7.1875
+        ]
+      ]
+    },
+    {
+      "surfaces": 12,
+      "vertices": 6008,
+      "triangles": 3350,
+      "bounds": [
+        [
+          -6.53125,
+          -2.5,
+          -3.359375
+        ],
+        [
+          21.28125,
+          2.5,
+          7.171875
+        ]
+      ]
+    },
+    {
+      "surfaces": 12,
+      "vertices": 4974,
+      "triangles": 2760,
+      "bounds": [
+        [
+          -6.515625,
+          -2.484375,
+          -3.359375
+        ],
+        [
+          21.28125,
+          2.484375,
+          7.171875
+        ]
+      ]
+    }
+  ],
+  "muzzle": [
+    21.419999999999998,
+    0.0,
+    2.6774999999999998
+  ],
+  "atlas_size": 1024,
+  "edge_mask_texels": 107598,
+  "front": "A-Octagonal",
+  "hidden_carry_sight_triangles": 2,
+  "masterSha256": "e259be73d08a90d7df0e8081399ca638cf3d88e208edf4bb05cf8c22bc6ff6a1",
+  "previousMasterSha256": "a506c0a8bff7188f731f10480f83820c9edaaa9a687902d837a11482f9e17129",
+  "files": {
+    "models/ova/weapons/machinegun.md3": "067996489e237db47dfe8a3981ed9c99ff5865b9fd1e349cab77f9152f0f85ca",
+    "models/ova/weapons/machinegun_1.md3": "c0933f63321363416b19a474e45624a1f305cbf8f6b6402733f5020a15abeed4",
+    "models/ova/weapons/machinegun_2.md3": "ed02ae2c683069a546cfe8c5dc8d6fc565d9aaf9b58db9d413c484a46920285b",
+    "models/ova/weapons/machinegun_baked.tga": "59002944f67eda40070258f8b52e5ffb7ba361b4a0a68bd72917077b642d7efb",
+    "models/ova/weapons/machinegun_normal.png": "8bc64a69ef376fdbc8442d16fb9ac7e6ce5b0d1b2ba3d8ee70c643f88505ab77",
+    "models/ova/weapons/machinegun_pbr.png": "d920d1329606a9ffa05cdf5a72972b9928c4784829a05840e1f157332b13435f",
+    "models/ova/weapons/machinegun_specular.png": "4143dda548ceec2fc6f62792d5316980c077acf7585e746a22076a2b48c9a052"
+  }
+}

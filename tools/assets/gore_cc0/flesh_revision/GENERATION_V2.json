@@ -1,0 +1,10 @@
+{
+  "generator": "Built-in image_gen",
+  "date": "2026-10-12",
+  "input": "flesh_albedo.png",
+  "output": "flesh_albedo_v2.png",
+  "purpose": "User-authorized OVA Gore2 flesh readability correction; existing UV layout and MD3 geometry retained.",
+  "prompt": "Style-transfer edit of the existing flesh UV albedo: keep irregular folds and edge-to-edge material; replace near-black regions with medium blood red, crimson and muted rosy red; limited dark red creases and localized pink-red cut fibers; differentiate fibrous interior from smoother wet surfaces within the same tile; readable at 512px, opaque, neutral diffuse albedo without directional shadows or baked ambient occlusion. No models or isolated anatomical objects, no fullbright.",
+  "conversion": "RGBA 512px Lanczos/TGA using existing generator; no additional creative pixel editing.",
+  "limits": "Generated image contains some wet highlights. Seam continuity, dark-map readability and human visual acceptance require runtime review. Generated texture is not attributed to upstream CC0 creators. Public release license review remains separate."
+}

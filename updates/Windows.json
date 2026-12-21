@@ -1,0 +1,19 @@
+{
+  "expires": 1800464942,
+  "issued": 1797872942,
+  "key": "",
+  "platform": "Windows",
+  "project": "OpenVampArena",
+  "release": "",
+  "repo": "s0ckage/OpenVampArena",
+  "revoked": [],
+  "sequence": 1,
+  "signature": "3f361e0096b1b15120eb40306165964571ce0cf2a17e3dee0d688771ef652bfc387e91886bd508d6fdce55c8e405f9c4affcab3762978b4ac6d62a8181ff430c",
+  "type": "release-policy-v1",
+  "version": [
+    0,
+    9,
+    9,
+    1
+  ]
+}

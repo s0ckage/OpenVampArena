@@ -1,0 +1,10 @@
+{
+  "generator": "Built-in image_gen",
+  "date": "2026-10-06",
+  "purpose": "User-authorized original OVA flesh material and airborne blood sprite; no external game assets used.",
+  "prompts": {
+    "texture": "Create a production game texture for OpenVampArena, a fictional arcade arena shooter. Square seamless diffuse albedo texture of irregular dark crimson wet fleshy organic material for small non-anatomical gib meshes. Entire image is material edge-to-edge, no isolated object, no person, no body parts, no bones, no letters, no border. Deep blood red and dark burgundy, subtle muscle-like fibers, uneven folds, restrained tiny wet highlights, clear medium-scale detail readable on small low-poly objects. Realistic material detail with bold arcade readability, not pink or purple, not candy or plastic, no white fat. Neutral even lighting, no cast shadows or baked directional highlights, no scene. Intended as UV texture, not a rendered illustration.",
+    "blood": "Create one isolated blood spray particle sprite for a fictional arcade arena shooter, with genuine transparent background. A compact irregular mid-air burst of deep red blood liquid: clearly separated tiny droplets and a few short fluid ribbons around a sparse central splash, much empty transparent space between droplets. Three-dimensional wet liquid feel but arcade readable silhouette. Saturated dark crimson/red, restrained highlights, no pink, magenta, orange fire, smoke or fog. No large opaque disk, no cloud, no ground, no body parts, no humans, no text or border. All droplets entirely inside image with generous transparent margin. Neutral lighting. Game VFX alpha sprite, square composition, strong center with asymmetric outward motion."
+  },
+  "status": "Generated candidate images. Integration and runtime visual acceptance pending. Generated media is documented separately from upstream CC0 assets; no unsupported third-party CC0 attribution."
+}

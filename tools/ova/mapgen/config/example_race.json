@@ -1,0 +1,13 @@
+{
+  "mode": "race",
+  "parameters": {
+    "difficulty": "flow",
+    "length": 16384,
+    "open_percent": 20,
+    "seed": 932180159,
+    "theme": "auto",
+    "variation": 50,
+    "devices": "mixed",
+    "start_pad": "auto"
+  }
+}

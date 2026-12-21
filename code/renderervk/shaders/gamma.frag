@@ -1,0 +1,157 @@
+#version 450
+
+layout(set = 0, binding = 0) uniform sampler2D texture0;
+
+layout(push_constant) uniform PostEffects {
+	int grade;
+	int sharpen;
+	int toneMap;
+	int cinemaStrength;
+} effects;
+
+layout(location = 0) in vec2 frag_tex_coord;
+
+layout(location = 0) out vec4 out_color;
+
+layout(constant_id = 0) const float gamma = 1.0;
+layout(constant_id = 1) const float obScale = 2.0;
+layout(constant_id = 2) const float greyscale = 0.0;
+//
+layout(constant_id = 7) const int ditherMode = 0; // 0 - disabled, 1 - ordered
+layout(constant_id = 8) const int depth_r = 255;
+layout(constant_id = 9) const int depth_g = 255;
+layout(constant_id = 10) const int depth_b = 255;
+layout(constant_id = 11) const float sceneContrast = 1.0;
+
+const vec3 sRGB = { 0.2126, 0.7152, 0.0722 };
+
+const int bayerSize = 8;
+const float bayerMatrix[bayerSize * bayerSize] = {
+	0,  32, 8,  40, 2,  34, 10, 42,
+	48, 16, 56, 24, 50, 18, 58, 26,
+	12, 44, 4,  36, 14, 46, 6,  38,
+	60, 28, 52, 20, 62, 30, 54, 22,
+	3,  35, 11, 43, 1,  33, 9,  41,
+	51, 19, 59, 27, 49, 17, 57, 25,
+	15, 47, 7,  39, 13, 45, 5,  37,
+	63, 31, 55, 23, 61, 29, 53, 21
+};
+
+float threshold() {
+	ivec2 coordDenormalized = ivec2(gl_FragCoord.xy);
+	ivec2 bayerCoord = coordDenormalized % bayerSize;
+	float bayerSample = bayerMatrix[bayerCoord.x + bayerCoord.y * bayerSize];
+	float threshold = (bayerSample + 0.5) / float(bayerSize * bayerSize);
+	return threshold;
+}
+
+vec3 dither(vec3 color) {
+	ivec3 depth = ivec3(depth_r, depth_g, depth_b);
+	vec3 cDenormalized = color * depth;
+	vec3 cLow = floor(cDenormalized);
+	vec3 cFractional = cDenormalized - cLow;
+	vec3 cDithered = cLow + step(threshold(), cFractional);
+	return cDithered / depth;
+}
+
+// Use the same contrast-limited cross filter as the GL2 scene pass.
+vec3 adaptiveSharpen(vec3 center) {
+	vec3 north = textureOffset(texture0, frag_tex_coord, ivec2(0, -1)).rgb;
+	vec3 south = textureOffset(texture0, frag_tex_coord, ivec2(0, 1)).rgb;
+	vec3 east = textureOffset(texture0, frag_tex_coord, ivec2(1, 0)).rgb;
+	vec3 west = textureOffset(texture0, frag_tex_coord, ivec2(-1, 0)).rgb;
+	vec3 minimum = min(center, min(min(north, south), min(east, west)));
+	vec3 maximum = max(center, max(max(north, south), max(east, west)));
+	float peak = dot(maximum, sRGB);
+	float contrast = (peak - dot(minimum, sRGB)) / (peak + 0.12);
+	float strength = 0.28 * (1.0 - smoothstep(0.2, 0.7, contrast));
+	vec3 average = (north + south + east + west) * 0.25;
+	return clamp(center + (center - average) * strength * (float(effects.sharpen) * 0.01), minimum, maximum);
+}
+
+// Compress chroma where it dominates the image while retaining luma.
+vec3 filmChroma(vec3 color, float luminance, float amount) {
+    float peak = max(color.r,max(color.g,color.b));
+    float low = min(color.r,min(color.g,color.b));
+    float vivid = smoothstep(0.12,0.52,peak-low);
+    float light = smoothstep(0.06,0.32,peak);
+    return mix(color,vec3(luminance),amount*vivid*light);
+}
+vec3 cinemaGrade(vec3 color, float strength) {
+	float y = dot(color, sRGB);
+	float tone = clamp(y, 0.0, 1.0);
+	float shadows = (1.0 - smoothstep(0.12, 0.50, tone)) * smoothstep(0.015, 0.14, tone);
+	float warmth = smoothstep(0.22, 0.68, tone) * (1.0 - smoothstep(0.76, 1.05, tone));
+	vec3 graded = filmChroma(color,y,0.48);
+	graded *= vec3(1.0 - 0.14 * shadows + 0.20 * warmth, 1.0 + 0.04 * warmth,
+	               1.0 + 0.17 * shadows - 0.16 * warmth);
+	graded += vec3(0.18 * tone * (tone - 0.35) * (1.0 - tone));
+	return mix(color, max(graded, 0.0), strength);
+}
+
+vec3 technicolorGrade(vec3 color, float strength) {
+	float y = dot(color, sRGB);
+	float tone = clamp(y, 0.0, 1.0);
+	float reserve = 1.0 - smoothstep(0.58, 1.05, max(max(color.r, color.g), color.b));
+	vec3 balanced = vec3(dot(color, vec3(1.12, -0.045, -0.075)),
+	                     dot(color, vec3(-0.042, 1.082, -0.040)),
+	                     dot(color, vec3(-0.032, -0.052, 1.084)));
+    float cool = (1.0 - smoothstep(0.18, 0.62, tone)) * smoothstep(0.01, 0.12, tone);
+    float warm = smoothstep(0.22, 0.68, tone) * (1.0 - smoothstep(0.80, 1.10, tone));
+    vec3 graded = filmChroma(mix(color,balanced,0.74 * reserve),y,0.40);
+    graded *= vec3(1.0 - 0.12 * cool + 0.18 * warm,
+                   1.0 + 0.04 * cool + 0.028 * warm,
+                   1.0 + 0.24 * cool - 0.14 * warm);
+    graded += vec3(0.35 * tone * (tone - 0.38) * (1.0 - tone));
+	return mix(color, max(graded, 0.0), strength);
+}
+
+void main() {
+	vec3 base = max(texture(texture0, frag_tex_coord).rgb, vec3(0.0));
+	if ( effects.sharpen != 0 ) {
+		base = adaptiveSharpen(base);
+	}
+	if ( effects.grade == 4 ) {
+		base = technicolorGrade(base, float(effects.cinemaStrength) * 0.01);
+	} else if ( effects.grade == 3 ) {
+		base = cinemaGrade(base, float(effects.cinemaStrength) * 0.01);
+	} else if ( effects.grade != 0 ) {
+		float direction = effects.grade == 1 ? 1.0 : -1.0;
+		float tint = direction * 0.13 / (1.0 + dot(base, sRGB));
+		base *= vec3(1.0 + tint, 1.0, 1.0 - tint);
+	}
+
+	if ( greyscale == 1 )
+	{
+		base = vec3(dot(base, sRGB));
+	}
+	else if ( greyscale != 0 )
+	{
+		vec3 luma = vec3(dot(base, sRGB));
+		base = mix(base, luma, greyscale);
+	}
+
+	if ( gamma != 1.0 )
+	{
+		out_color = vec4(pow(max(base, vec3(0.0)), vec3(gamma)) * obScale, 1);
+	}
+	else
+	{
+		out_color = vec4(base * obScale, 1);
+	}
+
+	if ( effects.toneMap != 0 ) {
+		const float knee = 0.72;
+		const float shoulder = 1.0 - knee;
+		float peak = max(out_color.r, max(out_color.g, out_color.b));
+		if ( peak > knee ) {
+			float compressedPeak = 1.0 - shoulder * shoulder / (peak - knee + shoulder);
+			out_color.rgb *= compressedPeak / peak;
+		}
+	}
+
+	if (sceneContrast != 1.0) out_color.rgb = mix(vec3(0.5),out_color.rgb,sceneContrast);
+	if ( ditherMode == 1 ) {
+		out_color.rgb = dither(out_color.rgb);
+	}
+}

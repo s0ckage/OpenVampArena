@@ -1,0 +1,138 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+/* One short-lived scene ribbon per visible missile. The adjacent quads share
+ * vertices and color at every seam. No particles, lights or simulation state. */
+#define OVA_FIRE_TRAIL_MAX_SEGMENTS 7
+
+typedef struct {
+    trajectory_t path;
+    int entityNum, updatedAt, endTime;
+    float scale;
+    qboolean active, grenade, stopped;
+} ovaFireTrail_t;
+
+#define OVA_FIRE_TRAIL_CAPACITY 48
+static ovaFireTrail_t fireTrails[OVA_FIRE_TRAIL_CAPACITY];
+
+void CG_ClearFireMissileTrails(void) {
+    memset(fireTrails, 0, sizeof(fireTrails));
+}
+
+static void CG_TrackFireMissileTrail(centity_t *ent, qboolean grenade, int impact) {
+    ovaFireTrail_t *trail = NULL, *oldest = &fireTrails[0];
+    int i;
+    for (i = 0; i < (int)(sizeof(fireTrails)/sizeof(fireTrails[0])); ++i) {
+        ovaFireTrail_t *candidate = &fireTrails[i];
+        if (candidate->active && candidate->entityNum == ent->currentState.number &&
+            candidate->path.trTime == ent->currentState.pos.trTime &&
+            DistanceSquared(candidate->path.trBase, ent->currentState.pos.trBase) < 0.01f) {
+            trail = candidate;
+            break;
+        }
+        if (!candidate->active || (oldest->active && candidate->updatedAt < oldest->updatedAt))
+            oldest = candidate;
+    }
+    if (!trail) {
+        trail = oldest;
+        trail->path = ent->currentState.pos;
+        trail->entityNum = ent->currentState.number;
+        trail->grenade = grenade;
+        trail->scale = CG_RaceActorVisualScale(CG_MissileOwner(ent));
+        trail->active = qtrue;
+    }
+    trail->updatedAt = cg.time;
+    trail->stopped = impact > 0 && impact <= cg.time;
+    trail->endTime = trail->stopped ? impact : cg.time;
+}
+
+static void CG_DrawFireMissileTrail(const ovaFireTrail_t *trail, float opacity) {
+    const trajectory_t *path = &trail->path;
+    const qboolean grenade = trail->grenade;
+    const int impact = trail->stopped ? trail->endTime : 0;
+    vec3_t positions[OVA_FIRE_TRAIL_MAX_SEGMENTS + 1], across, previousAcross, velocity;
+    polyVert_t sides[OVA_FIRE_TRAIL_MAX_SEGMENTS + 1][2], quads[OVA_FIRE_TRAIL_MAX_SEGMENTS][4];
+    qboolean dry[OVA_FIRE_TRAIL_MAX_SEGMENTS + 1];
+    float scale, speed, radius;
+    int first, last, segments, duration, count = 0, i, j;
+
+    scale = trail->scale;
+    BG_EvaluateTrajectoryDelta(path, trail->endTime, velocity);
+    speed = VectorLength(velocity);
+    duration = grenade ? 610 : 550;
+    if (speed > 1.0f)
+        duration = MIN(duration, (int)((grenade ? 325000.0f : 505000.0f) * scale / speed));
+    if (!OVA_FireMissileTrailWindow(cg.time, path->trTime, impact, duration, &first, &last))
+        return;
+
+    segments = MIN(grenade ? OVA_FIRE_TRAIL_MAX_SEGMENTS : 5, last - first);
+    for (i = 0; i <= segments; ++i) {
+        BG_EvaluateTrajectory(path, first + (last - first) * i / segments, positions[i]);
+        dry[i] = !(CG_PointContents(positions[i], -1) &
+                   (CONTENTS_WATER | CONTENTS_SLIME | CONTENTS_LAVA));
+    }
+
+    radius = (grenade ? 3.75f : 4.2f) * scale;
+    VectorClear(previousAcross);
+    for (i = 0; i <= segments; ++i) {
+        const float t = (float)i / segments;
+        const float width = radius * (.12f + .88f * t);
+        vec3_t tangent, toEye;
+        int alpha;
+        VectorSubtract(positions[MIN(i + 1, segments)], positions[MAX(i - 1, 0)], tangent);
+        if (VectorNormalize(tangent) == 0) {
+            dry[i] = qfalse;
+            continue;
+        }
+        VectorSubtract(cg.refdef.vieworg, positions[i], toEye);
+        CrossProduct(tangent, toEye, across);
+        if (VectorNormalize(across) == 0)
+            PerpendicularVector(across, tangent);
+        if (DotProduct(across, previousAcross) < 0) VectorNegate(across, across);
+        VectorCopy(across, previousAcross);
+        alpha = (int)(255.0f * opacity * t * (2.0f - t) *
+            Com_Clamp(0.0f, 1.0f, (last - first) / 110.0f));
+        for (j = 0; j < 2; ++j) {
+            polyVert_t *side = &sides[i][j];
+            VectorMA(positions[i], j ? width : -width, across, side->xyz);
+            side->st[0] = j;
+            side->st[1] = t;
+            side->modulate[0] = 255;
+            side->modulate[1] = 255;
+            side->modulate[2] = 255;
+            side->modulate[3] = alpha;
+        }
+    }
+
+    for (i = 0; i < segments; ++i) {
+        if (!dry[i] || !dry[i + 1] || DistanceSquared(positions[i], positions[i + 1]) < .01f)
+            continue;
+        quads[count][0] = sides[i][0];
+        quads[count][1] = sides[i][1];
+        quads[count][2] = sides[i + 1][1];
+        quads[count][3] = sides[i + 1][0];
+        ++count;
+    }
+    if (!count) return;
+    if (!cgs.media.ovaFireTrailShader)
+        cgs.media.ovaFireTrailShader = trap_R_RegisterShader("ova/weapon/fire_missile_trail");
+    trap_R_AddPolysToScene(cgs.media.ovaFireTrailShader, 4, quads[0], count);
+}
+
+void CG_AddFireMissileTrails(void) {
+    const float opacity = Com_Clamp(0.0f, 1.0f, cg_ovaFireTrailOpacity.value * .01f);
+    int i;
+    if (cg_ovaMissileTrail.integer != 3 || opacity <= 0.0f) {
+        CG_ClearFireMissileTrails();
+        return;
+    }
+    for (i = 0; i < (int)(sizeof(fireTrails)/sizeof(fireTrails[0])); ++i) {
+        ovaFireTrail_t *trail = &fireTrails[i];
+        if (!trail->active) continue;
+        if (cg.time < trail->updatedAt || cg.time - trail->endTime > 1220) {
+            trail->active = qfalse;
+            continue;
+        }
+        if (trail->updatedAt < cg.time) trail->stopped = qtrue;
+        CG_DrawFireMissileTrail(trail, opacity);
+    }
+}

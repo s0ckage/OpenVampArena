@@ -1,0 +1,12 @@
+IP Geolocation by DB-IP (https://db-ip.com)
+
+Database: DB-IP Country Lite, October 2026
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License text: https://creativecommons.org/licenses/by/4.0/
+Source: https://download.db-ip.com/free/dbip-country-lite-2026-10.csv.gz
+
+The included ova_ipv4.bin is a deterministic, IPv4-only transformation of
+the database.  It provides an estimated country code only.  VPNs, proxies,
+mobile routing and stale allocations can produce incorrect results.  IPv6,
+malformed addresses, local clients and missing data are reported as Unknown.
+No client IP address is included in public chat or console announcements.

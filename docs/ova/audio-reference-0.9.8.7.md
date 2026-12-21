@@ -1,0 +1,16 @@
+# OpenVampArena 0.9.8.7 audio reference
+
+The worktree starts at `adda0198`. The Windows reference executable has SHA-256 `e505fab9644df4f30196163ef04d40c93081462812a53e3d2f86ca2f85953c30`. Run `tools/ova/audio_reference.py <runtime> <output>` with a staged Windows client. It uses isolated profiles, `oa_dm1`, Vulkan, 125 FPS and three explicit sound commands. The original managed BETA executable was restored and checked after the reference run. The logs and frame traces are in `qa-release-blockers-5a4ee289/audio-reference-adda0198`.
+
+| Requested path | Active path and rate | Reported update and buffer |
+| --- | --- | --- |
+| Default | OpenAL Soft 1.25.2, WASAPI, Realtek, 48 kHz, HRTF off | 480 frame update, 1536 frame buffer |
+| Software mixer | Native WASAPI, 22.05 kHz | 984 endpoint frames, 16384 interleaved ring samples |
+| Software mixer at 48 kHz | Native WASAPI, 48 kHz | 1056 endpoint frames, 32768 interleaved ring samples |
+| Software mixer via DirectSound | DirectSound, 22.05 kHz | See `result.json` and the console log |
+
+The 480 frame update corresponds to 10 ms at 48 kHz. It describes mixer cadence. The values returned by the drivers and the 0 ms stream-latency line in the legacy client cannot establish event-to-audio latency. The 1,200-frame runs had P99 between 8.05 and 8.09 ms, with differing focus coverage. Use identical focus and scene coverage in performance A/B testing. Physical latency, audio jitter, underruns and competitive match stability remain unmeasured on this reference.
+
+The Windows DLL identifies itself at runtime as OpenAL Soft 1.25.2, matching its provenance digest and corresponding-source archive. Its PE version resource says 1.25.1. The runtime enumerates WASAPI, DirectSound, WinMM, JACK, Null and Wave. The pinned upstream WASAPI source already supports event-driven Shared and Exclusive. Shared currently negotiates format and opens through `IAudioClient::Initialize`. The source activates `IAudioClient3` where available and can be extended to negotiate a smaller shared period within the device's supported range. PipeWire support in the same source passes `node.latency` from its configured mixer update size. Linux active-device and package capabilities require a runtime check. [Windows low-latency audio API](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/low-latency-audio) · [PipeWire node properties](https://docs.pipewire.org/group__pw__keys.html)
+
+`S_Init` normally chooses OpenAL Soft and falls back to the software mixer on initialization failure. The MSVC build uses native WASAPI or DirectSound for that fallback. The Linux package builds the SDL fallback and its launcher prefers the bundled OpenAL library when present. OpenAL owns the render thread and positional mixing. OVA submits positional events, gains, voice priorities, environmental sends and listener changes from its existing engine integration. Native WASAPI's software-mixer fallback uses an event thread and a ring filled by the engine; its `s_mixAhead` default is 0.2 seconds. OpenAL requests 48 kHz and reports the effective sample rate and HRTF state. Preserve the defined Ambient, feedback and replay routes. Offline MP4 currently selects the internal software mixer, so that route and its output fidelity need dedicated equivalence tests if the live mixer is changed.

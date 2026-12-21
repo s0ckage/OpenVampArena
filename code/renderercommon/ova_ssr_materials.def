@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Class, perceptual roughness, normal-incidence reflectivity, metallic, name markers. */
+OVA_SSR_PROFILE(polished_metal, 0.18f, 0.38f, 0.95f, "chrome mirror mirrorfloor stainless pewtershiney")
+OVA_SSR_PROFILE(lacquered_metal, 0.38f, 0.14f, 0.28f, "lacquer enamel paintmetal paintedmetal")
+OVA_SSR_PROFILE(glass, 0.18f, 0.12f, 0.00f, "glass")
+OVA_SSR_PROFILE(smooth_floor, 0.28f, 0.17f, 0.00f, "tile tiles ceramic marble glazed marbledge marblestair")
+OVA_SSR_PROFILE(metal, 0.52f, 0.21f, 0.85f, "metal steel aluminium aluminum tin grate bluemetal brnmetal greymetal steelplate metalfloor metalwall mtltrim clang clangfloor pewter iron copper")
+OVA_SSR_PROFILE(concrete, 0.78f, 0.06f, 0.00f, "concrete cement plaster crete concretetile concrt concrtcracka concrtmould concrtsmould concrttrim beton cretebase cretetrimlight")
+OVA_SSR_PROFILE(rough_stone, 0.88f, 0.07f, 0.00f, "stone rock brick bricks brik block blocks brickfloor largeblock cobble rubble sandstone slate")
+OVA_SSR_PROFILE(wood, 0.70f, 0.07f, 0.00f, "wood timber plank")
+OVA_SSR_PROFILE(rubber, 0.84f, 0.05f, 0.00f, "rubber fabric carpet cloth")
+OVA_SSR_PROFILE(rough_corroded_metal, 0.74f, 0.11f, 0.58f, "")
+OVA_SSR_PROFILE(rough_earth, 0.89f, 0.05f, 0.00f, "")
+OVA_SSR_PROFILE(cloth, 0.91f, 0.04f, 0.00f, "")
+OVA_SSR_PROFILE(unknown, 0.65f, 0.10f, 0.00f, "")

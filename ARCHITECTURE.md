@@ -1,0 +1,74 @@
+# OpenVampArena architecture
+
+Quake3e is the native engine. `code/qcommon` provides the filesystem, command and network foundations. `code/client` owns input, usercmds, presentation and OpenAL. `code/server` owns simulation scheduling, snapshots, Pure checks and downloads. The Linux and Windows dedicated binaries build without client renderers. The listen server uses the same simulation path.
+
+`code/renderervk`, `code/renderer` and `code/renderer2` implement Vulkan, OpenGL 1 and OpenGL 2. The native client and its renderer modules are a matched set. Predictions, the shared movement and weapon rules, the authoritative game and the UI live under `gamecode` and build as CGAME, GAME and UI QVMs. Treat all three QVMs and their content package as a paired artifact for Pure.
+
+
+## Input, networking and presentation
+
+Sample input and create user commands before transmission. Preserve frame scheduling, prediction, snapshot handling and server timing when changing presentation. Compare frame intervals separately from input processing and server arrival. Use short, reproducible checks for the affected path. Never use a visual or network effect to change hit detection, player movement or Pure validation.
+
+Vulkan is the default. OpenGL 2 and OpenGL 1 are explicit compatibility options. Profile values must agree with the active renderer and supported effects. Test the live renderer after restart. Model quality and weapon enhancement have separate controls. Gun mode 1 applies weapon motion, mode 2 holds it steady. Keep camera motion and user input independent.
+
+## Content and configuration
+
+The engine searches baseoa first and gives openvamparena higher precedence. Keeping those roots avoids changing the game identity, config path and Pure lookup. Official base packs ova00 through ova09 contain interface art, map previews, characters, world objects, textures, weapons, sound, bots, shaders and courses respectively. The game layer adds ova10 (arena resources), ova11 (game, UI and weapons) and ova12 (player materials and animations). Never infer load order from filesystem enumeration. The packer records winning source entries, hashes, exclusions and retained original notices. A client and server serving the same rules must agree on the required packages.
+
+Start with bundled media. Optional provider assets are prepared locally in a separate cache. The launcher imports selected settings into a user profile. An explicit renderer choice takes precedence over old automatic settings. The startup UI uses the active provider, a focus-aware animation clock, a single sound cue and a separate title scene. Reloading the UI after the cue must not repeat it. Keep the startup VM identical to the packaged UI.
+
+The dedicated and local game use the same game rules. Only Race accepts numbered generated courses. Keep map lists, generated caches, history, server records and operator profiles separate. The server decides results. Never use a client file as proof of a record. Restrict replay retrieval to the selected replay and keep administrative services separate from public discovery.
+
+See [engine details](docs/ova/architecture.md), [HUD](docs/ova/hud-editor.md) and [replay flow](docs/ova/replay.md).
+
+## Release boundary
+
+OpenVampArena 0.9.9.1 uses runtime for the updater, launcher resources and content-preparation helpers. Platform libraries that must be adjacent to their binary stay with it. Keep README next to the start file and original notices in LICENSES. Only signed inventory members belong to an update. Never stage profiles, caches, personal recordings, histories or imported assets. Do not add telemetry or private infrastructure to production.
+
+The launcher delegates installation to an isolated helper so it can exit before a file is replaced. tools/ova/launcher/update_client.py pins this project's Ed25519 root. A separate release key can be certified for one repository, product, version and platform. An authenticated inventory binds paths to bytes. An authenticated record in SHA256SUMS.txt binds a release to a specific artifact and inventory. Verify both before installation. Advancing versions and an authenticated high-water record reject rollback. A journal stores both signed inventories and backups of replaced files for recovery. The compatibility envelope is for the legacy launchers only.
+
+The signing tools reject common credential, vault, local configuration and debug paths in staged content. Names alone cannot establish provenance. Review bytes and nested archives independently.
+
+Private infrastructure stays outside distribution, Git history and build requirements. Inspect source, generated code, configuration, debug strings, embedded resources and nested archives. Keep only the intended public services and user-configured destinations. Exposure, unclear provenance or incomplete tests block release. Follow [release operations](RELEASE-OPERATIONS.md). The owner alone may approve changes to these boundaries.
+
+## Session permissions and statistics
+
+The server owns connection roles. Userinfo, local profile keys, names and GUIDs are never admin credentials. Check the active transport and authority again inside the engine for delegation and rank resets. GAME validates the roster epoch, connection serial and team and allows gameplay admins only explicitly listed actions. The UI hides unavailable entries. Keep direct commands, the legacy admin path and UI checks aligned. The protocol access constants are distinct from the visible numbers, where 1 is full and 2 is gameplay. Archive an entire ruleset directory atomically during warm-up before clearing live state. Never delete match history or Race records on a rank reset.
+
+Community services operate outside the simulation. Keep stable versioned read contracts, separate credentials and disjoint ranking pools. Never import third-party scores into balancing. See docs/ova/admin-panel.md and services/ovastats/EXTENSIONS.md. Run tests/ova/permissions_balance.py with a C compiler and services/ovastats/test_community.py before changing these paths.
+
+## Presentation and local content
+
+The UI and game modules require the selected local provider and a ready preparation state before using imported models, maps or weapon options. The filesystem reserves the original external archive for the provider and detaches it on failure. The title selects the local Keel model only when prepared, with bundled sMarine as fallback. Its animation uses elapsed foreground time and a shared fitted viewport. The flash is baked by tools/assets/build_intro_liquid.py. This keeps rendering costs bounded and preserves the blood and gib opt-outs. The wet deposits share the lights and material of the 49-frame transparent Cycles pass from tools/assets/render_title.py. A multiply pass clips attached stains to the original title. The runner and invisible wet contact plane share one foot position independent of aspect ratio. Only the current frame is requested, up to 24.5 MiB of texture data before renderer compression. No title film is requested when gore is off. Check 4:3 and widescreen playback through the final pause.
+
+Player and weapon outlines keep separate widths and colors. The menu preview uses a projected silhouette to avoid gaps at split normals. In-game materials stay depth tested. Check default and bright textures against both light and dark surfaces.
+
+Dedicated updates share the client download and owner trust routines but require a Dedicated name, an increasing version and an owner signature. Staging in a new sibling directory lets administrators test Pure compatibility and schedule a switch without interrupting matches or replacing profiles.
+
+## Distribution and diagnostics
+
+Record only file names in audio conversion arguments. The release check validates JSON after decoding, including the notice inside the game archive. This preserves the recipe without disclosing workstation paths. Windows device names remain reserved for package validation on every OS.
+
+One Client per platform handles both initial extraction and authenticated legacy migration. Keep the compatibility filenames until the first local layout pass has verified the expected files. SHA256SUMS.txt pairs each archive digest with one signature-v2 record in a comment. The installer checks the selected record against the pinned root and the package inventory. A missing public release feed is an unavailable check. Never fall back to a private token or a draft.
+
+The title uses one screen-space scale and a fixed foot plane. The character enters from outside the physical viewport and turns on the last step. The shot, impact and owner-supplied music start on one timeline. The audio mixer owns the ramp. Blood and impact audio honor the gore controls.
+
+The Vulkan latency overlay reads completed driver reports at most four times per second when enabled. Its PC interval runs from the input marker to the GPU end. It excludes display scanout. Missing measurements show as N/A. A delayed Reflex signal is polled without another blocking wait before falling back to native pacing. Check startup, map transition and focus changes with sampling both enabled and disabled.
+
+## Initial release renewal
+
+The initial Client archive migrates older installations. Its root-signed policy has no active update delegation. Renewal authenticates the existing policy and preserves its version, empty authorization and revocation history. A newer delegation cannot be overwritten by the initial release tools.
+
+## Spectator input and surface effects
+
+During live spectating, the client handles the first two mouse buttons before weapon bindings. It verifies local team membership and spectator state, sends one follow command per press and consumes the matching release. Menus, active players and demo controls keep their bindings. Live follow uses first person. The server still decides which targets are eligible.
+
+Wall blood is attached to the connected render surface under the impact. On curved patches the collision mesh can differ from the rendered mesh. Only if the ordinary projection fails, a nearly parallel fragment covering the impact may be considered out to the collision subdivision distance plus a small tolerance. Require a matching thin contact, permitted material and a clear segment. Never extend this fallback to floors, pools or general impact marks. This is client-side presentation only.
+
+## Discovery, local assets and startup audio
+
+The browser requests empty and full servers in the supported game types (2 and 8) from public master services. Split the requests by type to keep unrelated results from exhausting the ping budget. Validate returned game information and deduplicate addresses. Do not ship a fallback list of individual hosts. Public servers must advertise to masters, and operators control this through their private configuration.
+
+Provider changes are allowed in the disconnected menu. Require a local installation and successful preparation before enabling its content. Rebuild provider state on change and remove access when switching back. The startup UI can run before connecting. The in-game modules in the content package must match the server's Pure set.
+
+The title track starts at the impact or on early dismissal. The process remembers playback across UI recreation. The audio backend owns a single non-looping stream with a bounded compressed copy across filesystem changes. The intro slider controls its mix independently of ordinary background music. Master mute and explicit stops remain effective.

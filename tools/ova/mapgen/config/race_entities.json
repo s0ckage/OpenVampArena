@@ -1,0 +1,14 @@
+{
+  "name": "ova-0.9.7.5-direct-timers-exit-gate",
+  "trigger_class": "trigger_multiple",
+  "start": {
+    "class": "target_startTimer",
+    "extra_keys": {}
+  },
+  "finish": {
+    "class": "target_stopTimer",
+    "extra_keys": {}
+  },
+  "note": "Start and stop are ordinary direct OVA legacy timers. Only a player currently touching the separate post-finish exit is returned to spawn. No queued return after selfkill; no shared delay.",
+  "finish_return": "exit_gate"
+}

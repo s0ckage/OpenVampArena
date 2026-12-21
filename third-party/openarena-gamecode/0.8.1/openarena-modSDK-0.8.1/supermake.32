@@ -1,0 +1,1 @@
+make && cd build/release-linux-i386/baseq3 && zip -r /home/poul/games/openArena/elimination/elimination.pk3 vm && /home/poul/games/openArena/ioquake3.i386 +set fs_game elimination +set debug 1

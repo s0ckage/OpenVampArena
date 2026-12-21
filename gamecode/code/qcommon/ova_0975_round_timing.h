@@ -1,0 +1,27 @@
+#ifndef OVA_0975_ROUND_TIMING_H
+#define OVA_0975_ROUND_TIMING_H
+
+#define OVA_BALANCE_LOCK_WINS 5
+#define OVA_ROUND_MVP_MS 4000
+#define OVA_MATCH_MVP_MS 8000
+#define OVA_MVP_PLAYBACK_LEAD_MS 1000
+#define OVA_MVP_RECORD_MS OVA_ROUND_MVP_MS
+#define OVA_RANKED_MS 14000
+#define OVA_MATCH_INTRO_MS 1000
+#define OVA_MATCH_PANELS_MS (OVA_MATCH_MVP_MS + OVA_RANKED_MS)
+#define OVA_FINAL_SCOREBOARD_MS 18000
+#define OVA_MATCH_REVIEW_MS (OVA_MATCH_INTRO_MS + OVA_MATCH_PANELS_MS + OVA_FINAL_SCOREBOARD_MS)
+
+/* Existing packaged Treb audio. Durations rounded upward from decoded files. */
+#define OVA_PREPARE_GAP_MS 250
+#define OVA_PREPARE_CLIP_MS 1425
+#define OVA_ROUND_CUE_GAP_MS 100
+#define OVA_COUNT_THREE_CLIP_MS 508
+#define OVA_COUNT_TWO_CLIP_MS 577
+#define OVA_COUNT_ONE_CLIP_MS 694
+#define OVA_FIGHT_CLIP_MS 781
+
+/* Rank content, recent chat and history share a 640 x 480 reference space. */
+#define OVA_RANK_CHAT_TOP 240
+
+#endif

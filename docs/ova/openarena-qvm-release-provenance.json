@@ -1,0 +1,84 @@
+{
+  "0.8.1": {
+    "pk3": "pak0.pk3",
+    "source_url": "https://files.poulsander.com/~poul19/public_files/oa/dev081/openarena-modSDK-0.8.1.tar.bz2",
+    "source_sha256": "ca2556f0714d142d90a9acdffe1489187479ab1cc5fcb866c3fe6cae9634e904",
+    "source_license_notices": [
+      "openarena-modSDK-0.8.1/COPYING.txt"
+    ],
+    "upstream_binary_url": "https://files.poulsander.com/~poul19/public_files/oa/dev081/vm-0.8.1.zip",
+    "upstream_binary_sha256": "e8d7fec1cc1fd45afe1de88b8e57bdac11391e72593a662855f5421009b4c5ef",
+    "members": {
+      "vm/cgame.qvm": {
+        "sha256": "c645584976f62bc062a28d4711a8bbb643107fb58e0b06e48073a494077a8ae7",
+        "upstream_member": "vm-0.8.1/baseoa/vm/cgame.qvm",
+        "matches_developer_binary": true
+      },
+      "vm/qagame.qvm": {
+        "sha256": "4fb49e0a52268ec6efa14627d7ee818a782278a18d9b05bf8acff783ae2d8deb",
+        "upstream_member": "vm-0.8.1/baseoa/vm/qagame.qvm",
+        "matches_developer_binary": true
+      },
+      "vm/ui.qvm": {
+        "sha256": "9f949c18f2fc50ce4b8ed2124f5e87ac0fe40824e20a51461bb8f9bbf61db74c",
+        "upstream_member": "vm-0.8.1/baseoa/vm/ui.qvm",
+        "matches_developer_binary": true
+      }
+    }
+  },
+  "0.8.5": {
+    "pk3": "pak6-patch085.pk3",
+    "source_url": "https://files.poulsander.com/~poul19/public_files/oa/dev085/openarena-modSDK-0.8.5-6.tar.bz2",
+    "source_sha256": "d8d978a88ec70b40ca94e6aa087b57dab4bf57d747eb4c6800722acfc405784e",
+    "source_license_notices": [
+      "openArenaExpansionSDK-0.8.5-6/text/COPYING.txt"
+    ],
+    "upstream_binary_url": "https://files.poulsander.com/~poul19/public_files/oa/dev085/vm085-6.zip",
+    "upstream_binary_sha256": "6ac2aff2d473d87afc65a14bbb9b072b8c020a7ca674c42e7bc283a3991ac5f5",
+    "members": {
+      "vm/cgame.qvm": {
+        "sha256": "430340a9c2f0945da7cbabf35b18115e64aac2ad25cf4948f22f950ef96c3ae2",
+        "upstream_member": "vm085-6/cgame.qvm",
+        "matches_developer_binary": true
+      },
+      "vm/qagame.qvm": {
+        "sha256": "2c1ab1ad7352249a90287697032ebf9a6ecaf99f7121b94cf6142b268ca5ac6a",
+        "upstream_member": "vm085-6/qagame.qvm",
+        "matches_developer_binary": true
+      },
+      "vm/ui.qvm": {
+        "sha256": "fd7f5a58032c369472c383dec7b37c2b422011e8f9e3abcad27309f25bdd5d85",
+        "upstream_member": "vm085-6/ui.qvm",
+        "matches_developer_binary": true
+      }
+    }
+  },
+  "0.8.8": {
+    "pk3": "pak6-patch088.pk3",
+    "source_url": "https://files.poulsander.com/~poul19/public_files/oa/dev088/oa-0.8.8.tar.bz2",
+    "source_sha256": "47fed4ea740278aa970538fc15819a4f6b8631eda380431ba09eb1b31ecbe5ad",
+    "source_license_notices": [
+      "oa-0.8.8/text/COPYING.txt",
+      "oa-0.8.8/COPYING"
+    ],
+    "upstream_binary_url": "https://files.poulsander.com/~poul19/public_files/oa/dev088/vm-0.8.8-4.zip",
+    "upstream_binary_sha256": "73906b78c7c4b64b6d5d82676dbf3aeee40402cf8072ffeee7d1d90525460405",
+    "members": {
+      "vm/cgame.qvm": {
+        "sha256": "8abf8e41639b1623eb8cb5ad268398258878d5e99229862b5d777f3aa131b4f1",
+        "upstream_member": "vm/cgame.qvm",
+        "matches_developer_binary": true
+      },
+      "vm/qagame.qvm": {
+        "sha256": "00a7574df8e2a043a49f7b4f2d8516a7e22e495c24ae7d76a73a890b23608fa9",
+        "upstream_member": "vm/qagame.qvm",
+        "matches_developer_binary": true
+      },
+      "vm/ui.qvm": {
+        "sha256": "b94c145bafa12b919480a6bc0a11f3631108ecf5859feb69b0c2988586e02c83",
+        "upstream_member": "vm/ui.qvm",
+        "matches_developer_binary": true
+      }
+    }
+  }
+}

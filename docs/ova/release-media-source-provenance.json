@@ -1,0 +1,56 @@
+{
+  "announcer.7z": {
+    "bytes": 2467213,
+    "license": "CC-BY-3.0",
+    "sha256": "502b29efd8e175c8c21ca372cff6cb0e34bfd8d8af9fda2557daa28e035b85f4",
+    "source": "https://opengameart.org/content/announcer-kill-sounds"
+  },
+  "blood_drops_01.png": {
+    "bytes": 112068,
+    "license": "CC0-1.0",
+    "sha256": "ade58a814950d9a05aa0018d3d7c4a3ddb11dff2bdb22caba269450bf6bfc09c",
+    "source": "https://opengameart.org/content/miscblooddecalparticles-blooddrops01png"
+  },
+  "blood_particle_01.png": {
+    "bytes": 81438,
+    "license": "CC0-1.0",
+    "sha256": "f64ab423e9aeeed221fa1f53a63832153ef4490a6c896c2d6786ee961cfc35cc",
+    "source": "https://opengameart.org/content/miscblooddecalparticles-bloodparticle01png"
+  },
+  "blood_splat.png": {
+    "bytes": 87928,
+    "license": "CC0-1.0",
+    "sha256": "7b9e4cfdd3c04ba8dca62a499a5a40de6d75983912999cedb6f32415d4e206b0",
+    "source": "https://opengameart.org/content/blood-splat"
+  },
+  "blood_splatter_01_base.png": {
+    "bytes": 230257,
+    "license": "CC0-1.0",
+    "sha256": "26c8e652cdf086c03c87b7add41c95dfa054be08ec0bf126cb4512349ff1b2bb",
+    "source": "https://opengameart.org/content/miscblooddecalparticles-bloodsplatter01basepng"
+  },
+  "flag-icons-fe15c16.zip": {
+    "bytes": 1530479,
+    "license": "MIT",
+    "sha256": "3bbff7e5361eadd7e88f226b70cb6be90caf81c655f95aa24a2b8e703d141598",
+    "source": "https://github.com/lipis/flag-icons/tree/fe15c16e7463d0c66d6c5730e9d0e832438d98e1"
+  },
+  "gibs_1.zip": {
+    "bytes": 3836119,
+    "license": "CC0-1.0",
+    "sha256": "9068b82209304c101da7656b75a40f8fdb04ba00f5d409dbf67157a4b02f7577",
+    "source": "https://opengameart.org/content/3d-dungeon-debris-gibs"
+  },
+  "ratoa-2506d91b.zip": {
+    "bytes": 17857812,
+    "license": "GPL-2.0 project terms and individual notices",
+    "sha256": "44600432d82e22454533432366387bcfa0ec6eeacc3315585a5135d5fb22ac42",
+    "source": "https://github.com/rdntcntrl/ratoa_assets/tree/2506d91bb847d88ce50af7797691f0d7725d8561"
+  },
+  "water-splash-slime-sfx.zip": {
+    "bytes": 2259262,
+    "license": "CC0-1.0",
+    "sha256": "7cd39abb49d4362a37ba18dc0e454c7dc1d08029d4e5b683149046bc237b2eba",
+    "source": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx"
+  }
+}

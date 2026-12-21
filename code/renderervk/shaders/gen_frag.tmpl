@@ -1,0 +1,914 @@
+#version 450
+#if defined(USE_WORLD_BAKED_PBR) || defined(USE_ENTITY_MATERIAL)
+#extension GL_GOOGLE_include_directive : require
+#include "material_brdf.glsl"
+#endif
+
+#if defined(USE_ENTITY_MATERIAL) || defined(USE_WORLD_PARALLAX) || defined(USE_WORLD_BAKED_PBR)
+layout(constant_id = 11) const int material_maps = 0;
+#endif
+
+#ifdef USE_TX2
+#define USE_TX1
+#endif
+
+#ifdef USE_CL2
+#define USE_CL1
+#endif
+
+#if defined (USE_FOG) || defined (USE_ENT_COLOR) || defined(USE_ENTITY_MATERIAL) || defined(USE_WORLD_PARALLAX)
+layout(set = 0, binding = 0) uniform UBO {
+	// light/env parameters:
+	vec4 eyePos;				// vertex
+#ifdef USE_ENT_COLOR
+	vec4 ent_color0;			// fragment: ent.color[0]
+	vec4 ent_color1;			// fragment: ent.color[1]
+	vec4 ent_color2;			// fragment: ent.color[2]
+#else
+	vec4 lightPos;				// vertex: light origin
+	vec4 lightColor;			// fragment: rgb + 1/(r*r)
+	vec4 lightVector;			// fragment: linear dynamic light
+#endif
+//#ifdef USE_FOG
+	// fog parameters:
+	vec4 fogDistanceVector;		// vertex
+	vec4 fogDepthVector;		// vertex
+	vec4 fogEyeT;				// vertex
+	vec4 fogColor;				// fragment
+//#endif
+};
+#endif
+
+layout(set = 1, binding = 0) uniform sampler2D texture0;
+#ifdef USE_WORLD_BAKED_PBR
+#ifndef WORLD_BAKED_PBR_SET
+#define WORLD_BAKED_PBR_SET 3
+#endif
+layout(set = WORLD_BAKED_PBR_SET, binding = 0) uniform sampler2D worldBakedMaterial;
+#ifdef WORLD_BAKED_F0_SET
+layout(set = WORLD_BAKED_F0_SET, binding = 0) uniform sampler2D worldBakedSpecularMap;
+#endif
+
+// BSP lightmaps supply diffuse irradiance. Probes and SSR supply separate specular.
+vec3 WorldBakedDiffuseWeight(vec3 baseColor, vec3 material, float reflectivity) {
+	vec3 f0 = MaterialF0(MaterialAlbedoLinear(baseColor), reflectivity, material.g);
+	// Cosine-weighted Schlick average, converted to the renderer's encoded space.
+	float visibility = (material_maps & 16) != 0 ? 1.0 - material.b : 1.0;
+	vec3 diffuseWeight = MaterialAmbientDiffuse(f0) * ((1.0 - material.g) * visibility);
+	return sqrt(max(diffuseWeight, vec3(0.0)));
+}
+#endif
+#ifdef USE_TX1
+layout(set = 2, binding = 0) uniform sampler2D texture1;
+#endif
+#ifdef USE_TX2
+layout(set = 3, binding = 0) uniform sampler2D texture2;
+#endif
+#ifdef USE_FOG
+layout(set = 4, binding = 0) uniform sampler2D fog_texture;
+#endif
+
+#ifdef USE_ENTITY_MATERIAL
+layout(set = 2, binding = 0) uniform sampler2D normal_map;
+layout(set = 3, binding = 0) uniform sampler2D specular_map;
+#ifdef USE_ENTITY_F0
+layout(set = 5, binding = 0) uniform sampler2D modelReflectivityMap;
+#endif
+#ifdef MODEL_AO_SET
+layout(set = MODEL_AO_SET, binding = 0) uniform sampler2D modelOcclusionMap;
+#endif
+#elif defined(USE_WORLD_PARALLAX)
+layout(set = 3, binding = 0) uniform sampler2D normal_map;
+#ifdef USE_WORLD_PARALLAX_AO
+layout(set = 5, binding = 0) uniform sampler2D worldOcclusionMap;
+#endif
+#ifdef USE_WORLD_BAKED_DIRECTION
+layout(set = 5, binding = 0) uniform sampler2D worldBakedDirection;
+#ifdef USE_WORLD_BAKED_DIRECTION_AO
+layout(set = 6, binding = 0) uniform sampler2D worldBakedOcclusion;
+#endif
+#endif
+#endif
+#if defined(USE_ENTITY_MATERIAL) || defined(USE_WORLD_PARALLAX)
+layout(location = 7) in vec3 material_position;
+layout(location = 8) in vec3 material_normal;
+#endif
+
+#if defined (USE_CLX_IDENT)
+// fixed identity (1.0) color for all textures
+#else
+#if defined (USE_FIXED_COLOR) || defined(USE_ENT_COLOR)
+// use fixed color from spec.constant.8 or entColor[0..2]
+#else
+layout(location = 0) in vec4 frag_color0;
+#endif
+
+#ifdef USE_CL1
+layout(location = 5) in vec4 frag_color1;
+#endif
+#ifdef USE_CL2
+layout(location = 6) in vec4 frag_color2;
+#endif
+#endif
+
+layout(location = 1) centroid in vec2 frag_tex_coord0;
+#ifdef USE_TX1
+layout(location = 2) centroid in vec2 frag_tex_coord1;
+#endif
+#ifdef USE_TX2
+layout(location = 3) centroid in vec2 frag_tex_coord2;
+#endif
+#ifdef USE_FOG
+layout(location = 4) in vec2 fog_tex_coord;
+#endif
+
+#ifdef USE_DF
+layout(depth_less) out float gl_FragDepth;
+#else
+layout(location = 0) out vec4 out_color;
+#endif
+
+#ifdef USE_ATEST
+layout (constant_id = 0) const int alpha_test_func = 0;
+layout (constant_id = 1) const float alpha_test_value = 0.0;
+#ifdef USE_DF
+layout (constant_id = 2) const float depth_fragment = 0.85;
+#endif
+#endif
+
+layout (constant_id = 3) const int alpha_to_coverage = 0;
+//layout (constant_id = 4) const int color_mode = 0;
+//layout (constant_id = 5) const int abs_light = 0;
+#if defined (USE_TX1) || defined(USE_TX2)
+layout (constant_id = 6) const int tex_mode = 0; // modulate, add (identity), add(non-identity) etc
+#endif
+layout (constant_id = 7) const int discard_mode = 0;
+
+#ifdef USE_FIXED_COLOR
+layout (constant_id = 8) const float identity_color = 1.0;
+layout (constant_id = 9) const float identity_alpha = 1.0;
+#endif
+
+#ifdef USE_FOG
+layout (constant_id = 10) const int acff = 0; // NONE, RGB, RGBA, ALPHA
+#endif
+
+#ifdef USE_ATEST
+#if 0
+float CorrectAlpha(float threshold, float alpha, vec2 tc)
+{
+	ivec2 ts = textureSize(texture0, 0);
+	float dx = max(abs(dFdx(tc.x * float(ts.x))), 0.001);
+	float dy = max(abs(dFdy(tc.y * float(ts.y))), 0.001);
+	float dxy = max(dx, dy); // apply the smallest boost
+	float scale = max(1.0 / dxy, 1.0);
+	float ac = threshold + (alpha - threshold) * scale;
+	return ac;
+}
+#endif
+#endif
+
+#if defined(USE_ENTITY_MATERIAL) || defined(USE_WORLD_PARALLAX)
+vec3 safeNormalize(vec3 v) {
+	return v * inversesqrt(max(dot(v, v), 1e-12));
+}
+#endif
+
+#ifdef USE_ENTITY_MATERIAL
+vec3 shadeEntityPbr(vec3 albedo, vec3 material, float dielectricF0, float ambientVisibility,
+		vec3 normal, vec3 toLight, float nl) {
+	vec3 base = MaterialAlbedoLinear(albedo);
+	float metallic = material.g;
+	float roughness = max(1.0 - material.r, 0.08);
+	vec3 diffuse = base * (1.0 - metallic);
+	vec3 toEye = safeNormalize(eyePos.xyz - material_position);
+	float nv = max(dot(normal, toEye), 0.0);
+	vec3 halfVector = safeNormalize(toLight + toEye);
+	float nh = clamp(dot(normal, halfVector), 0.0, 1.0);
+	float vh = clamp(dot(toEye, halfVector), 0.0, 1.0);
+	float alpha = roughness * roughness;
+	float alphaSquared = alpha * alpha;
+	float distribution = MaterialGGX(nh, alphaSquared);
+	float visibility = MaterialSmithVisibility(nl, nv, alphaSquared);
+	vec3 f0 = MaterialF0(base, dielectricF0, metallic);
+	vec3 fresnel = MaterialFresnel(f0, vh);
+	vec3 reflected = MaterialDirectBRDF(diffuse, fresnel, distribution * visibility * step(1e-5, nv));
+#ifdef USE_ENTITY_F0
+	diffuse *= MaterialAmbientDiffuse(f0);
+#endif
+	vec3 result = lightColor.rgb * diffuse * ambientVisibility + lightVector.rgb * nl * reflected;
+	// Broad indirect lobe from the map's ambient and dominant irradiance.
+	// The analytic environment fills uncovered weapon surfaces only.
+	if (eyePos.w > 0.5) {
+		vec3 ray = reflect(-toEye, normal);
+        // A rough surface reflects a broad, dim lobe. A constant white
+        // grazing term washes out black oxide, especially down a long barrel.
+        float facing = max(dot(ray, toLight), 0.0);
+        float polish = 1.0 - roughness;
+        float lobe = pow(facing, mix(2.0, 15.0, polish*polish));
+        vec3 irradiance = lightColor.rgb * (.026 + .32*lobe)
+                        + lightVector.rgb * (.26*lobe);
+        vec3 grazing = mix(f0, max(f0,vec3(polish)), pow(1.0-clamp(nv,0.,1.),5.));
+        float occlusion = clamp(ambientVisibility,0.,1.);
+        result *= mix(.60,1.,occlusion);
+        result += irradiance * grazing * polish * occlusion;
+        // Smooth shoulder preserves the colour and bevels on polished rims.
+        result /= 1.0 + 0.32 * max(result.r, max(result.g, result.b));
+	}
+	return sqrt(max(result, vec3(0.0)));
+}
+#endif
+
+#if defined(USE_ENTITY_MATERIAL) || defined(USE_WORLD_PARALLAX)
+vec2 MaterialParallaxUV(vec2 uv, vec2 dx, vec2 dy, vec3 eye) {
+	if (lightPos.w <= 0.0)
+		return uv;
+	const int layers = 12;
+	const float stepDepth = 1.0 / float(layers);
+	float grazingFade = smoothstep(0.08, 0.28, eye.z);
+	vec2 stepUV = -eye.xy * (lightPos.w * grazingFade * stepDepth / max(eye.z, 0.28));
+	float depth = 1.0 - textureGrad(normal_map, uv, dx, dy).a;
+	if (depth <= 0.0 || grazingFade <= 0.0)
+		return uv;
+
+	vec2 previousUV = uv;
+	float previousGap = depth;
+	for (int i = 1; i <= layers; ++i) {
+		uv += stepUV;
+		float gap = 1.0 - textureGrad(normal_map, uv, dx, dy).a - float(i) * stepDepth;
+		if (gap <= 0.0)
+			return mix(previousUV, uv, previousGap / max(previousGap - gap, 1e-6));
+		previousUV = uv;
+		previousGap = gap;
+	}
+	return uv;
+}
+#endif
+
+#ifdef USE_ENTITY_MATERIAL
+vec4 entityMaterialSample(sampler2D image, vec2 uv, vec2 dx, vec2 dy) {
+	if ((material_maps & 8) != 0)
+		return textureGrad(image, uv, dx, dy);
+	return texture(image, uv);
+}
+
+vec4 shadeEntityMaterial(vec2 uv) {
+	vec3 normal = safeNormalize(material_normal);
+	vec2 duvdx = vec2(0.0), duvdy = vec2(0.0);
+	if ((material_maps & 1) != 0) {
+		vec3 dpdx = dFdx(material_position);
+		vec3 dpdy = dFdy(material_position);
+		duvdx = dFdx(uv);
+		duvdy = dFdy(uv);
+		float determinant = duvdx.x * duvdy.y - duvdx.y * duvdy.x;
+		vec3 tangent = dpdx * duvdy.y - dpdy * duvdx.y;
+		tangent -= normal * dot(normal, tangent);
+		vec3 bitangent = dpdy * duvdx.x - dpdx * duvdy.x;
+		mat3 tangentToModel = mat3(1.0);
+		bool validBasis = abs(determinant) > 1e-12 && dot(tangent, tangent) > 1e-12;
+		if (validBasis) {
+			tangent = safeNormalize(tangent) * sign(determinant);
+			vec3 crossTangent = cross(normal, tangent);
+			bitangent = crossTangent * sign(dot(crossTangent, bitangent) * determinant);
+			tangentToModel = mat3(tangent, bitangent, normal);
+			if ((material_maps & 8) != 0) {
+				vec3 toEye = safeNormalize(eyePos.xyz - material_position);
+				uv = MaterialParallaxUV(uv, duvdx, duvdy, toEye * tangentToModel);
+			}
+		}
+		vec3 detail = entityMaterialSample(normal_map, uv, duvdx, duvdy).xyz * 2.0 - 1.0;
+		if (validBasis)
+			normal = safeNormalize(tangentToModel * detail);
+	}
+	vec4 albedo = entityMaterialSample(texture0, uv, duvdx, duvdy);
+	float ambientVisibility = 1.0;
+#ifdef MODEL_AO_SET
+	ambientVisibility = entityMaterialSample(modelOcclusionMap, uv, duvdx, duvdy).r;
+#endif
+
+	// Entity light grid uses the same ambient, directed and local direction
+	// as lightingDiffuse. The material path evaluates them per pixel.
+	vec3 toLight = safeNormalize(lightPos.xyz);
+	float diffuse = max(dot(normal, toLight), 0.0);
+	if ((material_maps & 4) != 0) {
+		float dielectricF0 = 0.04;
+#ifdef USE_ENTITY_F0
+		dielectricF0 = MaterialDielectricF0(entityMaterialSample(modelReflectivityMap, uv, duvdx, duvdy).rgb);
+#endif
+		vec3 material = entityMaterialSample(specular_map, uv, duvdx, duvdy).rgb;
+#ifndef MODEL_AO_SET
+		if ((material_maps & 16) != 0)
+			ambientVisibility = 1.0 - material.b;
+#endif
+		return vec4(shadeEntityPbr(albedo.rgb, material, dielectricF0, ambientVisibility,
+			normal, toLight, diffuse), albedo.a);
+	}
+	vec3 result = albedo.rgb * clamp(lightColor.rgb * ambientVisibility + lightVector.rgb * diffuse, 0.0, 1.0);
+	if ((material_maps & 2) != 0) {
+		vec4 specular = entityMaterialSample(specular_map, uv, duvdx, duvdy);
+		vec3 toEye = safeNormalize(eyePos.xyz - material_position);
+		vec3 halfVector = safeNormalize(toLight + toEye);
+		float lobe = pow(max(dot(normal, halfVector), 0.0), exp2(2.0 + 8.0 * specular.a));
+		result += lightVector.rgb * specular.rgb * (0.5 * diffuse * lobe);
+	}
+	return vec4(result, albedo.a);
+}
+#endif
+
+#ifdef USE_WORLD_PARALLAX
+vec4 shadeWorldParallax(vec2 uv) {
+	vec2 dx = dFdx(uv), dy = dFdy(uv);
+	vec3 positionDx = dFdx(material_position), positionDy = dFdy(material_position);
+	vec3 N = safeNormalize(material_normal);
+	float determinant = dx.x * dy.y - dx.y * dy.x;
+	vec3 T = positionDx * dy.y - positionDy * dx.y;
+	T -= N * dot(N, T);
+#ifdef USE_WORLD_BAKED_DIRECTION
+	vec3 direction = texture(worldBakedDirection, frag_tex_coord1).rgb * 2.0 - 1.0;
+	float response = 1.0;
+	if (abs(determinant) > 1e-12 && dot(T,T) > 1e-12) {
+		T = safeNormalize(T) * sign(determinant);
+		vec3 crossTangent = cross(N,T);
+		vec3 B = positionDy * dx.x - positionDx * dy.x;
+		B = crossTangent * sign(dot(crossTangent, B) * determinant);
+		mat3 tangentToWorld = mat3(T,B,N);
+		if ((material_maps & 8) != 0) {
+			vec3 eye = safeNormalize(eyePos.xyz - material_position);
+			uv = MaterialParallaxUV(uv, dx, dy, eye * tangentToWorld);
+		}
+		if (dot(direction,direction) > 0.01) {
+			vec3 detail = textureGrad(normal_map, uv, dx, dy).rgb * 2.0 - 1.0;
+			vec3 detailedNormal = safeNormalize(tangentToWorld * detail);
+			vec3 L = normalize(direction);
+			float geometric = max(dot(N, L), 0.0);
+			float mapped = max(dot(detailedNormal, L), 0.0);
+			response = clamp(1.0 + 0.70 * (mapped - geometric) / max(0.35, geometric), 0.45, 1.60);
+		}
+	}
+	vec4 albedo = textureGrad(texture0, uv, dx, dy);
+#ifdef USE_WORLD_BAKED_PBR
+	float reflectivity = 0.04;
+#ifdef WORLD_BAKED_F0_SET
+	reflectivity = MaterialDielectricF0(textureGrad(worldBakedSpecularMap, uv, dx, dy).rgb);
+#endif
+	albedo.rgb *= WorldBakedDiffuseWeight(albedo.rgb, textureGrad(worldBakedMaterial, uv, dx, dy).rgb, reflectivity);
+#endif
+#ifdef USE_WORLD_BAKED_DIRECTION_AO
+	albedo.rgb *= textureGrad(worldBakedOcclusion, uv, dx, dy).rgb;
+#endif
+	return vec4(albedo.rgb * response, albedo.a);
+#else
+	// A scalar lightmap has no incident vector. Only perturb its existing
+	// illumination, using a bounded gradient in the plane of the surface.
+	float response = 1.0;
+	vec3 baked = texture(texture1, frag_tex_coord1).rgb;
+	vec2 slope = vec2(dFdx(dot(baked, vec3(.2126,.7152,.0722))),
+	                  dFdy(dot(baked, vec3(.2126,.7152,.0722))));
+	if (abs(determinant) > 1e-12 && dot(T,T) > 1e-12 && lightPos.w > 0.0) {
+		T = safeNormalize(T) * sign(determinant);
+		vec3 crossTangent = cross(N,T);
+		vec3 B = positionDy * dx.x - positionDx * dy.x;
+		B = crossTangent * sign(dot(crossTangent, B) * determinant);
+		vec3 eye = safeNormalize(eyePos.xyz - material_position);
+		mat3 tangentToWorld = mat3(T,B,N);
+		uv = MaterialParallaxUV(uv, dx, dy, eye * tangentToWorld);
+		vec3 detail = textureGrad(normal_map, uv, dx, dy).rgb * 2.0 - 1.0;
+		vec3 mapped = safeNormalize(tangentToWorld * detail);
+		vec3 gradient = cross(positionDy,N)*slope.x + cross(N,positionDx)*slope.y;
+		float area = dot(positionDx, cross(positionDy,N));
+		gradient *= sign(area) / max(abs(area), 1e-6);
+		gradient *= inversesqrt(dot(gradient,gradient) + 0.00004);
+		vec3 ambient = 0.22 * gradient + vec3(0.0,0.0,0.13);
+		response = clamp(1.0 + dot(mapped - N, ambient + 0.10 * eye)
+		                     - 0.19 * max(0.0,1.0 - dot(mapped,N)), 0.74, 1.14);
+	}
+	vec4 albedo = textureGrad(texture0, uv, dx, dy);
+#ifdef USE_WORLD_BAKED_PBR
+	float reflectivity = 0.04;
+#ifdef WORLD_BAKED_F0_SET
+	reflectivity = MaterialDielectricF0(textureGrad(worldBakedSpecularMap, uv, dx, dy).rgb);
+#endif
+	albedo.rgb *= WorldBakedDiffuseWeight(albedo.rgb, textureGrad(worldBakedMaterial, uv, dx, dy).rgb, reflectivity);
+#endif
+#ifdef USE_WORLD_PARALLAX_AO
+	albedo.rgb *= textureGrad(worldOcclusionMap, uv, dx, dy).rgb;
+#endif
+	return vec4(albedo.rgb * response, albedo.a);
+#endif
+}
+#endif
+
+#ifdef USE_FINISH
+layout(location=9) in vec3 finishEye;
+#ifdef MUZZLE_FINISH
+layout(location=10) in vec3 sprayPosition;
+// Longitudinal coordinates on two oblique planes. Carry a broken film
+// around the rim, then let isolated droplets follow the barrel. Avoid
+// dependence on UV seams, angle wraparound or camera movement.
+vec2 sprayCoord() {
+    return vec2(.78,.5) + vec2(-.0625*sprayPosition.x+.009*sprayPosition.z,
+                                 .059*sprayPosition.y+.031*sprayPosition.z);
+}
+vec2 spraySide() {
+    return vec2(.775,.47) + vec2(-.0625*sprayPosition.x-.009*sprayPosition.y,
+                                   .058*sprayPosition.z-.034*sprayPosition.y);
+}
+float deposition() {
+    vec3 face = cross(dFdx(finishEye),dFdy(finishEye));
+    face *= inversesqrt(max(1.e-18,dot(face,face)));
+    if(dot(face,finishEye)<0.) face = -face;
+    // Side walls catch secondary spray. Rear-facing steps stay shielded.
+    float exposed = smoothstep(-.56,-.04,face.x);
+    float behind = max(0.,sprayPosition.x);
+    float film = 1. - smoothstep(.0,2.35,behind);
+    float tail = (1. - smoothstep(2.,11.,behind)) / (1. + .065*behind);
+    return exposed * mix(.82*tail,1.,film);
+}
+#endif
+#ifdef MODEL_FINISH
+layout(location=10) in vec3 finishAxis;
+#else
+layout(set=2,binding=0) uniform sampler2D deposit;
+#endif
+// A tangent basis from actual UV gradients also supports mirrored islands.
+// Degenerate UVs and edge-on triangles fade to the undisturbed base.
+vec3 finishSurface(vec3 colour, vec2 uv) {
+    vec3 v = normalize(finishEye);
+    vec3 px=-dFdx(finishEye), py=-dFdy(finishEye);
+    vec2 dx=dFdx(uv), dy=dFdy(uv);
+#ifdef MODEL_FINISH
+    vec3 n=normalize(finishAxis);
+    const vec3 luma=vec3(.2126,.7152,.0722);
+    vec3 albedo=texture(texture0,uv).rgb;
+    vec2 slope=vec2(dot(luma,textureOffset(texture0,uv,ivec2(-1,0)).rgb-textureOffset(texture0,uv,ivec2(1,0)).rgb),
+                    dot(luma,textureOffset(texture0,uv,ivec2(0,-1)).rgb-textureOffset(texture0,uv,ivec2(0,1)).rgb));
+    float grain=abs(slope.x)+abs(slope.y);
+    slope*=.76*(1.0-smoothstep(.28,.78,grain));
+    float chroma=max(albedo.r,max(albedo.g,albedo.b))-min(albedo.r,min(albedo.g,albedo.b));
+    float alloy=smoothstep(.16,.60,dot(luma,albedo))*(1.0-smoothstep(.09,.27,chroma));
+    // Retain midtone contrast without lifting the whole skin under overbright.
+    float peak=max(colour.r,max(colour.g,colour.b));
+    colour*=.96/(1.+.21*peak);
+    float gloss=mix(.008,.078,alloy);
+    float rough=mix(.72,.31,alloy);
+#else
+    vec3 geometric=cross(px,py);
+    vec3 n=geometric*inversesqrt(max(1e-18,dot(geometric,geometric)));
+    if(dot(v,n)<0)n=-n;
+    vec4 coat=texture(deposit,uv);
+#ifdef MUZZLE_FINISH
+    vec2 alt=spraySide();
+    vec4 second=texture(deposit,alt);
+    float selectSide=smoothstep(-.015,.015,second.z-coat.z);
+    dx=mix(dx,dFdx(alt),selectSide);
+    dy=mix(dy,dFdy(alt),selectSide);
+    coat=mix(coat,second,selectSide);
+#endif
+    vec2 slope=2.0*coat.xy-1.0;
+    float gloss=coat.z;
+    float rough=coat.w;
+#endif
+    vec3 u=cross(py,n)*dx.x+cross(n,px)*dy.x;
+    vec3 t=cross(py,n)*dx.y+cross(n,px)*dy.y;
+    vec3 perturb=(u*slope.x+t*slope.y)*inversesqrt(max(1e-16,max(dot(u,u),dot(t,t))));
+    vec3 surface=normalize(n+perturb);
+    vec3 key=normalize(vec3(.38,-.42,.82));
+    float change=dot(surface-n,key);
+    float intensity=smoothstep(.018,.22,max(colour.r,max(colour.g,colour.b)));
+    float nv=clamp(dot(v,surface),0.,1.);
+    float sparkle=pow(max(0.,dot(reflect(-v,surface),key)),mix(99.,7.,rough));
+    float fresnel=pow(1.0-nv,4.);
+    float shine=gloss*(.034+.18*fresnel+1.14*sparkle)*(1.-.53*rough);
+#ifndef MODEL_FINISH
+    // The unlit deposit still needs to read the bevel under it. Shape the
+    // diffuse term with the receiving surface, never a constant red fill.
+    float face=clamp(.5+.5*dot(surface,key),0.,1.);
+    colour*=.53+.38*face+.08*nv;
+    shine*=.8;
+#endif
+    return colour*(1.+clamp(change*.84,-.24,.24))+vec3(1.,.94,.89)*shine*intensity;
+}
+#endif
+void main() {
+#ifdef USE_FOG
+	vec4 fog = texture(fog_texture, fog_tex_coord);
+#endif
+
+#if defined (USE_ENTITY_MATERIAL)
+	vec4 color0 = shadeEntityMaterial(frag_tex_coord0);
+#elif defined (USE_WORLD_PARALLAX)
+	vec4 color0 = shadeWorldParallax(frag_tex_coord0);
+#elif defined (USE_CLX_IDENT)
+	vec4 color0 = texture(texture0, frag_tex_coord0);
+#elif defined (USE_FIXED_COLOR)
+	const vec4 frag_color = vec4(identity_color, identity_color,identity_color, identity_alpha);
+	vec4 color0 = texture(texture0, frag_tex_coord0) * frag_color;
+#elif defined (USE_ENT_COLOR)
+	vec4 color0 = texture(texture0, frag_tex_coord0) * ent_color0;
+#else
+#ifdef MUZZLE_FINISH
+    vec4 front = texture(texture0, sprayCoord());
+    vec4 side = texture(texture0, spraySide());
+    vec4 color0 = mix(front,side,step(front.a,side.a)) * frag_color0;
+    color0.a = (1.-(1.-front.a)*(1.-side.a))*frag_color0.a*deposition();
+#else
+	vec4 color0 = texture(texture0, frag_tex_coord0) * frag_color0;
+#endif
+#endif
+	vec4 base;
+
+	// triple-texture with non-identity colors in color1 and color2
+#if defined (USE_TX2)
+#ifdef USE_CL2
+	// special blend modes for non-identity colors
+	if ( tex_mode == 1 || tex_mode == 2 )
+	{
+		// add
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+
+		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
+	}
+	else if ( tex_mode == 3 )
+	{
+		// modulate by alpha
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		color0 *= color0.a;
+		color1 *= color1.a;
+		color2 *= color2.a;
+		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
+	}
+	else if ( tex_mode == 4 )
+	{
+		// modulate by 1.0-alpha
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		color0 *= 1.0-color0.a;
+		color1 *= 1.0-color1.a;
+		color2 *= 1.0-color2.a;
+		base = vec4( color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a );
+	}
+	else if ( tex_mode == 5 )
+	{
+		// mix by src alpha
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		//base = mix( color0, color1, color1.a );
+		//base = mix( base, color2, color2.a );
+		base = mix( mix( color0, color1, color1.a ), color2, color2.a );
+	}
+	else if ( tex_mode == 6 )
+	{
+		// mix by 1-src alpha
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		//base = mix( color1, color0, color1.a );
+		//base = mix( color2, base, color2.a );
+		base = mix( color2, mix( color1, color0, color1.a ), color2.a );
+	}
+	else if ( tex_mode == 7 ) // 0 + 2x GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_DST_COLOR
+	{
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		base = (color2 + color2.a) * (color1 + color1.a) * color0;
+	}
+	else
+	{
+		// default case, modulate
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color2;
+#endif
+		base = color0 * color1 * color2;
+	}
+#else // !USE_CL2
+	// triple-texture with identity colors (1.0) in color1 and color2
+	if ( tex_mode == 1 )
+	{
+		// add (identity color0 == 1.0)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+		base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
+	}
+	else if ( tex_mode == 2 )
+	{
+		// add (color0 != 1.0)
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * ent_color2;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color0;
+		vec4 color2 = texture(texture2, frag_tex_coord2) * frag_color0;
+#endif
+		base = vec4(color0.rgb + color1.rgb + color2.rgb, color0.a * color1.a * color2.a);
+	}
+	else 
+	{
+		// default case, modulate
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		vec4 color2 = texture(texture2, frag_tex_coord2);
+		base = color0 * color1 * color2;
+	}
+#endif // !USE_TX2
+#elif defined(USE_TX1)
+	// double-texture with non-identity colors in color1
+#ifdef USE_CL1
+	// special blend modes for non-identity colors
+	if ( tex_mode == 1 || tex_mode == 2 )
+	{
+		// add
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
+	}
+	else if ( tex_mode == 3 ) // 2x GLS_DSTBLEND_ONE | GLS_SRCBLEND_SRC_ALPHA
+	{
+		// modulate by alpha
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		color0 *= color0.a;
+		color1 *= color1.a;
+		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
+	}
+	else if ( tex_mode == 4 ) // 2x GLS_DSTBLEND_ONE | GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA
+	{
+		// modulate by 1.0-alpha
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		color0 *= 1.0-color0.a;
+		color1 *= 1.0-color1.a;
+		base = vec4( color0.rgb + color1.rgb, color0.a * color1.a );
+	}
+	else if ( tex_mode == 5 ) // 0 + GLS_DSTBLEND_ONE_MINUS_SRC_ALPHA | GLS_SRCBLEND_SRC_ALPHA
+	{
+		// mix by src alpha
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		base = mix( color0, color1, color1.a );
+	}
+	else if ( tex_mode == 6 ) // 0 + GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_ONE_MINUS_SRC_ALPHA
+	{
+		// mix by 1-src alpha
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		base = mix( color1, color0, color1.a );
+	}
+	else if ( tex_mode == 7 ) // 0 + GLS_DSTBLEND_SRC_ALPHA | GLS_SRCBLEND_DST_COLOR
+	{
+		// modulate color1 by color0
+		// moduleta color0 by color1.alpha
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		base = (color1 + color1.a) * color0;
+	}
+	else
+	{
+		// default case, modulate
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color1;
+#endif
+		base = color0 * color1;
+	}
+#else
+	// double-texture with identity colors (1.0) in color1
+	if ( tex_mode == 1 )
+	{
+		// add (identity)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+		base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
+	}
+	else if ( tex_mode == 2 )
+	{
+		// add
+#if defined (USE_CLX_IDENT)
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#elif defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color0;
+#endif
+		base = vec4(color0.rgb + color1.rgb, color0.a * color1.a);
+	}
+	else // default case
+	{
+		// modulate
+#if defined (USE_FIXED_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * frag_color;
+#elif defined (USE_ENT_COLOR)
+		vec4 color1 = texture(texture1, frag_tex_coord1) * ent_color1;
+#else
+		vec4 color1 = texture(texture1, frag_tex_coord1);
+#endif
+		base = color0 * color1;
+	}
+#endif // !USE_CL1
+#endif // !USE_TX1
+
+#ifdef USE_ATEST
+#if 0
+	if (alpha_to_coverage != 0) {
+		if (alpha_test_func == 1) {
+			base.a =  base.a > 0.0 ? 1.0 : 0.0;
+		} else if (alpha_test_func == 2) {
+			base.a = CorrectAlpha(alpha_test_value, 1.0 - base.a, frag_tex_coord0);
+		} else if (alpha_test_func == 3) {
+			base.a = CorrectAlpha(alpha_test_value, base.a, frag_tex_coord0);
+		}
+	} else
+#endif
+	// specialization: alpha-test function
+	if (alpha_test_func == 1) {
+		if (color0.a == alpha_test_value) discard;
+	} else if (alpha_test_func == 2) {
+		if (color0.a >= alpha_test_value) discard;
+	} else if (alpha_test_func == 3) {
+		if (color0.a < alpha_test_value) discard;
+	}
+#endif
+
+#if !defined(USE_TX1) && !defined(USE_TX2)
+	base = color0;
+#ifdef USE_FINISH
+#ifdef MUZZLE_FINISH
+    base.rgb=finishSurface(base.rgb,sprayCoord());
+#else
+    base.rgb=finishSurface(base.rgb,frag_tex_coord0);
+#endif
+#endif
+#endif
+
+#if defined(USE_WORLD_BAKED_PBR) && !defined(USE_WORLD_PARALLAX)
+	float reflectivity = 0.04;
+#ifdef WORLD_BAKED_F0_SET
+	reflectivity = MaterialDielectricF0(texture(worldBakedSpecularMap, frag_tex_coord0).rgb);
+#endif
+	base.rgb *= WorldBakedDiffuseWeight(color0.rgb, texture(worldBakedMaterial, frag_tex_coord0).rgb, reflectivity);
+#endif
+
+#ifdef USE_FOG
+	if ( acff == 1 ) {
+		// ACFF_RGB
+		base.rgb = base.rgb * (1.0 - fog.w);
+	} else if ( acff == 2 ) {
+		// ACFF_RGBA
+		base = base * (1.0 - fog.w);
+	} else if ( acff == 3 ) {
+		// ACFF_ALPHA
+		base.a = base.a * (1.0 - fog.w);
+	} else {
+		// default: ACFF_NONE
+		base = mix( base, fog * fogColor, fog.a );
+	}
+#endif
+
+	if ( discard_mode == 1 ) {
+		if ( base.a == 0.0 ) {
+			discard;
+		}
+	} else if ( discard_mode == 2 ) {
+		if ( dot( base.rgb, base.rgb ) == 0.0 ) {
+			discard;
+		}
+	}
+
+#ifdef USE_DF
+	if ( base.a < depth_fragment )
+		discard;
+
+	gl_FragDepth = gl_FragCoord.z;
+#else
+	out_color = base;
+#endif
+}

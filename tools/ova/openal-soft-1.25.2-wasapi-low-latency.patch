@@ -1,0 +1,297 @@
+diff --git a/core/ova_audio.h b/core/ova_audio.h
+new file mode 100644
+--- /dev/null
++++ b/core/ova_audio.h
+@@ -0,0 +1,9 @@
++// OVA per-device control. The engine checks ALC_OVA_audio_output before use.
++#ifndef CORE_OVA_AUDIO_H
++#define CORE_OVA_AUDIO_H
++#define ALC_OVA_OUTPUT_MODE          0x7A00
++#define ALC_OVA_REQUEST_PERIOD      0x7A01
++#define ALC_OVA_ACTIVE_PERIOD       0x7A02
++#define ALC_OVA_ACTIVE_BUFFER       0x7A03
++#define ALC_OVA_PLAYBACK_BACKEND    0x7A04
++#endif
+--- a/core/device.h
++++ b/core/device.h
+@@ -231,6 +231,9 @@
+     unsigned mSampleRate{};
+     unsigned mUpdateSize{};
+     unsigned mBufferSize{};
++    int mOvaOutputModeRequest{-1};
++    unsigned mOvaPeriodRequest{};
++    bool mOvaExclusiveActive{};
+ 
+     DevFmtChannels FmtChans{};
+     DevFmtType FmtType{};
+--- a/alc/alc.cpp
++++ b/alc/alc.cpp
+@@ -85,6 +85,7 @@
+ #include "core/cpu_caps.h"
+ #include "core/devformat.h"
+ #include "core/device.h"
++#include "core/ova_audio.h"
+ #include "core/effects/base.h"
+ #include "core/effectslot.h"
+ #include "core/filters/nfc.h"
+@@ -288,6 +289,7 @@
+ };
+ 
+ BackendFactory *PlaybackFactory{};
++std::string_view PlaybackBackendName{};
+ BackendFactory *CaptureFactory{};
+ 
+ 
+@@ -362,6 +364,7 @@
+         "ALC_SOFT_loopback_bformat "
+         "ALC_SOFT_output_limiter "
+         "ALC_SOFT_output_mode "
++        "ALC_OVA_audio_output "
+         "ALC_SOFT_pause_device "
+         "ALC_SOFT_reopen_device "
+         "ALC_SOFT_system_events";
+@@ -691,6 +694,7 @@
+         if(!PlaybackFactory && factory.querySupport(BackendType::Playback))
+         {
+             PlaybackFactory = &factory;
++            PlaybackBackendName = backend.name;
+             TRACE("Added \"{}\" for playback", backend.name);
+         }
+         if(!CaptureFactory && factory.querySupport(BackendType::Capture))
+@@ -1366,6 +1370,16 @@
+                 /* Handled in alcCreateContext */
+                 break;
+ 
++            case ALC_OVA_OUTPUT_MODE:
++                if(attrvalue >= -1 && attrvalue <= 1)
++                    device->mOvaOutputModeRequest = attrvalue;
++                break;
++
++            case ALC_OVA_REQUEST_PERIOD:
++                if(attrvalue == 0 || (attrvalue >= 32 && attrvalue <= 1024))
++                    device->mOvaPeriodRequest = static_cast<unsigned>(attrvalue);
++                break;
++
+             case ATTRIBUTE(ALC_REFRESH)
+                 /* Ignored attribute */
+                 break;
+@@ -1538,6 +1552,12 @@
+         device->FmtType = opttype.value_or(DevFmtTypeDefault);
+         device->FmtChans = optchans.value_or(DevFmtChannelsDefault);
+         device->mAmbiOrder = 0;
++        if(device->mOvaPeriodRequest)
++        {
++            const auto updates = std::clamp(buffer_size / std::max(1u, period_size), 2u, 16u);
++            period_size = device->mOvaPeriodRequest;
++            buffer_size = period_size * updates;
++        }
+         device->mBufferSize = buffer_size;
+         device->mUpdateSize = period_size;
+         device->mSampleRate = optsrate.value_or(DefaultOutputRate);
+@@ -2093,6 +2113,9 @@
+     case ALC_INVALID_DEVICE: return GetInvalidDeviceString();
+     case ALC_INVALID_CONTEXT: return GetInvalidContextString();
+     case ALC_OUT_OF_MEMORY: return GetOutOfMemoryString();
++
++    case ALC_OVA_PLAYBACK_BACKEND:
++        return PlaybackBackendName.empty() ? "" : PlaybackBackendName.data();
+ 
+     case ALC_DEVICE_SPECIFIER:
+         return GetDefaultName();
+@@ -2394,6 +2417,18 @@
+         values[0] = gsl::narrow_cast<ALCint>(device->mSampleRate);
+         return 1;
+ 
++    case ALC_OVA_ACTIVE_PERIOD:
++        values[0] = gsl::narrow_cast<ALCint>(device->mUpdateSize);
++        return 1;
++
++    case ALC_OVA_ACTIVE_BUFFER:
++        values[0] = gsl::narrow_cast<ALCint>(device->mBufferSize);
++        return 1;
++
++    case ALC_OVA_OUTPUT_MODE:
++        values[0] = device->mOvaExclusiveActive ? 1 : 0;
++        return 1;
++
+     case ALC_REFRESH:
+         if(device->Type == DeviceType::Loopback)
+         {
+--- a/alc/backends/wasapi.cpp
++++ b/alc/backends/wasapi.cpp
+@@ -69,6 +69,7 @@
+ #include "comptr.h"
+ #include "core/converter.h"
+ #include "core/device.h"
++#include "core/ova_audio.h"
+ #include "gsl/gsl"
+ #include "opthelpers.h"
+ #include "ringbuffer.h"
+@@ -1183,6 +1184,8 @@
+     auto initSpatial(DeviceHelper &helper, DeviceHandle &mmdev, SpatialDevice &audio) -> bool;
+     auto resetProxy(DeviceHelper &helper, DeviceHandle &mmdev,
+         std::variant<PlainDevice,SpatialDevice> &audiodev) -> HRESULT;
++    auto resetPlain(DeviceHelper &helper, DeviceHandle &mmdev,
++        std::variant<PlainDevice,SpatialDevice> &audiodev, bool exclusive) -> HRESULT;
+ 
+     void proc_thread(const std::string &name);
+ 
+@@ -1256,11 +1259,6 @@
+ 
+ FORCE_ALIGN void WasapiPlayback::mixerProc(PlainDevice const &audio)
+ {
+-    auto const _ = gsl::finally([oldprio=GetThreadPriority(GetCurrentThread())]
+-    { SetThreadPriority(GetCurrentThread(), oldprio); });
+-    if(!SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL))
+-        ERR("Failed to set priority level for thread");
+-
+     const auto frame_size = unsigned{mFormat.Format.nChannels}*mFormat.Format.wBitsPerSample/8u;
+     const auto buffer_len = mOutBufferSize;
+     auto *resbufferptr = LPCVOID{};
+@@ -1374,11 +1372,6 @@
+ 
+ FORCE_ALIGN void WasapiPlayback::mixerProc(SpatialDevice const &audio)
+ {
+-    auto const _ = gsl::finally([oldprio=GetThreadPriority(GetCurrentThread())]
+-    { SetThreadPriority(GetCurrentThread(), oldprio); });
+-    if(!SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL))
+-        ERR("Failed to set priority level for thread");
+-
+ #ifdef AVRTAPI
+     auto taskname = (mOutUpdateSize < mFormat.Format.nSamplesPerSec/100) ? L"Pro Audio" : L"Audio";
+     auto avhandle = AvrtHandlePtr{AvSetMmThreadCharacteristicsW(taskname, &sAvIndex)};
+@@ -1981,12 +1974,27 @@
+ auto WasapiPlayback::resetProxy(DeviceHelper &helper, DeviceHandle &mmdev,
+     std::variant<PlainDevice,SpatialDevice> &audiodev) -> HRESULT
+ {
+-    if(GetConfigValueBool(mDevice->mDeviceName, "wasapi", "spatial-api", false))
++    mDevice->mOvaExclusiveActive = false;
++    const auto mode = mDevice->mOvaOutputModeRequest;
++    if(mode < 0 && GetConfigValueBool(mDevice->mDeviceName, "wasapi", "spatial-api", false))
+     {
+         if(initSpatial(helper, mmdev, audiodev.emplace<SpatialDevice>()))
+             return S_OK;
+     }
+-
++    auto exclusive = mode == 1 || (mode < 0 &&
++        GetConfigValueBool(mDevice->mDeviceName, "wasapi", "exclusive-mode", false));
++    auto hr = resetPlain(helper, mmdev, audiodev, exclusive);
++    if(FAILED(hr) && exclusive)
++    {
++        WARN("WASAPI exclusive unavailable ({:#x}); retrying shared mode", as_unsigned(hr));
++        hr = resetPlain(helper, mmdev, audiodev, false);
++    }
++    return hr;
++}
++
++auto WasapiPlayback::resetPlain(DeviceHelper &helper, DeviceHandle &mmdev,
++    std::variant<PlainDevice,SpatialDevice> &audiodev, bool exclusive) -> HRESULT
++{
+     mDevice->mFlags.reset(DeviceFlag::Virtualization);
+     mMonoUpsample = false;
+     mExclusiveMode = false;
+@@ -2137,9 +2145,7 @@
+     OutputType.Format.nAvgBytesPerSec = OutputType.Format.nSamplesPerSec
+         * OutputType.Format.nBlockAlign;
+ 
+-    const auto sharemode =
+-        GetConfigValueBool(mDevice->mDeviceName, "wasapi", "exclusive-mode", false)
+-        ? AUDCLNT_SHAREMODE_EXCLUSIVE : AUDCLNT_SHAREMODE_SHARED;
++    const auto sharemode = exclusive ? AUDCLNT_SHAREMODE_EXCLUSIVE : AUDCLNT_SHAREMODE_SHARED;
+     mExclusiveMode = (sharemode == AUDCLNT_SHAREMODE_EXCLUSIVE);
+ 
+     TraceFormat("Requesting playback format", &OutputType.Format);
+@@ -2200,6 +2206,7 @@
+ #endif
+     setDefaultWFXChannelOrder();
+ 
++    auto shared_period = UINT32{};
+     if(sharemode == AUDCLNT_SHAREMODE_EXCLUSIVE)
+     {
+         auto period_time = per_time;
+@@ -2239,8 +2246,51 @@
+         }
+     }
+     else
+-        hr = audio.mClient->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+-            buf_time.count(), 0, &OutputType.Format, nullptr);
++    {
++        // Auto favours a short period with headroom. The endpoint can require
++        // a longer period or a multiple of its fundamental period.
++        const auto requested = mDevice->mOvaPeriodRequest ? mDevice->mOvaPeriodRequest :
++            ConfigValueU32(mDevice->mDeviceName, "wasapi", "shared-period-frames").value_or(0u);
++        if(GetConfigValueBool(mDevice->mDeviceName, "wasapi", "shared-low-latency", true))
++        {
++            auto client3 = ComPtr<IAudioClient3>{};
++            hr = audio.mClient->QueryInterface(__uuidof(IAudioClient3), al::out_ptr(client3));
++            if(SUCCEEDED(hr))
++            {
++                auto standard = UINT32{}, fundamental = UINT32{}, minimum = UINT32{}, maximum = UINT32{};
++                hr = client3->GetSharedModeEnginePeriod(&OutputType.Format, &standard, &fundamental,
++                    &minimum, &maximum);
++                if(SUCCEEDED(hr) && fundamental && minimum && minimum <= maximum)
++                {
++                    const auto target = std::clamp(requested ? requested : 128u, minimum, maximum);
++                    // Both limits returned by the API are valid periods.
++                    const auto extra = target % fundamental;
++                    const auto selected = std::min(maximum, target - extra + (extra ? fundamental : 0u));
++                    hr = client3->InitializeSharedAudioStream(AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
++                        selected, &OutputType.Format, nullptr);
++                    if(SUCCEEDED(hr))
++                    {
++                        shared_period = selected;
++                        TRACE("WASAPI shared low latency: period {} frames (default {}, min {}, max {}, step {})",
++                            shared_period, standard, minimum, maximum, fundamental);
++                    }
++                    else
++                    {
++                        WARN("WASAPI shared low latency unavailable ({:#x}); retrying ordinary shared mode",
++                            as_unsigned(hr));
++                        client3 = nullptr;
++                        audio.mClient = nullptr;
++                        hr = helper.activateAudioClient(mmdev, __uuidof(IAudioClient),
++                            al::out_ptr(audio.mClient));
++                        if(FAILED(hr)) return hr;
++                    }
++                }
++            }
++        }
++        if(!shared_period)
++            hr = audio.mClient->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
++                buf_time.count(), 0, &OutputType.Format, nullptr);
++    }
+     if(FAILED(hr))
+     {
+         ERR("Failed to initialize audio client: {:#x}", as_unsigned(hr));
+@@ -2250,11 +2300,19 @@
+     auto buffer_len = UINT32{};
+     auto period_time = ReferenceTime{};
+     auto period_time_val = REFERENCE_TIME{};
+-    hr = audio.mClient->GetDevicePeriod(&period_time_val, nullptr);
+-    if(SUCCEEDED(hr))
+-    {
+-        period_time = ReferenceTime{period_time_val};
++    if(shared_period)
++    {
++        period_time = ReferenceTime{seconds{shared_period}} / OutputType.Format.nSamplesPerSec;
+         hr = audio.mClient->GetBufferSize(&buffer_len);
++    }
++    else
++    {
++        hr = audio.mClient->GetDevicePeriod(&period_time_val, nullptr);
++        if(SUCCEEDED(hr))
++        {
++            period_time = ReferenceTime{period_time_val};
++            hr = audio.mClient->GetBufferSize(&buffer_len);
++        }
+     }
+     if(FAILED(hr))
+     {
+@@ -2277,6 +2335,7 @@
+     }
+ 
+     mOutBufferSize = buffer_len;
++    mDevice->mOvaExclusiveActive = exclusive;
+     if(sharemode == AUDCLNT_SHAREMODE_EXCLUSIVE)
+     {
+         /* For exclusive mode, the buffer size is the update size, and there's

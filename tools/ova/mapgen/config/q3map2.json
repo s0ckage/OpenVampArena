@@ -1,0 +1,11 @@
+{
+  "release": "20260114",
+  "name": "NetRadiant-custom / q3map2",
+  "release_url": "https://github.com/Garux/netradiant-custom/releases/tag/20260114",
+  "download_url": "https://github.com/Garux/netradiant-custom/releases/download/20260114/netradiant-custom-20260114-windows-x86_64.zip",
+  "archive_sha256": "25c2e14e2b0bd7a9897b2f943c8821458873c8713973f9c3d68d49f26fe79e35",
+  "executable": "q3map2.exe",
+  "executable_sha256": "c38475d0e691dcf6e2ca2c69145e6c3dfff953192bb99145e0b578271d77c88b",
+  "archive_size_bytes": 43618125,
+  "license_note": "A locally supplied original archive is verified and extracted on first use; compiler binaries are not redistributed in this builder package. Preserve upstream license files and DLLs."
+}

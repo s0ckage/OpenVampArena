@@ -1,0 +1,292 @@
+/* Sole owner of named profile values. Menu, command line and launcher use the
+ * same transaction. No timing, network, gameplay, resolution or HUD cvars. */
+#ifndef DEDICATED
+#define GFX_ID "ova_graphicsPreset"
+#define GFX_SCHEMA "ova_graphicsSchema"
+#define GFX_REQUEST "ova_launcherQuality"
+#define GFX_LAST "ova_lastQuality"
+#define GFX_BACKEND "ova_lastBackend"
+#define GFX_VERSION "2"
+enum { GFX_CUSTOM, GFX_COMPETITIVE, GFX_CINEMA, GFX_NORMAL, GFX_VISIBILITY };
+enum { GFX_VK=1, GFX_GL2=2, GFX_GL1=4, GFX_ALL=7 };
+typedef struct {
+    const char *name;
+    int paths;
+    const char *competitive, *normal, *cinema;
+} gfxOption_t;
+static const gfxOption_t gfxOptions[] = {
+    { "r_neatWeapons", GFX_ALL, "1", "1", "1" },
+    { "r_intensity", GFX_ALL, "1", "1", "1" },
+    { "r_nomip", GFX_VK|GFX_GL1, "0", "0", "0" },
+    { "r_picmip", GFX_ALL, "16", "0", "0" },
+    { "r_lodbias", GFX_ALL, "-3", "-3", "-3" },
+    { "r_ignorehwgamma", GFX_ALL, "1", "1", "1" },
+    { "r_gamma", GFX_ALL, "1.75", "1.38", "1.32" },
+    { "r_mapOverBrightBits", GFX_ALL, "2", "2", "2" },
+    { "r_overBrightBits", GFX_ALL, "0", "1", "1" },
+    { "r_vertexLight", GFX_ALL, "0", "0", "0" },
+    { "r_fastsky", GFX_ALL, "0", "0", "0" },
+    { "r_ext_texture_filter_anisotropic", GFX_ALL, "1", "1", "1" },
+    { "r_ext_max_anisotropy", GFX_ALL, "8", "8", "16" },
+    { "r_ext_multisample", GFX_VK|GFX_GL1, "0", "0", "4" },
+    { "r_ext_framebuffer_multisample", GFX_GL2, "0", "0", "4" },
+    { "r_fbo", GFX_VK|GFX_GL1, "1", "1", "1" },
+    { "r_ext_framebuffer_object", GFX_GL2, "1", "1", "1" },
+    { "r_dynamicLight", GFX_ALL, "1", "1", "1" },
+    { "cg_muzzleFlash", GFX_ALL, "0", "1", "1" },
+    { "cg_marks", GFX_ALL, "0", "1", "1" },
+    { "r_hdr", GFX_VK|GFX_GL2, "0", "1", "1" },
+    { "r_bloom", GFX_VK|GFX_GL1, "0", "1", "1" },
+    { "r_bloom_threshold", GFX_VK|GFX_GL1, "1", "1", "0.94" },
+    { "r_bloom_intensity", GFX_VK|GFX_GL1, "0.2", "0.2", "0.25" },
+    { "r_flares", GFX_ALL, "0", "1", "1" },
+    { "r_postProcess", GFX_GL2, "0", "1", "1" },
+    { "r_depthPrepass", GFX_GL2, "0", "1", "1" },
+    { "r_toneMap", GFX_GL2, "0", "1", "1" },
+    { "r_autoExposure", GFX_GL2, "0", "0", "0" },
+    { "r_cameraExposure", GFX_GL2, "0", "0", "0" },
+    { "r_ssao", GFX_GL2, "0", "1", "1" },
+    { "r_drawSunRays", GFX_GL2, "0", "1", "1" },
+    { "r_normalMapping", GFX_GL2|GFX_VK, "0", "1", "1" },
+    { "r_specularMapping", GFX_GL2|GFX_VK, "0", "1", "1" },
+    { "r_deluxeMapping", GFX_GL2|GFX_VK, "0", "1", "1" },
+    { "r_parallaxMapping", GFX_GL2|GFX_VK, "0", "1", "1" },
+    { "r_vkDepthOfField", GFX_VK, "0", "1", "1" },
+    { "r_vkScreenSpaceReflections", GFX_VK, "0", "1", "1" },
+    { "r_vkSSAO", GFX_VK, "0", "1", "1" },
+    { "r_vkSunRays", GFX_VK, "0", "1", "1" },
+    { "r_depthOfFieldStrength", GFX_VK|GFX_GL2, "12", "19", "35" },
+    { "r_dofFocusDistance", GFX_VK|GFX_GL2, "960", "660", "520" },
+    { "r_dofTransitionDistance", GFX_VK|GFX_GL2, "1150", "920", "780" },
+    { "r_screenSpaceReflectionStrength", GFX_VK|GFX_GL2, "32", "44", "66" },
+    { "r_ssaoStrength", GFX_VK|GFX_GL2, "25", "25", "42" },
+    { "r_sunRayStrength", GFX_VK|GFX_GL2, "38", "38", "62" },
+    { "r_flareStrength", GFX_VK|GFX_GL2, "30", "30", "46" },
+    { "r_cinemaStrength", GFX_VK|GFX_GL2, "36", "36", "74" },
+    { "r_colorGrade", GFX_VK|GFX_GL2, "0", "3", "3" },
+    { "r_pbr", GFX_VK, "0", "1", "1" },
+    { "r_vkToneMap", GFX_VK, "0", "1", "1" },
+    { "r_vkMotionBlur", GFX_VK, "0", "1", "1" },
+    { "r_vkSSRMaterialData", GFX_VK, "0", "1", "1" },
+    { "r_vkSSRMaterialRoughness", GFX_VK, "0", "1", "1" },
+    { "r_materialAO", GFX_VK, "0", "1", "1" },
+    { "r_vkContactShadows", GFX_VK, "0", "1", "1" },
+    { "r_vkContactShadowStrength", GFX_VK, "0", "18", "33" },
+    { "r_motionBlurStrength", GFX_VK|GFX_GL2, "0", "14", "32" },
+    { "r_adaptiveSharpening", GFX_VK|GFX_GL2, "0", "0", "0" },
+    { "r_motionBlur", GFX_GL2, "0", "1", "1" },
+    { "r_screenSpaceReflections", GFX_GL2, "0", "1", "1" },
+    { "r_depthOfField", GFX_GL2, "0", "1", "1" },
+    { "r_depthHaze", GFX_GL2, "0", "0", "1" },
+    { "r_vkDepthHaze", GFX_VK, "0", "1", "1" },
+    { "r_mapGreyScale", GFX_ALL, "0.25", "0.25", "0.25" },
+    { "r_enablePostProcess", GFX_VK, "0", "1", "1" },
+    { "r_enableColorCorrect", GFX_VK, "0", "1", "1" },
+    { "r_contrast", GFX_VK, "1", "1", "1" },
+    { "r_bloomSceneIntensity", GFX_VK, "1", "1", "1" },
+    { "r_vkHalfDof", GFX_VK, "1", "1", "0" },
+    { "r_baseParallax", GFX_VK, "0", "0.012", "0.021" },
+    { "r_depthHazeStrength", GFX_VK, "0", "14", "24" },
+    { "r_cubeMapping", GFX_VK, "0", "1", "1" },
+};
+static int Gfx_Backend(void) {
+    const cvar_t *renderer=Cvar_FindVar("cl_renderer");
+    const char *s=renderer ? (renderer->latchedString ? renderer->latchedString : renderer->string) : "vulkan";
+    if (!Q_stricmp(s,"opengl2") || !Q_stricmp(s,"gl2")) return GFX_GL2;
+    if (!Q_stricmp(s,"opengl") || !Q_stricmp(s,"opengl1") || !Q_stricmp(s,"gl1")) return GFX_GL1;
+    return GFX_VK;
+}
+static const char *Gfx_Value(const gfxOption_t *o, int id) {
+    /* Keep scene depth sampleable on devices without MSAA depth resolve. */
+    if (id==GFX_CINEMA && !Q_stricmp(o->name,"r_ext_multisample") && Gfx_Backend()==GFX_VK) return "0";
+    if (id==GFX_VISIBILITY) {
+        if (!Q_stricmp(o->name,"r_picmip")) return "16";
+        if (!Q_stricmp(o->name,"r_gamma")) return "1.5";
+        if (!Q_stricmp(o->name,"r_mapOverBrightBits") || !Q_stricmp(o->name,"r_overBrightBits")) return "3";
+        if (!Q_stricmp(o->name,"r_contrast")) return "0.9";
+        if (!Q_stricmp(o->name,"r_bloomSceneIntensity")) return "0.2";
+        /* Postprocessing, color correction, bloom and threshold inherit Normal (1). */
+    }
+    return id==GFX_COMPETITIVE ? o->competitive : id==GFX_CINEMA ? o->cinema : o->normal;
+}
+static int Gfx_Id(const char *s) {
+    if (!Q_stricmp(s,"match") || !Q_stricmp(s,"competitive")) return GFX_COMPETITIVE;
+    if (!Q_stricmp(s,"online") || !Q_stricmp(s,"balanced") || !Q_stricmp(s,"normal")) return GFX_NORMAL;
+    if (!Q_stricmp(s,"cinema")) return GFX_CINEMA;
+    if (!Q_stricmp(s,"visibility")) return GFX_VISIBILITY;
+    if (!Q_stricmp(s,"custom")) return GFX_CUSTOM;
+    if (*s>='0' && *s<='4' && !s[1]) return *s-'0';
+    return -1;
+}
+/* Archived with the local hardware config, never executed as a script.
+ * Use a separate slot per renderer. The version and ordered option names
+ * identify the format so a changed option list cannot shift the values. */
+static cvar_t *Gfx_Slot(int path) {
+    return Cvar_Get(path==GFX_GL2 ? GFX_ID "_customGL2" :
+                    path==GFX_GL1 ? GFX_ID "_customGL1" : GFX_ID "_customVK",
+                    "",CVAR_ARCHIVE);
+}
+
+static unsigned Gfx_Signature(int path, int count) {
+    unsigned h=1;
+    int i;
+    for (i=0;i<count;i++) {
+        const char *s=gfxOptions[i].name;
+        if (!(gfxOptions[i].paths & path)) continue;
+        do { h=h*33u+(unsigned char)*s; } while (*s++);
+    }
+    return h;
+}
+
+static void Gfx_SaveCustom(int path) {
+    char data[960];
+    int i;
+    cvar_t *slot;
+    if (!path) return;
+    slot=Gfx_Slot(path);
+    Com_sprintf(data,sizeof(data),"%u",Gfx_Signature(path,ARRAY_LEN(gfxOptions)));
+    for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
+        const gfxOption_t *o=gfxOptions+i;
+        const cvar_t *v;
+        const char *value;
+        if (!(o->paths & path)) continue;
+        v=Cvar_FindVar(o->name);
+        value=v ? (v->latchedString ? v->latchedString : v->string) : "";
+        if (*value && (!Q_isanumber(value) || strspn(value,"0123456789.+-eE")!=strlen(value))) return;
+        if (strlen(data)+strlen(value)+2>sizeof(data)) return;
+        Q_strcat(data,sizeof(data),",");
+        Q_strcat(data,sizeof(data),value);
+    }
+    if (strcmp(slot->string,data)) Cvar_Set(slot->name,data);
+}
+
+static qboolean Gfx_ReadCustom(int path, char *data, int size, const char **values) {
+    const char *p=Gfx_Slot(path)->string;
+    char *next;
+    int i, count=ARRAY_LEN(gfxOptions);
+    if (!*p || strlen(p)>=(size_t)size) return qfalse;
+    Q_strncpyz(data,p,size);
+    next=strchr(data,',');
+    if (!next) return qfalse;
+    *next++=0;
+    if (strcmp(data,va("%u",Gfx_Signature(path,count)))) {
+        /* Earlier profiles stored only the prefix. Never shift user values. */
+        count=69;
+        if (strcmp(data,va("%u",Gfx_Signature(path,count)))) count=64;
+        if (strcmp(data,va("%u",Gfx_Signature(path,count)))) return qfalse;
+    }
+    for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
+        if (!(gfxOptions[i].paths & path)) continue;
+        if (i>=count) { values[i]=gfxOptions[i].normal; continue; }
+        if (!next) return qfalse;
+        p=next;
+        next=strchr(next,',');
+        if (next) *next++=0;
+        if (*p && (!Q_isanumber(p) || strspn(p,"0123456789.+-eE")!=strlen(p))) return qfalse;
+        values[i]=p;
+    }
+    return !next;
+}
+
+static void Gfx_CheckCustom(void);
+static void Gfx_Apply(int id, qboolean startup) {
+    int i, path=Gfx_Backend();
+    int previous=Cvar_VariableIntegerValue(GFX_BACKEND);
+    char data[960];
+    const char *values[ARRAY_LEN(gfxOptions)];
+    if (id<0 || id>GFX_VISIBILITY) return;
+    if (!startup) Gfx_CheckCustom();
+    if (startup && Cvar_VariableIntegerValue(GFX_ID)==GFX_CUSTOM &&
+        Cvar_VariableIntegerValue(GFX_SCHEMA)>=1 &&
+        previous && !*Gfx_Slot(previous)->string)
+        Gfx_SaveCustom(previous);
+    if (id!=GFX_CUSTOM ||
+        ((Cvar_VariableIntegerValue(GFX_ID)!=GFX_CUSTOM || path!=previous) &&
+         Gfx_ReadCustom(path,data,sizeof(data),values))) {
+        for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
+            const gfxOption_t *o=gfxOptions+i;
+            const char *v;
+            if (!(o->paths & path)) continue;
+            v=id==GFX_CUSTOM ? values[i] : Gfx_Value(o,id);
+            if (!*v) continue;
+            if (startup) {
+                /* Pre-registration values must not replace the renderer's
+                 * factory defaults. Otherwise ARCHIVE_ND forgets this value. */
+                if (Cvar_Flags(o->name)==CVAR_NONEXISTENT) Cvar_SetLatched(o->name,v);
+                else Cvar_Set(o->name,v);
+                Com_StartupVariable(o->name);
+            } else {
+                Cvar_SetLatched(o->name,v);
+            }
+        }
+    }
+    Cvar_Set(GFX_ID,va("%d",id));
+    Cvar_Set(GFX_BACKEND,va("%d",path));
+    Com_Printf("Graphics profile %d (renderer %d)\n",id,path);
+}
+static void Gfx_Command(void) {
+    if (Cmd_Argc()==2) Gfx_Apply(Gfx_Id(Cmd_Argv(1)),qfalse);
+}
+static void Gfx_Startup(void) {
+    cvar_t *schema=Cvar_Get(GFX_SCHEMA,"0",CVAR_ARCHIVE);
+    cvar_t *profile=Cvar_Get(GFX_ID,"-1",CVAR_ARCHIVE);
+    cvar_t *last=Cvar_Get(GFX_LAST,"-1",CVAR_ARCHIVE);
+    cvar_t *backend=Cvar_Get(GFX_BACKEND,"0",CVAR_ARCHIVE);
+    const char *request=Cvar_VariableString(GFX_REQUEST);
+    qboolean force=(*request=='!');
+    int requested=Gfx_Id(request+force);
+    int id=Gfx_Id(profile->string);
+    qboolean migrate=schema->integer<atoi(GFX_VERSION);
+    Cmd_AddCommand("gfxProfile",Gfx_Command);
+    if (id<0 || (schema->integer<1 && id==GFX_CUSTOM)) {
+        id=GFX_NORMAL;
+        migrate=qtrue;
+    }
+    if (requested>=0 && (force || requested!=last->integer) &&
+        !(migrate && !force && requested==GFX_CUSTOM)) {
+        id=requested;
+        Gfx_Apply(id,qtrue);
+    } else if (migrate || id==GFX_VISIBILITY || backend->integer!=Gfx_Backend()) {
+        Gfx_Apply(id,qtrue);
+    }
+    if (requested>=0) Cvar_Set(GFX_LAST,va("%d",requested));
+    if (migrate) Cvar_Set(GFX_SCHEMA,GFX_VERSION);
+    Cvar_Set(GFX_REQUEST,"");
+    {
+        cvar_t *pending = Cvar_Get("ova_pendingImportPicmip","-1",CVAR_ARCHIVE);
+        if (pending->integer >= 0 && pending->integer <= 16 && !(force && requested>GFX_CUSTOM)) {
+            Cvar_Set("r_picmip",va("%d",pending->integer));
+            Gfx_CheckCustom();
+        }
+        if (strcmp(pending->string,"-1")) Cvar_Set("ova_pendingImportPicmip","-1");
+    }
+}
+/* Only run at archive writes, never in the draw or input path. Compare
+ * latched values so changing a video option immediately becomes Custom. */
+static void Gfx_CheckCustom(void) {
+    int id=Cvar_VariableIntegerValue(GFX_ID);
+    int path=Cvar_VariableIntegerValue(GFX_BACKEND);
+    int i;
+    if (id==GFX_CUSTOM) {
+        Gfx_SaveCustom(path);
+        return;
+    }
+    if (id<0 || id>GFX_VISIBILITY || !path) return;
+    for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
+        const gfxOption_t *o=gfxOptions+i;
+        if (!(o->paths & path)) continue;
+        {
+            const cvar_t *v=Cvar_FindVar(o->name);
+            const char *current;
+            if (!v) continue;
+            current=v->latchedString ? v->latchedString : v->string;
+            if (atof(current)!=atof(Gfx_Value(o,id))) {
+                Com_DPrintf("Graphics custom: %s=%s\n",o->name,current);
+                Cvar_Set(GFX_ID,"0");
+                Gfx_SaveCustom(path);
+                return;
+            }
+        }
+    }
+}
+#endif

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "version": "0.9.8.7",
+  "date": "2026-12-13",
+  "declaredBy": "OpenVampArena project owner and author",
+  "evidence": "Direct declaration by the project owner in the OpenVampArena development conversation on 2026-12-13.",
+  "authorization": "Public redistribution of the eight original weapon models as components of OpenVampArena.",
+  "sourceArchive": {
+    "name": "OVA_WEAPONS.zip",
+    "sha256": "46a026fedb736c85d142f30a1fccea399044f57027cfe39290e786fe46aa8d0b"
+  },
+  "models": [
+    "Gauntlet",
+    "Shotgun",
+    "Rocket Launcher",
+    "Machine Gun",
+    "Grenade Launcher",
+    "Plasma Gun",
+    "Lightning Gun",
+    "Railgun"
+  ],
+  "scope": "The supplied original models and game-ready forms of these same eight models distributed with OpenVampArena.",
+  "thirdPartyTerms": "Independent rights and notices for any third-party materials or runtime dependencies continue to apply.",
+  "provenanceAudit": "weapon-model-third-party-audit-0.9.8.7.md"
+}

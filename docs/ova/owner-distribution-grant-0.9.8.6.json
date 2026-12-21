@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "version": "0.9.8.6",
+  "evidence": "Direct declaration by the OpenVampArena project owner in the development chat on 2026-12-08",
+  "commissionedContent": [
+    "OVA menu artwork and HUD",
+    "OVA billboards and blood artwork",
+    "OVA Architecture v2, including building components, geometry and materials",
+    "OVA-specific model and animation modifications"
+  ],
+  "authorizedActions": ["use", "adapt", "publish within OpenVampArena", "distribute within OpenVampArena via Steam"],
+  "thirdPartyTerms": "All existing terms for third-party works and underlying materials continue to apply.",
+  "steamStatus": "Steam registration remains paused until the project owner's personal client test."
+}

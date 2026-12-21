@@ -1,0 +1,21 @@
+{
+  "tool": "built-in image_gen",
+  "date": "2026-10-23",
+  "scope": "Owner-requested textured airborne droplets and spray. Original generated RGBA retained. Runtime conversion only resizing/format; color modulation in existing single shader stage. World decals and flesh untouched.",
+  "files": [
+    {
+      "path": "tools/assets/gore_cc0/airborne_revision_20261023/compact_drop.png",
+      "sha256": "acf6c5ce82e7def5255ed0dfb1ca8c0aaa4f4ae2a0e831241b6eb652d22684be",
+      "original": "exec-ae813524-2118-4753-a582-9b9f469ac58f.png"
+    },
+    {
+      "path": "tools/assets/gore_cc0/airborne_revision_20261023/blood_spray.png",
+      "sha256": "c70ad2080b5fdbd6e83ec7f93f0a27cb5e0eaaead7599813244e98d90801c234",
+      "original": "exec-fbaec110-05e3-4007-9545-57805665ae69.png"
+    }
+  ],
+  "promptSummary": {
+    "compact_drop": "One compact irregular dark burgundy liquid droplet, subtle internal variation, soft alpha edge, no glow, no outline, transparent background.",
+    "blood_spray": "Edit existing airborne spray using flesh and compact-drop color references: structured compact liquid ribbons and rounded drops, dark burgundy, soft alpha, no tiny starburst, transparent background."
+  }
+}

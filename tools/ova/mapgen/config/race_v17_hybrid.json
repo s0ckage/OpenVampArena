@@ -1,0 +1,16 @@
+{
+  "mode": "race",
+  "parameters": {
+    "length": 24576,
+    "variation": 92,
+    "difficulty": "sport",
+    "open_percent": 20,
+    "course_style": "hybrid",
+    "side_routes": "on",
+    "devices": "mixed",
+    "start_pad": "auto",
+    "race_audio": "subtle",
+    "seed": 648462812,
+    "theme": "graphite"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "source": "b47495496435382258cb852e8fa5b67779a8b1c3",
+  "originalSources": {
+    "openarena-085-data_0.8.5split.orig.tar.bz2": {
+      "sha256": "3e75fe284217c1c670c6232db5929a0dd02bef4df6e63276495b1cfa2a483c0b",
+      "bytes": 107517351
+    },
+    "openarena-088-data_0.8.8.orig.tar.bz2": {
+      "sha256": "66db4a12ed575f4fee8eb2171acdd925c105e3b49570a12baf99968d13d302f0",
+      "bytes": 189161133
+    },
+    "openarena-data_0.8.5split.orig.tar.bz2": {
+      "sha256": "66c7bcf44022ce96331c15718e7145d5367aa23bff95e2fce7abfc844ae6e588",
+      "bytes": 91071346
+    },
+    "openarena-maps_0.8.5split.orig.tar.bz2": {
+      "sha256": "f9922a8e080e5f1de3e190deb355f50f8ca1700dcbe28aab88be07e6a45dea60",
+      "bytes": 41711739
+    },
+    "openarena-misc_0.8.5split.orig.tar.bz2": {
+      "sha256": "ba65afb212c6909e974b32d9f0b2696e33c579bf63e44e1d9320c7b183f00c6c",
+      "bytes": 37021328
+    },
+    "openarena-players-mature_0.8.5split.orig.tar.bz2": {
+      "sha256": "791a2cb1c906d2a62c116b4c423cdcb4261bd62ceee49e944ec5ff89bc4118a5",
+      "bytes": 46036321
+    },
+    "openarena-players_0.8.5split.orig.tar.bz2": {
+      "sha256": "7e443d7171414ae97514209e2512388d616dafbaadfdcf63204821491ffcb5c6",
+      "bytes": 104856904
+    },
+    "openarena-textures_0.8.5split.orig.tar.bz2": {
+      "sha256": "40229bb6852675e29684817af80b66a839c89b7062043ff3df5f3f420846bb0a",
+      "bytes": 449360566
+    }
+  },
+  "sha256": "fb3c9d6f8e865eb88d80a99918242d7b7575bd539e876cdc120d957632b32ae6",
+  "bytes": 1093511975,
+  "scope": "Corresponding source assembly check; distribution candidate pending."
+}

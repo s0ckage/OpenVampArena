@@ -1,0 +1,65 @@
+{
+  "baseline": "fff31a63a7540f63db612682beccda8f362c44ce",
+  "tool": "tools/ova/repair_neko_taunt_transition.py",
+  "source": "OpenArena Neko MD3 pairings and OVA integrated Offline Taunt 2 pose exports",
+  "authoredGaitFrames": [
+    111,
+    126
+  ],
+  "storedGestureSamples": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+  ],
+  "packages": [
+    {
+      "package": "zzz_ova_integrated_taunts.pk3",
+      "sha256": "23465eb7717940a78fb99fdedc26148ce1049696e3986216fc4086a9ec6ba46d",
+      "combinedAngelyssArchiveSha256": "9fcc2abf50a91ceae833bf5fab2baec4cca5530ee35ae185544014c3706f80d7",
+      "byteIdenticalEntries": 3,
+      "updated": [
+        {
+          "path": "models/players/neko/lower.ovat",
+          "before": "f2d83f01f58cab9bc28d9303b076e72176239602419ed6154b2ced06a5d86f95",
+          "after": "a5201f402b7f8cc418e46c139720fba42682ed32cce96ea356619b0781e20971"
+        }
+      ],
+      "baselineSha256": "285120f98f27f77401ccb5fc64d29c8540e4a6dac1976d6100ccb3ce551c49cc"
+    },
+    {
+      "package": "zzz_ova_oa_player_hq.pk3",
+      "sha256": "15174d5068e2c661b0679d796b3d87e6f68fe685219b3cfe595d89040303a8f0",
+      "byteIdenticalEntries": 67,
+      "updated": [
+        {
+          "path": "models/players/neko/lower_hq.ovat",
+          "before": "7348d4e35564bbdfbb0e36661d5bfe4c4f14c113d4a76cfd987a89dd10145cdf",
+          "after": "739e4e4d53b614089c127c19633db11684304929c2252ef22471d23e660fa5a6"
+        }
+      ],
+      "baselineSha256": "6a07b56f9df0c20dfcaf89e40d335edc5ad0f1f1fd55dc3a6e814a35fa38f214",
+      "updatedMetadata": "ova-oa-player-hq.json"
+    },
+    {
+      "package": "zzz_ova_player_reduced_lods.pk3",
+      "sha256": "49ff80deef0afc4cd5f585884dce5ba05e9421b43136ecf6afcaa255287d73fe",
+      "byteIdenticalEntries": 79,
+      "updated": [
+        {
+          "path": "ova/player-lods/models/players/neko/lower_1.ovat",
+          "before": "5977535c90efada9061cb4f83945fe73b4ad8be0fb983c1ba1086f623bca7914",
+          "after": "c7993ab1bf7b9ce7f356b99e89ff87afb403e36142c467f84d2c0cc2f1ddf6e0"
+        },
+        {
+          "path": "ova/player-lods/models/players/neko/lower_2.ovat",
+          "before": "fa918a3bae21d2931a3c3fe4ca40f85085f2c7ab505cd6ce3721a4ae6193f378",
+          "after": "cf361ae4dfc48b867cf7fd60f2b39f5e1cc28175d48a45d4bedc701b405f52d3"
+        }
+      ],
+      "baselineSha256": "1aa495f1a93ea3ee24016f2b763cbccde4078180f5f20742a11b84d0037b366c"
+    }
+  ]
+}

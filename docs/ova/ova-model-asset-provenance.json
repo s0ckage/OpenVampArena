@@ -1,0 +1,1949 @@
+{
+  "version": "0.9.8.6",
+  "fixture": "77c55088",
+  "ownerGrant": "owner-distribution-grant-0.9.8.6.json",
+  "packages": {
+    "openvamparena/zzz_ova_arachna_taunts.pk3": {
+      "sha256": "e99bc84b84e860cf8d1e450bf80744f7bb2ce89629ef36c81a20af336c036262",
+      "embeddedChecks": {
+        "ova/taunts/arachna-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "ee14b31f193d5e35865d3c5eefaba44ccbac291796592cd6ef7c91c6dd50b4fd",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/arachna/upper.md3"
+              ]
+            ]
+          },
+          "lods/_1/stock_sha256": {
+            "sha256": "4640288af96924d578c6c454f2f5feb9b6cbb0dfa3202b0b9fc33b21aa5da766",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/arachna/upper_1.md3"
+              ]
+            ]
+          },
+          "lods/_2/stock_sha256": {
+            "sha256": "098174193537fe5fed29d32a94f7e00139df2fcc9deb934ff6bc93fa6e97631d",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/arachna/upper_2.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_assassin_taunts.pk3": {
+      "sha256": "70aa7c58ce8e0c8d901bd5235bbbf2c01fb4f19dd43f1333a0beb074f15990c0",
+      "embeddedChecks": {
+        "ova/taunts/assassin-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "6b94c48df2744a49bef099963b8725bef86fc3843da81e7d2562cff89b85ad6b",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/assassin/upper.md3"
+              ]
+            ]
+          },
+          "lods/primary/compiled_sha256": {
+            "sha256": "cb319357a573a4445e6c30a2809af90741646013ccb38614b06ff45790d21dca",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_assassin_taunts.pk3",
+                "models/players/assassin/upper_taunt.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_ayumi_taunts.pk3": {
+      "sha256": "92f0d3109964f2f96104f248631a407065a3dff06f87fee1d006d96f9636b656",
+      "embeddedChecks": {
+        "ova/taunts/ayumi-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "5120515a73b0cdee0f9f3490f23fb8d93421b952e2ed87b642e940cadec7c360",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/ayumi/upper.md3"
+              ]
+            ]
+          },
+          "lods/primary/compiled_sha256": {
+            "sha256": "10058994fbd51c8bab71f004b340c621895e6e3ae2ce4e0cc3e27606760a0149",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_ayumi_taunts.pk3",
+                "models/players/ayumi/upper_taunt.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_beret_taunts.pk3": {
+      "sha256": "29cc3c84390aefb931e4eb2985620c2ea4e6c23ef0335f39bff41687a4e8da92",
+      "embeddedChecks": {
+        "ova/taunts/beret-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "37deba3a8cf7bbc6d8781b22a196a5fae67937b7db45590e5bdb5d5edb780fcb",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/beret/upper.md3"
+              ]
+            ]
+          },
+          "lods/primary/compiled_sha256": {
+            "sha256": "d658e762bdb5cc9f09d96c7b76402b0fc17aa72f600d176e9c836f81bb6c0a49",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_beret_taunts.pk3",
+                "models/players/beret/upper_taunt.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_gargoyle_taunts.pk3": {
+      "sha256": "a36c3836046a0ecffa083ef7028762116fe1be263b2a7b51540fe3e2d7eb5409",
+      "embeddedChecks": {
+        "ova/taunts/gargoyle-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "a3a5732d563f48bd85057b784ff8928cd12b64e4b01b199a5793c6a2a7d143bd",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/gargoyle/upper.md3"
+              ]
+            ]
+          },
+          "lods/primary/compiled_sha256": {
+            "sha256": "9a0064526ba8d5d58e0a804425a6b0b321fd342cb0aa86f086912dbb586639de",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_gargoyle_taunts.pk3",
+                "models/players/gargoyle/upper_taunt.md3"
+              ]
+            ]
+          },
+          "lods/_1/stock_sha256": {
+            "sha256": "7c30975d038c55dde3d4ef06533d0ab2f5e88e6a981d03bbf2e5279c9bb736d7",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/gargoyle/upper_1.md3"
+              ]
+            ]
+          },
+          "lods/_1/compiled_sha256": {
+            "sha256": "1b9060c307886dac1e24ed3c57ebc4ed02205b3aef51514567c933373fc41751",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_gargoyle_taunts.pk3",
+                "models/players/gargoyle/upper_taunt_1.md3"
+              ]
+            ]
+          },
+          "lods/_2/stock_sha256": {
+            "sha256": "f03c00eed753784439368a50bb1ed99f9b7469c405537570e487960980d88796",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/gargoyle/upper_2.md3"
+              ]
+            ]
+          },
+          "lods/_2/compiled_sha256": {
+            "sha256": "87280cb6c8275b922c340934d9bf33f73cfdc8f32d11308c0e9a759b4f829415",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_gargoyle_taunts.pk3",
+                "models/players/gargoyle/upper_taunt_2.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_integrated_taunts.pk3": {
+      "sha256": "9fcc2abf50a91ceae833bf5fab2baec4cca5530ee35ae185544014c3706f80d7",
+      "embeddedChecks": {}
+    },
+    "openvamparena/zzz_ova_kyonshi_taunts.pk3": {
+      "sha256": "bfc5ba1318c4feff0a73dc3a4097a8c68a19f6c395090074a4074b241e1edd1c",
+      "embeddedChecks": {
+        "ova/taunts/kyonshi-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "6f3f076cb4a4c45b5bd5b2c42b3150d23de38f650fd3c214362fa8f632a09f8c",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/kyonshi/upper.md3"
+              ]
+            ]
+          },
+          "lods/_1/stock_sha256": {
+            "sha256": "f751cc7b470c23837d9eabf37e2912077bc0bcf6bb862d4c776585f775d5c360",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/kyonshi/upper_1.md3"
+              ]
+            ]
+          },
+          "lods/_2/stock_sha256": {
+            "sha256": "844346de02a3708f6b7d3af90f13c6b8641ac956c7179ee675523871d9429977",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/kyonshi/upper_2.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_liz_taunts.pk3": {
+      "sha256": "5565b1f8d1f05a4efd86753a37623fb7106382c97f55e919e5b1a0252f38f255",
+      "embeddedChecks": {
+        "ova/taunts/liz-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "59add7f4c7c1ba471f672962ae604ccbda5499a0414d7eed703beeef998a2a42",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/liz/upper.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_major_taunts.pk3": {
+      "sha256": "482315346c4242e763b5747a3376459c1f48f01eacc129d2f4e099bfb17338c0",
+      "embeddedChecks": {
+        "ova/taunts/major-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "ddac61f711f43cda1866e90e1392e642284723b4f9844ccf5cffa8e4f49024c4",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/major/upper.md3"
+              ]
+            ]
+          },
+          "lods/primary/compiled_sha256": {
+            "sha256": "3381dcedac73e87e69db86dadd13e558ee2ec035dce26fffc0e664d417b81601",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_major_taunts.pk3",
+                "models/players/major/upper_taunt.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_merman_taunts.pk3": {
+      "sha256": "f1718cc3160174e0a8f3dd48e15a36ae9cdcff34617b245c36e85693b78af69c",
+      "embeddedChecks": {
+        "ova/taunts/merman-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "97b1eb525f7891809b29c071aa0239d3ad7e122e44bb294eef6911b1efbb3017",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/merman/upper.md3"
+              ]
+            ]
+          },
+          "lods/primary/compiled_sha256": {
+            "sha256": "8873f03563d58ffa5dce7a4189742c7141f19c5a3a8b72ada054815cacf8ea70",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_merman_taunts.pk3",
+                "models/players/merman/upper_taunt.md3"
+              ]
+            ]
+          },
+          "lods/_1/stock_sha256": {
+            "sha256": "235d664bf94e61195d00b1f8bd2704958637416aeded93a47070113e6a6ae0fe",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/merman/upper_1.md3"
+              ]
+            ]
+          },
+          "lods/_1/compiled_sha256": {
+            "sha256": "5c24bb622ddac7b3e3da2c9bda4d764dda03a54ce98b0a12436c9844a370c8b1",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_merman_taunts.pk3",
+                "models/players/merman/upper_taunt_1.md3"
+              ]
+            ]
+          },
+          "lods/_2/stock_sha256": {
+            "sha256": "ecbf43d6c45fc42b36b9a980904011189cfe029c98f10c1bf13dbae58a702f32",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/merman/upper_2.md3"
+              ]
+            ]
+          },
+          "lods/_2/compiled_sha256": {
+            "sha256": "e95635eb52334bd507b49772c58702476591ca20238d203a13289536245ef115",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_merman_taunts.pk3",
+                "models/players/merman/upper_taunt_2.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_oa_player_hq.pk3": {
+      "sha256": "15174d5068e2c661b0679d796b3d87e6f68fe685219b3cfe595d89040303a8f0",
+      "embeddedChecks": {
+        "ova-oa-player-hq.json": {
+          "models/sarge/head/source_md3_sha256": {
+            "sha256": "f62d62ae86cf03a204cfb13e171fa756a35090bcb5d358516b0902e3df7fdd06",
+            "packageMatches": [
+              [
+                "baseoa/pak0.pk3",
+                "models/players/sarge/head.md3"
+              ]
+            ]
+          },
+          "models/sarge/head/sha256": {
+            "sha256": "ee751085f4862a719cf18c55fa09ca75fd8ca6252c6fbad0331803379ee23551",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/sarge/head_hq.md3"
+              ]
+            ]
+          },
+          "models/sarge/lower/source_md3_sha256": {
+            "sha256": "d287abbe8ab49440d7d8184d746d45015fcac8bf42560c38bf2cf451f06ff484",
+            "packageMatches": [
+              [
+                "baseoa/pak0.pk3",
+                "models/players/sarge/lower.md3"
+              ]
+            ]
+          },
+          "models/sarge/lower/sha256": {
+            "sha256": "11d2a64a5a947959c0e9c46f09e3d0346e471b78a514f662e8d3e52d7218ac49",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/sarge/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/sarge/upper/source_md3_sha256": {
+            "sha256": "4f6b98bd0613f90642eb4fedc38bd9e30db41a661368616df2035afe44635b29",
+            "packageMatches": [
+              [
+                "baseoa/pak0.pk3",
+                "models/players/sarge/upper.md3"
+              ]
+            ]
+          },
+          "models/sarge/upper/sha256": {
+            "sha256": "e4a1c4fc965a9ade807c48d0744a8d6eaa4e8b6d88a3713f26af7e5330aad829",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/sarge/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/sarge/upper_taunt/source_md3_sha256": {
+            "sha256": "8480fc87216ac0d5e746375a31c248cf85fd4024229701547ffe65c31adb0cfc",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_sarge_taunts.pk3",
+                "models/players/sarge/upper_taunt.md3"
+              ]
+            ]
+          },
+          "models/sarge/upper_taunt/sha256": {
+            "sha256": "dd3b2d1734fa4cd6dbe0db4268580bc7a5ad7ecc946c5146fdd78a9c0cbd9055",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/sarge/upper_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/sarge/lower_taunt/sha256": {
+            "sha256": "9de766c3b6386785b5b9311d10ab59293432d1fa8c7370c35716692be91f2358",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/sarge/lower_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/smarine/head/source_md3_sha256": {
+            "sha256": "8795030598f5745b26fb609a02a195167bf20ae87181b63697411dd37748a92f",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/smarine/head.md3"
+              ],
+              [
+                "baseoa/pak6-patch085.pk3",
+                "models/players/smarine/head.md3"
+              ]
+            ]
+          },
+          "models/smarine/head/sha256": {
+            "sha256": "1e147a377d7a1f97ddf0cc2531bc1abaab90fe10ddd16c762884afd5a53ba7af",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/smarine/head_hq.md3"
+              ]
+            ]
+          },
+          "models/smarine/lower/source_md3_sha256": {
+            "sha256": "1c2dbd0aea776f616ba0919fa522f80e8714b8c2ada7f93608f614fa54a3c7f1",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/smarine/lower.md3"
+              ],
+              [
+                "baseoa/pak6-patch085.pk3",
+                "models/players/smarine/lower.md3"
+              ]
+            ]
+          },
+          "models/smarine/lower/sha256": {
+            "sha256": "1ee3eab145cf433e53c90072f1860f5dd5bbaf410b97c807396dae876cb7ed5b",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/smarine/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/smarine/upper/source_md3_sha256": {
+            "sha256": "d7f2375f8abe200f3a0d68ddcb71e33bc6e885e9b3ce1356d842308328bb8350",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/smarine/upper.md3"
+              ],
+              [
+                "baseoa/pak6-patch085.pk3",
+                "models/players/smarine/upper.md3"
+              ]
+            ]
+          },
+          "models/smarine/upper/sha256": {
+            "sha256": "eec2c9d61c0d44314f43a4f97c282c7f59dffb059c5c2c1b39342b0a36caa4fd",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/smarine/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/smarine/upper_taunt/source_md3_sha256": {
+            "sha256": "45975adb3c482f9796a9d6234f34ec29f29f3577a51a5d67d4fffc232cbe02c6",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_smarine_taunts.pk3",
+                "models/players/smarine/upper_taunt.md3"
+              ]
+            ]
+          },
+          "models/smarine/upper_taunt/sha256": {
+            "sha256": "c6db913a8d4b56af21987db07d10f888f5f8dad1a4052c2f8c58d9b56c4f41a3",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/smarine/upper_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/smarine/lower_taunt/sha256": {
+            "sha256": "1fb0fb624e5865fe3f8c157c3fea2fb9a4867645a6db300bf9258bc360c2ffe0",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/smarine/lower_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/angelyss/head/source_md3_sha256": {
+            "sha256": "1f553aac2e864603d3af5071e6faa0804ac9f5ab18eeb64787e34f94090b1b20",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/angelyss/head.md3"
+              ],
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/angelyss/head_1.md3"
+              ],
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/angelyss/head_2.md3"
+              ]
+            ]
+          },
+          "models/angelyss/head/sha256": {
+            "sha256": "0ba8a06542190c16eae42b6569c42f4adfabfee8844df91488c04f560382119f",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/angelyss/head_hq.md3"
+              ]
+            ]
+          },
+          "models/angelyss/lower/source_md3_sha256": {
+            "sha256": "9facdbdac3daf2cb7c1e3dd4c31c48057f1d92aeb4d3884022cfd9c363109803",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "models/players/angelyss/lower.md3"
+              ]
+            ]
+          },
+          "models/angelyss/lower/sha256": {
+            "sha256": "4b466d66db1e7d2121eed6261d1961651d8e13c0e895d76dc0279d0473e0d5a0",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/angelyss/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/angelyss/gait_atlas/sha256": {
+            "sha256": "1b9fb57f0977cc32fa3dd0f8bf4e3cfa36fc08fcd8070607b5c03c5e15c2d503",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/angelyss/lower_hq.ovat"
+              ]
+            ]
+          },
+          "models/arachna/head/source_md3_sha256": {
+            "sha256": "b729f04dda29f6423526e52e6a0e766bc8f0440ae580761532af68d29a04c411",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/arachna/head.md3"
+              ]
+            ]
+          },
+          "models/arachna/head/sha256": {
+            "sha256": "8419fc9db497ed936971b42b961909f00fe1f070a6bf44b8508a1075c02f477f",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/arachna/head_hq.md3"
+              ]
+            ]
+          },
+          "models/arachna/lower/source_md3_sha256": {
+            "sha256": "d4081ebca01d5a03e75c301f6d3bcdc5ae8a14bbe0bb993193810a95e677a1df",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/arachna/lower.md3"
+              ]
+            ]
+          },
+          "models/arachna/lower/sha256": {
+            "sha256": "b18b95a6eeade4a0dba96051b59811f2332d3655aedd1f9a5a18eb14840b0067",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/arachna/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/arachna/upper/source_md3_sha256": {
+            "sha256": "ee14b31f193d5e35865d3c5eefaba44ccbac291796592cd6ef7c91c6dd50b4fd",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/arachna/upper.md3"
+              ]
+            ]
+          },
+          "models/arachna/upper/sha256": {
+            "sha256": "3cfadb7e184bbcd2ccd890a984182eecebcf3c7a8b7daccf4c321eb006f4e844",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/arachna/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/assassin/head/source_md3_sha256": {
+            "sha256": "2997759a623c5ed1479f56bd2aaf5ecec5052d7f9a7ea277982d6c03f3ef691a",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/assassin/head.md3"
+              ]
+            ]
+          },
+          "models/assassin/head/sha256": {
+            "sha256": "a1eec78b48eb4fbc842bc68f9f9e8beb3a81b62cf16bcd0bc01e572762695987",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/assassin/head_hq.md3"
+              ]
+            ]
+          },
+          "models/assassin/lower/source_md3_sha256": {
+            "sha256": "30f92863e24e22f7577b92bb5c9da20b2f0bbe1f3448d9c25aaf810ff10af294",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/assassin/lower.md3"
+              ]
+            ]
+          },
+          "models/assassin/lower/sha256": {
+            "sha256": "c00569d58682f4891b81c1fd190f34155d69b896ec2827011f81e1aa12a98b3b",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/assassin/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/assassin/upper/source_md3_sha256": {
+            "sha256": "6b94c48df2744a49bef099963b8725bef86fc3843da81e7d2562cff89b85ad6b",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/assassin/upper.md3"
+              ]
+            ]
+          },
+          "models/assassin/upper/sha256": {
+            "sha256": "e3a0a100ddeaf8a9bfee5a917b35e7582b886eb87d9495270c3113506aeefddb",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/assassin/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/assassin/upper_taunt/source_md3_sha256": {
+            "sha256": "cb319357a573a4445e6c30a2809af90741646013ccb38614b06ff45790d21dca",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_assassin_taunts.pk3",
+                "models/players/assassin/upper_taunt.md3"
+              ]
+            ]
+          },
+          "models/assassin/upper_taunt/sha256": {
+            "sha256": "e883f52c5c3e15704fa087cca50d1cab088615ca41493edfe86e0221a24df5b4",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/assassin/upper_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/ayumi/head/source_md3_sha256": {
+            "sha256": "41abd661bb29da4dc614f0aabed285d4d346901296387ae89b2a6033143ce3ff",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/ayumi/head.md3"
+              ]
+            ]
+          },
+          "models/ayumi/head/sha256": {
+            "sha256": "5115405a54449f47a2baaadb9d6d18d013e47d479b2cddd35bb091b970b421ce",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/ayumi/head_hq.md3"
+              ]
+            ]
+          },
+          "models/ayumi/lower/source_md3_sha256": {
+            "sha256": "f8e8ffdf462ac5a6ff4700671fb7e56bb3537616c09200a21c324c574638c0bb",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/ayumi/lower.md3"
+              ]
+            ]
+          },
+          "models/ayumi/lower/sha256": {
+            "sha256": "ef9081062a7ca0934c866a39c1b417587d18e90fb9c884de8218b44eba1e1759",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/ayumi/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/ayumi/upper/source_md3_sha256": {
+            "sha256": "5120515a73b0cdee0f9f3490f23fb8d93421b952e2ed87b642e940cadec7c360",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/ayumi/upper.md3"
+              ]
+            ]
+          },
+          "models/ayumi/upper/sha256": {
+            "sha256": "8c7d682e117ebfc32c32ff32512d093c9c45ff633b387db8a568830f5067bd56",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/ayumi/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/ayumi/upper_taunt/source_md3_sha256": {
+            "sha256": "10058994fbd51c8bab71f004b340c621895e6e3ae2ce4e0cc3e27606760a0149",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_ayumi_taunts.pk3",
+                "models/players/ayumi/upper_taunt.md3"
+              ]
+            ]
+          },
+          "models/ayumi/upper_taunt/sha256": {
+            "sha256": "77766288f943310f83707e929b57e1d45395a73930416c67f9567d752f01dc35",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/ayumi/upper_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/beret/head/source_md3_sha256": {
+            "sha256": "cb7fc1f8749684c3e6c2f0f3f73f791a94feee5131d4ec0fdba39225fb5623aa",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/beret/head.md3"
+              ]
+            ]
+          },
+          "models/beret/head/sha256": {
+            "sha256": "5a7eb5597adb045f82f2669d5d1fef3282f06def1d2688792f6dc704ae583e93",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/beret/head_hq.md3"
+              ]
+            ]
+          },
+          "models/beret/lower/source_md3_sha256": {
+            "sha256": "8f9851c2b89d51e52abd03fbf70f8f27cc9a3d0bc18a22747ed52800ae25986b",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/beret/lower.md3"
+              ]
+            ]
+          },
+          "models/beret/lower/sha256": {
+            "sha256": "4800fcea121415e254a7412df4e67516cf89f70afa99fa53c89cde7fed76891d",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/beret/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/beret/upper/source_md3_sha256": {
+            "sha256": "37deba3a8cf7bbc6d8781b22a196a5fae67937b7db45590e5bdb5d5edb780fcb",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/beret/upper.md3"
+              ]
+            ]
+          },
+          "models/beret/upper/sha256": {
+            "sha256": "6a690515e1ebf778d261ec969159eaa0a9a5f6631fdf0aeec612a053f871161d",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/beret/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/beret/upper_taunt/source_md3_sha256": {
+            "sha256": "d658e762bdb5cc9f09d96c7b76402b0fc17aa72f600d176e9c836f81bb6c0a49",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_beret_taunts.pk3",
+                "models/players/beret/upper_taunt.md3"
+              ]
+            ]
+          },
+          "models/beret/upper_taunt/sha256": {
+            "sha256": "f20401541f3ca3e70bf2573f498858174a923345c45d8e08f3d0e98acd863981",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/beret/upper_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/gargoyle/head/source_md3_sha256": {
+            "sha256": "c0112ad343964f84625e1cb62474b494269016c8b475a1399aecb70c491150ba",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "models/players/gargoyle/head.md3"
+              ]
+            ]
+          },
+          "models/gargoyle/head/sha256": {
+            "sha256": "4c33f7dd75f709503748c2935bdeb83c5d01a534b0a0959446d9f2f91e539143",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/gargoyle/head_hq.md3"
+              ]
+            ]
+          },
+          "models/gargoyle/lower/source_md3_sha256": {
+            "sha256": "af35ef0aeaae13b3ba4055ef7d465428ed059878360d3d09a598430a36a2de55",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "models/players/gargoyle/lower.md3"
+              ]
+            ]
+          },
+          "models/gargoyle/lower/sha256": {
+            "sha256": "f71f991eaebc03ae576937ee89c20670dc4fe3aedd04d749155302ecd21cf0c2",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/gargoyle/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/gargoyle/upper/source_md3_sha256": {
+            "sha256": "225ee52cce1aaae42ab1bf36e85d208e9c13feaeb0c03120d9d4883c7b467a14",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "models/players/gargoyle/upper.md3"
+              ]
+            ]
+          },
+          "models/gargoyle/upper/sha256": {
+            "sha256": "9d688d2a7712060e0790c446da87f6845b435bd4f224816f6801193319917503",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/gargoyle/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/gargoyle/upper_taunt/source_md3_sha256": {
+            "sha256": "9a0064526ba8d5d58e0a804425a6b0b321fd342cb0aa86f086912dbb586639de",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_gargoyle_taunts.pk3",
+                "models/players/gargoyle/upper_taunt.md3"
+              ]
+            ]
+          },
+          "models/gargoyle/upper_taunt/sha256": {
+            "sha256": "7ac4016d3b28e39e245576ebd83d5b76b04c38c0f2a3c3045c3e123ceb106087",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/gargoyle/upper_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/kyonshi/head/source_md3_sha256": {
+            "sha256": "d18546f34fc6eb93484c30d1dd50c2330c95a9aa8f24d8ceb76b4e367e6ad2e4",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/kyonshi/head.md3"
+              ]
+            ]
+          },
+          "models/kyonshi/head/sha256": {
+            "sha256": "00485881e9e3cfbd3f174b2fc74fd0b99d5c16b845496ce4d161e05bf2d2783d",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/kyonshi/head_hq.md3"
+              ]
+            ]
+          },
+          "models/kyonshi/lower/source_md3_sha256": {
+            "sha256": "91eda2a043e46cca17e88aba9ac22c7b5b5063cf016b6f52a6b827a397e594ac",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/kyonshi/lower.md3"
+              ]
+            ]
+          },
+          "models/kyonshi/lower/sha256": {
+            "sha256": "dddff3418123b7c1a53f0163960ed6017b95fceb178dd29d596718d9373d4dd4",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/kyonshi/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/kyonshi/upper/source_md3_sha256": {
+            "sha256": "6f3f076cb4a4c45b5bd5b2c42b3150d23de38f650fd3c214362fa8f632a09f8c",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/kyonshi/upper.md3"
+              ]
+            ]
+          },
+          "models/kyonshi/upper/sha256": {
+            "sha256": "a41086c494cd44ff7d368f26e11832b7b19ac45748b6ab3a2a51a990ef87858d",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/kyonshi/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/liz/head/source_md3_sha256": {
+            "sha256": "b173614dae48b339487e65dfe304d18c1002b3b9fb96995d026bd4dbe0bc7097",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/liz/head.md3"
+              ]
+            ]
+          },
+          "models/liz/head/sha256": {
+            "sha256": "177afe0eda1947579ad58b6e236890424d976fb471100eb0c4a1f2ae9dfe5c10",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/liz/head_hq.md3"
+              ]
+            ]
+          },
+          "models/liz/lower/source_md3_sha256": {
+            "sha256": "c65d37af5d1847c46e937ab3dbb0fe9b944319fdf08ea9fac9382ae28d381e0f",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "models/players/liz/lower.md3"
+              ]
+            ]
+          },
+          "models/liz/lower/sha256": {
+            "sha256": "226aa70fa756ddf7d88f34df345e0617a24a879b422318a6c2eccfb5229a999c",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/liz/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/liz/upper/source_md3_sha256": {
+            "sha256": "59add7f4c7c1ba471f672962ae604ccbda5499a0414d7eed703beeef998a2a42",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/liz/upper.md3"
+              ]
+            ]
+          },
+          "models/liz/upper/sha256": {
+            "sha256": "c3a0cf51bb04b3a9aa453856b8e2da4c8d38aef8e690601b76ed26826bb58336",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/liz/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/major/head/source_md3_sha256": {
+            "sha256": "92c95a6359a2034c7a7444adda21ff950aeef5b5800edd1f6af30531a89168f7",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/major/head.md3"
+              ]
+            ]
+          },
+          "models/major/head/sha256": {
+            "sha256": "6ec711369f0095c22e4d8f4ddb4abf83d166f185ff420bd502daa20ec1a3c0fa",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/major/head_hq.md3"
+              ]
+            ]
+          },
+          "models/major/lower/source_md3_sha256": {
+            "sha256": "fd900c099be2e27851e44dd1e14831a5121a0d7171d53790cd220df63a2f6619",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/major/lower.md3"
+              ]
+            ]
+          },
+          "models/major/lower/sha256": {
+            "sha256": "77a33e19e56651ce7105e1682ff1c959258e007c0f63854fab3656fbf79ff746",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/major/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/major/upper/source_md3_sha256": {
+            "sha256": "ddac61f711f43cda1866e90e1392e642284723b4f9844ccf5cffa8e4f49024c4",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/major/upper.md3"
+              ]
+            ]
+          },
+          "models/major/upper/sha256": {
+            "sha256": "59f2bb3b80aff53cba9643113d2420aa57f60d261047a0d5875bf24f3a8839a5",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/major/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/major/upper_taunt/sha256": {
+            "sha256": "f00410dc7c5eebe2c523e140d7f2eb4707927ab468c33f959f0f0914d669e675",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/major/upper_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/merman/head/source_md3_sha256": {
+            "sha256": "8e2436f14f3814d8af6a0ca241149050ac95466f7df1963ce71c8f81b18c11ad",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/merman/head.md3"
+              ]
+            ]
+          },
+          "models/merman/head/sha256": {
+            "sha256": "e8c6fe9fd6ca8d5b8cb4db74ed4b227e43dfd5749c02d9cf5c7caa8b347a84b1",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/merman/head_hq.md3"
+              ]
+            ]
+          },
+          "models/merman/lower/source_md3_sha256": {
+            "sha256": "f8307d53411be2f55bdb0eb572f631b3d9b5429ee2a3f2a284bfb7e4e7ca6ca2",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/merman/lower.md3"
+              ]
+            ]
+          },
+          "models/merman/lower/sha256": {
+            "sha256": "ea9b4184c532a14f3776b1d0449519e6bbfb5fe798ab9648465efdc6203e45cb",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/merman/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/merman/upper/source_md3_sha256": {
+            "sha256": "97b1eb525f7891809b29c071aa0239d3ad7e122e44bb294eef6911b1efbb3017",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/merman/upper.md3"
+              ]
+            ]
+          },
+          "models/merman/upper/sha256": {
+            "sha256": "f9d46d87e763da38171f358478ba7e04318ee3bebe369e70acb77353c90f6d87",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/merman/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/merman/upper_taunt/source_md3_sha256": {
+            "sha256": "8873f03563d58ffa5dce7a4189742c7141f19c5a3a8b72ada054815cacf8ea70",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_merman_taunts.pk3",
+                "models/players/merman/upper_taunt.md3"
+              ]
+            ]
+          },
+          "models/merman/upper_taunt/sha256": {
+            "sha256": "9c3f0b2ac3dec6b2373dba15df2404e589b71c2bb439e21d3de479d358b85a4c",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/merman/upper_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/neko/head/source_md3_sha256": {
+            "sha256": "3402598edd3f37b5ea8dafc84b5c428900a4161b5a71d3f6c7058c6db2ca74a0",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "models/players/neko/head.md3"
+              ]
+            ]
+          },
+          "models/neko/head/sha256": {
+            "sha256": "32a1ac126047e2e670768aa292dc94beca64c51939dc6820f638dad285497421",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/neko/head_hq.md3"
+              ]
+            ]
+          },
+          "models/neko/lower/source_md3_sha256": {
+            "sha256": "9f12f721c8e6de8c1f47cb4b20c7e4e0b0cf4e2ff76224b8391af38166979fb2",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "models/players/neko/lower.md3"
+              ]
+            ]
+          },
+          "models/neko/lower/sha256": {
+            "sha256": "36194c272b1a0bde23e54736619091b013617509d4c5d3f8183efa95f072920d",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/neko/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/neko/gait_atlas/sha256": {
+            "sha256": "739e4e4d53b614089c127c19633db11684304929c2252ef22471d23e660fa5a6",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/neko/lower_hq.ovat"
+              ]
+            ]
+          },
+          "models/penguin/head/source_md3_sha256": {
+            "sha256": "53c138b7ceacd0fa7ffcd5856491e32443ca5b85de1ad27552e02fe76c56a2f6",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/penguin/head.md3"
+              ]
+            ]
+          },
+          "models/penguin/head/sha256": {
+            "sha256": "ff22ddf3d46c1949cabf1ebe4af84cc498c816725e3e00150b57c26bae5a2e14",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/penguin/head_hq.md3"
+              ]
+            ]
+          },
+          "models/penguin/lower/source_md3_sha256": {
+            "sha256": "7ae473650d9bdf8d8b510ad16f4831cf3ba45dfce52c67816a3f890c9c0ffbae",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/penguin/lower.md3"
+              ]
+            ]
+          },
+          "models/penguin/lower/sha256": {
+            "sha256": "a1809f40caf474883d89275c03acbbb905acd4522eb832ef5b6eb139a4b87872",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/penguin/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/penguin/upper/source_md3_sha256": {
+            "sha256": "bac53b6079f05497b57e62b12144ad36be28ecefacc259dc7945259df08833c2",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/penguin/upper.md3"
+              ]
+            ]
+          },
+          "models/penguin/upper/sha256": {
+            "sha256": "771b8bfabc34d2a5f6ca49ab0a67f48ecede613ca6717295521259db1d73e9cf",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/penguin/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/penguin/upper_taunt/source_md3_sha256": {
+            "sha256": "939f2ec52fa1bb4ed565c2d03b8755f898ff4328526857c68cfb729d75e1a993",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_penguin_taunts.pk3",
+                "models/players/penguin/upper_taunt.md3"
+              ]
+            ]
+          },
+          "models/penguin/upper_taunt/sha256": {
+            "sha256": "d5629d870ca1745971ca58644ab073682c56230d8dc69816f7364c5a197b3ec8",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/penguin/upper_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/sergei/head/source_md3_sha256": {
+            "sha256": "07d78f20a7989e22aa8f95c2a98423c6dabc1d4d89a67a8e65a37e1861c88c5a",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/sergei/head.md3"
+              ]
+            ]
+          },
+          "models/sergei/head/sha256": {
+            "sha256": "5ed6af05756f7a44f192285a67d150ca01ec26d5478239c40cdece5b93f487c1",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/sergei/head_hq.md3"
+              ]
+            ]
+          },
+          "models/sergei/lower/source_md3_sha256": {
+            "sha256": "515676953ca5702c060f84c60e30f0d8a32a5bd84df45870323b2b42d394b1e5",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/sergei/lower.md3"
+              ]
+            ]
+          },
+          "models/sergei/lower/sha256": {
+            "sha256": "b3ba15912aa3cda7fb2ce3b3838af9fde1c5d4d82f07cecfc75545b48707929e",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/sergei/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/sergei/upper/source_md3_sha256": {
+            "sha256": "1219036638db9dc06d30fe69456e7f7f6ead5341a0e69a637b9058aad3a11d14",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/sergei/upper.md3"
+              ]
+            ]
+          },
+          "models/sergei/upper/sha256": {
+            "sha256": "1dd84a3083e45688e1312af584f9cfc900e22d75f4b74a7ef02be1ec2d4cb579",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/sergei/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/sergei/upper_taunt/source_md3_sha256": {
+            "sha256": "66ba473e5e4d6e99ff9532400c591374c2f33225345293f2a27f950e57de37a3",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_sergei_taunts.pk3",
+                "models/players/sergei/upper_taunt.md3"
+              ]
+            ]
+          },
+          "models/sergei/upper_taunt/sha256": {
+            "sha256": "160dce45efa541922407cc2619fc591ac37fbb80d2988576a8497aafc54b819f",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/sergei/upper_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/skelebot/head/source_md3_sha256": {
+            "sha256": "457383764c8a23894a3ac4adfa71518440b99af72d60284a0c98594e3f6a487d",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/skelebot/head.md3"
+              ]
+            ]
+          },
+          "models/skelebot/head/sha256": {
+            "sha256": "37dbf5d5265307ac49a8d6ed92987b6236323fca0f570dc7439b7c09490e42fb",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/skelebot/head_hq.md3"
+              ]
+            ]
+          },
+          "models/skelebot/lower/source_md3_sha256": {
+            "sha256": "573d6cebd57a9aa1f089f3da3adf03d0c8d8ba9f2770ad669c31d270d23572c2",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/skelebot/lower.md3"
+              ]
+            ]
+          },
+          "models/skelebot/lower/sha256": {
+            "sha256": "b4c8734f63d670fb4db541ba05c560e43f63daed325ec9e4ebc379b938ad55c2",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/skelebot/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/skelebot/upper/source_md3_sha256": {
+            "sha256": "27fe69a999b12461b718b192f0b6268a3da5c27577a6a7677b2a93fd800cc070",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/skelebot/upper.md3"
+              ]
+            ]
+          },
+          "models/skelebot/upper/sha256": {
+            "sha256": "9b2bfb77fafa74b106c5c7ca7d91649407972b578ab2f60958f84c41bc2ce67d",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/skelebot/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/skelebot/upper_taunt/source_md3_sha256": {
+            "sha256": "bb8dfd3926ec4b506e64de6538d827d16979274cf8f24f396ffdaaac095c8d07",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_skelebot_taunts.pk3",
+                "models/players/skelebot/upper_taunt.md3"
+              ]
+            ]
+          },
+          "models/skelebot/upper_taunt/sha256": {
+            "sha256": "25d8d5e1d4476a748370cc5bf326692675c1e4a1ad51876f06f3b26d651f552c",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/skelebot/upper_taunt_hq.md3"
+              ]
+            ]
+          },
+          "models/tony/head/source_md3_sha256": {
+            "sha256": "3f482b3e9d1c535a66ea3e46cde53e0379312fcb6b73d9f96d8a14c3699003c0",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/tony/head.md3"
+              ]
+            ]
+          },
+          "models/tony/head/sha256": {
+            "sha256": "33173d452143332227c9bb3aca7687c0c22db5cf9d5d98119e18709732d37192",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/tony/head_hq.md3"
+              ]
+            ]
+          },
+          "models/tony/lower/source_md3_sha256": {
+            "sha256": "889ca06fa12918b28ab8a346105240ed13f86f7c1f89542ad8d074743bd94ff6",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/tony/lower.md3"
+              ]
+            ]
+          },
+          "models/tony/lower/sha256": {
+            "sha256": "a1913c1acc60f1bc01856cd7ee1aa24262e6937a364cf9e1d5964bc8cc642cb4",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/tony/lower_hq.md3"
+              ]
+            ]
+          },
+          "models/tony/upper/source_md3_sha256": {
+            "sha256": "840e18cfcbae1ad95cfaeaf1652ea04c1e6189f24bcde41e95a7b7eff7e4e430",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/tony/upper.md3"
+              ]
+            ]
+          },
+          "models/tony/upper/sha256": {
+            "sha256": "7a7e3886d875cfe91c4f117a2169766dd4af54f96b5e848d2dac79b0ea31da21",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/tony/upper_hq.md3"
+              ]
+            ]
+          },
+          "models/tony/upper_taunt/source_md3_sha256": {
+            "sha256": "b2382dc21374e05b7d07ec1daf998cc239114771f1fdf89fa94a8aacdab3cade",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_tony_taunts.pk3",
+                "models/players/tony/upper_taunt.md3"
+              ]
+            ]
+          },
+          "models/tony/upper_taunt/sha256": {
+            "sha256": "d52757e0332d6cc081e52f878f91acf6612e4ece21a6d017d364878c9bfdc7c2",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_hq.pk3",
+                "models/players/tony/upper_taunt_hq.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_oa_player_materials.pk3": {
+      "sha256": "013f0eff4d430b9d00dc9d96523a2f11b51176cef9abe3cfb66534882a235cfc",
+      "embeddedChecks": {
+        "ova-oa-player-materials.json": {
+          "members/scripts/player_angelyss.shader/source_sha256": {
+            "sha256": "5e5b75c7d7bed5de807b494758aa2efdf8c8341400d2106fcd2da41dd9650994",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "scripts/player_angelyss.shader"
+              ]
+            ]
+          },
+          "members/scripts/player_angelyss.shader/sha256": {
+            "sha256": "4950e6095b6f10e64008d9bbc57db207c73ac0c7a06c7cad133ffbe203691014",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_materials.pk3",
+                "scripts/player_angelyss.shader"
+              ]
+            ]
+          },
+          "members/scripts/player_beret.shader/source_sha256": {
+            "sha256": "a732fdb683f325720ca4aa70f344ec3c6b93a7a63fa2d23a3e049dfd5b668175",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "scripts/player_beret.shader"
+              ]
+            ]
+          },
+          "members/scripts/player_beret.shader/sha256": {
+            "sha256": "f31c61571ed5884579ce31e567e78816387a2d336ba53c480c148e730f38bbfb",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_oa_player_materials.pk3",
+                "scripts/player_beret.shader"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_penguin_taunts.pk3": {
+      "sha256": "78ffb3b33dfb4cd5b0ac01b4b4eee89834b8f3807446c87b6ff6195070a574d5",
+      "embeddedChecks": {
+        "ova/taunts/penguin-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "bac53b6079f05497b57e62b12144ad36be28ecefacc259dc7945259df08833c2",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/penguin/upper.md3"
+              ]
+            ]
+          },
+          "lods/primary/compiled_sha256": {
+            "sha256": "939f2ec52fa1bb4ed565c2d03b8755f898ff4328526857c68cfb729d75e1a993",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_penguin_taunts.pk3",
+                "models/players/penguin/upper_taunt.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_player_reduced_lods.pk3": {
+      "sha256": "49ff80deef0afc4cd5f585884dce5ba05e9421b43136ecf6afcaa255287d73fe",
+      "embeddedChecks": {
+        "ova/player-stock-lods.json": {
+          "smarine/head/source_md3_sha256/0": {
+            "sha256": "8795030598f5745b26fb609a02a195167bf20ae87181b63697411dd37748a92f",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/smarine/head.md3"
+              ],
+              [
+                "baseoa/pak6-patch085.pk3",
+                "models/players/smarine/head.md3"
+              ]
+            ]
+          },
+          "smarine/lower/source_md3_sha256/0": {
+            "sha256": "1c2dbd0aea776f616ba0919fa522f80e8714b8c2ada7f93608f614fa54a3c7f1",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/smarine/lower.md3"
+              ],
+              [
+                "baseoa/pak6-patch085.pk3",
+                "models/players/smarine/lower.md3"
+              ]
+            ]
+          },
+          "smarine/upper/source_md3_sha256/0": {
+            "sha256": "d7f2375f8abe200f3a0d68ddcb71e33bc6e885e9b3ce1356d842308328bb8350",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/smarine/upper.md3"
+              ],
+              [
+                "baseoa/pak6-patch085.pk3",
+                "models/players/smarine/upper.md3"
+              ]
+            ]
+          },
+          "arachna/head/source_md3_sha256/0": {
+            "sha256": "b729f04dda29f6423526e52e6a0e766bc8f0440ae580761532af68d29a04c411",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/arachna/head.md3"
+              ]
+            ]
+          },
+          "assassin/head/source_md3_sha256/0": {
+            "sha256": "2997759a623c5ed1479f56bd2aaf5ecec5052d7f9a7ea277982d6c03f3ef691a",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/assassin/head.md3"
+              ]
+            ]
+          },
+          "assassin/lower/source_md3_sha256/0": {
+            "sha256": "30f92863e24e22f7577b92bb5c9da20b2f0bbe1f3448d9c25aaf810ff10af294",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/assassin/lower.md3"
+              ]
+            ]
+          },
+          "assassin/upper/source_md3_sha256/0": {
+            "sha256": "6b94c48df2744a49bef099963b8725bef86fc3843da81e7d2562cff89b85ad6b",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/assassin/upper.md3"
+              ]
+            ]
+          },
+          "ayumi/head/source_md3_sha256/0": {
+            "sha256": "41abd661bb29da4dc614f0aabed285d4d346901296387ae89b2a6033143ce3ff",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/ayumi/head.md3"
+              ]
+            ]
+          },
+          "ayumi/lower/source_md3_sha256/0": {
+            "sha256": "f8e8ffdf462ac5a6ff4700671fb7e56bb3537616c09200a21c324c574638c0bb",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/ayumi/lower.md3"
+              ]
+            ]
+          },
+          "ayumi/upper/source_md3_sha256/0": {
+            "sha256": "5120515a73b0cdee0f9f3490f23fb8d93421b952e2ed87b642e940cadec7c360",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players-mature.pk3",
+                "models/players/ayumi/upper.md3"
+              ]
+            ]
+          },
+          "beret/head/source_md3_sha256/0": {
+            "sha256": "cb7fc1f8749684c3e6c2f0f3f73f791a94feee5131d4ec0fdba39225fb5623aa",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/beret/head.md3"
+              ]
+            ]
+          },
+          "beret/lower/source_md3_sha256/0": {
+            "sha256": "8f9851c2b89d51e52abd03fbf70f8f27cc9a3d0bc18a22747ed52800ae25986b",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/beret/lower.md3"
+              ]
+            ]
+          },
+          "beret/upper/source_md3_sha256/0": {
+            "sha256": "37deba3a8cf7bbc6d8781b22a196a5fae67937b7db45590e5bdb5d5edb780fcb",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/beret/upper.md3"
+              ]
+            ]
+          },
+          "liz/head/source_md3_sha256/0": {
+            "sha256": "b173614dae48b339487e65dfe304d18c1002b3b9fb96995d026bd4dbe0bc7097",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/liz/head.md3"
+              ]
+            ]
+          },
+          "liz/lower/source_md3_sha256/0": {
+            "sha256": "c65d37af5d1847c46e937ab3dbb0fe9b944319fdf08ea9fac9382ae28d381e0f",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "models/players/liz/lower.md3"
+              ]
+            ]
+          },
+          "liz/upper/source_md3_sha256/0": {
+            "sha256": "59add7f4c7c1ba471f672962ae604ccbda5499a0414d7eed703beeef998a2a42",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/liz/upper.md3"
+              ]
+            ]
+          },
+          "major/head/source_md3_sha256/0": {
+            "sha256": "92c95a6359a2034c7a7444adda21ff950aeef5b5800edd1f6af30531a89168f7",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/major/head.md3"
+              ]
+            ]
+          },
+          "major/lower/source_md3_sha256/0": {
+            "sha256": "fd900c099be2e27851e44dd1e14831a5121a0d7171d53790cd220df63a2f6619",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/major/lower.md3"
+              ]
+            ]
+          },
+          "major/upper/source_md3_sha256/0": {
+            "sha256": "ddac61f711f43cda1866e90e1392e642284723b4f9844ccf5cffa8e4f49024c4",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/major/upper.md3"
+              ]
+            ]
+          },
+          "neko/head/source_md3_sha256/0": {
+            "sha256": "3402598edd3f37b5ea8dafc84b5c428900a4161b5a71d3f6c7058c6db2ca74a0",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "models/players/neko/head.md3"
+              ]
+            ]
+          },
+          "neko/lower/source_md3_sha256/0": {
+            "sha256": "9f12f721c8e6de8c1f47cb4b20c7e4e0b0cf4e2ff76224b8391af38166979fb2",
+            "packageMatches": [
+              [
+                "baseoa/pak6-patch088.pk3",
+                "models/players/neko/lower.md3"
+              ]
+            ]
+          },
+          "penguin/head/source_md3_sha256/0": {
+            "sha256": "53c138b7ceacd0fa7ffcd5856491e32443ca5b85de1ad27552e02fe76c56a2f6",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/penguin/head.md3"
+              ]
+            ]
+          },
+          "penguin/lower/source_md3_sha256/0": {
+            "sha256": "7ae473650d9bdf8d8b510ad16f4831cf3ba45dfce52c67816a3f890c9c0ffbae",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/penguin/lower.md3"
+              ]
+            ]
+          },
+          "penguin/upper/source_md3_sha256/0": {
+            "sha256": "bac53b6079f05497b57e62b12144ad36be28ecefacc259dc7945259df08833c2",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/penguin/upper.md3"
+              ]
+            ]
+          },
+          "skelebot/head/source_md3_sha256/0": {
+            "sha256": "457383764c8a23894a3ac4adfa71518440b99af72d60284a0c98594e3f6a487d",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/skelebot/head.md3"
+              ]
+            ]
+          },
+          "skelebot/lower/source_md3_sha256/0": {
+            "sha256": "573d6cebd57a9aa1f089f3da3adf03d0c8d8ba9f2770ad669c31d270d23572c2",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/skelebot/lower.md3"
+              ]
+            ]
+          },
+          "skelebot/upper/source_md3_sha256/0": {
+            "sha256": "27fe69a999b12461b718b192f0b6268a3da5c27577a6a7677b2a93fd800cc070",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/skelebot/upper.md3"
+              ]
+            ]
+          },
+          "tony/head/source_md3_sha256/0": {
+            "sha256": "3f482b3e9d1c535a66ea3e46cde53e0379312fcb6b73d9f96d8a14c3699003c0",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/tony/head.md3"
+              ]
+            ]
+          },
+          "tony/lower/source_md3_sha256/0": {
+            "sha256": "889ca06fa12918b28ab8a346105240ed13f86f7c1f89542ad8d074743bd94ff6",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/tony/lower.md3"
+              ]
+            ]
+          },
+          "tony/upper/source_md3_sha256/0": {
+            "sha256": "840e18cfcbae1ad95cfaeaf1652ea04c1e6189f24bcde41e95a7b7eff7e4e430",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/tony/upper.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_sarge_taunts.pk3": {
+      "sha256": "5acb0b2497bbd4697a20ab2a986b818f0841a832d74799e79a96270b567631f8",
+      "embeddedChecks": {
+        "ova/taunts/sarge-source.json": {}
+      }
+    },
+    "openvamparena/zzz_ova_sergei_taunts.pk3": {
+      "sha256": "f28883f2245959ad1d8f86bdfa568b24f76c9c7270a8a6411b1da6e6ee346c40",
+      "embeddedChecks": {
+        "ova/taunts/sergei-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "1219036638db9dc06d30fe69456e7f7f6ead5341a0e69a637b9058aad3a11d14",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/sergei/upper.md3"
+              ]
+            ]
+          },
+          "lods/primary/compiled_sha256": {
+            "sha256": "66ba473e5e4d6e99ff9532400c591374c2f33225345293f2a27f950e57de37a3",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_sergei_taunts.pk3",
+                "models/players/sergei/upper_taunt.md3"
+              ]
+            ]
+          },
+          "lods/_1/stock_sha256": {
+            "sha256": "34bf970ec24fd4e7adf2f354ac948726d355630bcabfe94c2d10da2d34954b7e",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/sergei/upper_1.md3"
+              ]
+            ]
+          },
+          "lods/_1/compiled_sha256": {
+            "sha256": "cc95c92752acd3184f39e53970ce2b7aeb349da164b6d205991b3feb4ea02f8f",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_sergei_taunts.pk3",
+                "models/players/sergei/upper_taunt_1.md3"
+              ]
+            ]
+          },
+          "lods/_2/stock_sha256": {
+            "sha256": "aeedbac74ab8182c822dccdaa21bd682af141c9895c7da5911a4b2d0e7e850b8",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/sergei/upper_2.md3"
+              ]
+            ]
+          },
+          "lods/_2/compiled_sha256": {
+            "sha256": "871f0c7272af63c0eeda73af5a66bbe69c4c8bba59fbba94f194c78bf0d846a4",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_sergei_taunts.pk3",
+                "models/players/sergei/upper_taunt_2.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_skelebot_taunts.pk3": {
+      "sha256": "71fd3c6fe5bbcfedfeb4eaac23ff591c58b77a7b140f3e409c48f283857d6fca",
+      "embeddedChecks": {
+        "ova/taunts/skelebot-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "27fe69a999b12461b718b192f0b6268a3da5c27577a6a7677b2a93fd800cc070",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/skelebot/upper.md3"
+              ]
+            ]
+          },
+          "lods/primary/compiled_sha256": {
+            "sha256": "bb8dfd3926ec4b506e64de6538d827d16979274cf8f24f396ffdaaac095c8d07",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_skelebot_taunts.pk3",
+                "models/players/skelebot/upper_taunt.md3"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "openvamparena/zzz_ova_smarine_taunts.pk3": {
+      "sha256": "fb242d67027ab70cb0aaf0c9e202f034d92a25075e427fee66269fb43899444d",
+      "embeddedChecks": {
+        "ova/taunts/smarine-source.json": {}
+      }
+    },
+    "openvamparena/zzz_ova_tony_taunts.pk3": {
+      "sha256": "2c72f7e002f500b2d93cacfdce521cd921d1d484bb63b1d78c855104148c6251",
+      "embeddedChecks": {
+        "ova/taunts/tony-source.json": {
+          "lods/primary/stock_sha256": {
+            "sha256": "840e18cfcbae1ad95cfaeaf1652ea04c1e6189f24bcde41e95a7b7eff7e4e430",
+            "packageMatches": [
+              [
+                "baseoa/pak2-players.pk3",
+                "models/players/tony/upper.md3"
+              ]
+            ]
+          },
+          "lods/primary/compiled_sha256": {
+            "sha256": "b2382dc21374e05b7d07ec1daf998cc239114771f1fdf89fa94a8aacdab3cade",
+            "packageMatches": [
+              [
+                "openvamparena/zzz_ova_tony_taunts.pk3",
+                "models/players/tony/upper_taunt.md3"
+              ]
+            ]
+          }
+        }
+      }
+    }
+  }
+}

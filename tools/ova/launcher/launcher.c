@@ -1,0 +1,2246 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+#define SDL_MAIN_HANDLED
+#include <SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include "server_browser.h"
+#include "master_browser.h"
+#include "ql_worker.h"
+#include "../../../gamecode/code/qcommon/ova_name_limits.h"
+#include "../../../code/qcommon/ova_profile.h"
+#include <errno.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <shlobj.h>
+#include <shobjidl.h>
+#ifdef _MSC_VER
+#pragma comment(lib,"uuid.lib")
+#endif
+#ifdef _MSC_VER
+#include <delayimp.h>
+#endif
+#define strcasecmp _stricmp
+#else
+#include <fcntl.h>
+#include <strings.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#ifdef __linux__
+#include <mntent.h>
+#endif
+#endif
+
+#define MAX_OSPATH 1024
+#define VERSION "0.9.9.1"
+typedef int qboolean;
+enum { qfalse, qtrue };
+#define Q_stricmp strcasecmp
+#define Q_isalpha(c) (((c)>='A'&&(c)<='Z')||((c)>='a'&&(c)<='z'))
+#define Com_sprintf snprintf
+static void Q_strncpyz(char *to,const char *from,size_t size) { snprintf(to,size,"%s",from); }
+static const char *Q_stristr(const char *s,const char *query) {
+    size_t count = strlen(query);
+    for (; *s; ++s) {
+#ifdef _WIN32
+        if (!_strnicmp(s,query,count)) return s;
+#else
+        if (!strncasecmp(s,query,count)) return s;
+#endif
+    }
+    return NULL;
+}
+static FILE *Sys_QLFileOpen(const char *path) {
+#ifdef _WIN32
+    wchar_t *wide=(wchar_t *)SDL_iconv_string("UTF-16LE","UTF-8",path,strlen(path)+1);
+    FILE *file=wide?_wfopen(wide,L"rb"):NULL;
+    SDL_free(wide);
+    return file;
+#else
+    return fopen(path,"rb");
+#endif
+}
+static qboolean FS_QLStockArchiveReadable(const char *path);
+#include "../../../code/qcommon/ova_steam_ql.inc"
+
+typedef struct {
+#ifdef _WIN32
+    HANDLE process, readChannel;
+#else
+    pid_t process;
+    int readChannel;
+#endif
+    int assetFailure;
+} child_t;
+
+#ifdef _WIN32
+#ifdef _MSC_VER
+static HMODULE launcherSDL;
+
+static FARPROC WINAPI launcherDelayLoad(unsigned event, PDelayLoadInfo info) {
+    if (event == dliNotePreLoadLibrary && !_stricmp(info->szDll, "SDL264.dll")) {
+        return (FARPROC)launcherSDL;
+    }
+    return NULL;
+}
+
+const PfnDliHook __pfnDliNotifyHook2 = launcherDelayLoad;
+
+static int loadLauncherSDL(void) {
+    wchar_t path[32768];
+    DWORD length = GetModuleFileNameW(NULL, path, ARRAYSIZE(path));
+    if (!length || length >= ARRAYSIZE(path)) return 0;
+    wchar_t *file = wcsrchr(path, L'\\');
+    if (!file) return 0;
+    ++file;
+    const int standalone = !_wcsicmp(file, L"openvamparena-launcher.x64.exe");
+    size_t remaining = ARRAYSIZE(path) - (file - path);
+    if (wcscpy_s(file, remaining, L"bin\\SDL264.dll")) return 0;
+    if (standalone && GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_PATH_NOT_FOUND) {
+        /* The standalone build has yet to be arranged as a client package. */
+        if (wcscpy_s(file, remaining, L"SDL264.dll")) return 0;
+    }
+    launcherSDL = LoadLibraryExW(path, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    return launcherSDL != NULL;
+}
+#endif
+
+static wchar_t *wide(const char *s) {
+    return (wchar_t *)SDL_iconv_string("UTF-16LE","UTF-8",s,strlen(s)+1);
+}
+static void appendArgument(wchar_t *command,size_t capacity,const wchar_t *arg,int executable) {
+    size_t n=wcslen(command);
+    if(n+4+wcslen(arg)>=capacity)return;
+    if(n)command[n++]=L' ';
+    int quoted=executable || (arg[0]!=L'"' && wcspbrk(arg,L" \t")!=NULL);
+    if(quoted)command[n++]=L'"';
+    while(*arg)command[n++]=*arg++;
+    if(quoted)command[n++]=L'"';
+    command[n]=0;
+}
+#endif
+
+static int startProcess(char **argv,const char *directory,child_t *child) {
+    char handle[40];
+    child->assetFailure=0;
+#ifdef _WIN32
+    SECURITY_ATTRIBUTES attrs={sizeof(attrs),NULL,TRUE};
+    STARTUPINFOEXW startup={0};
+    SIZE_T attrsSize=0;
+    PROCESS_INFORMATION proc;
+    HANDLE writeChannel;
+    wchar_t command[32767]={0};
+    wchar_t *exe=wide(argv[0]);
+    startup.StartupInfo.cb=sizeof(startup);
+    if(!exe || !CreatePipe(&child->readChannel,&writeChannel,&attrs,0)){ SDL_free(exe); return 0; }
+    SetHandleInformation(child->readChannel,HANDLE_FLAG_INHERIT,0);
+    for(int i=0;argv[i];++i) {
+        wchar_t *argument=wide(argv[i]);
+        size_t size=argument?wcslen(argument):0;
+        if(!argument || wcslen(command)+size*2+4>=32767) {
+            SDL_free(argument); SDL_free(exe); CloseHandle(writeChannel); CloseHandle(child->readChannel); return 0;
+        }
+        appendArgument(command,32767,argument,i==0);
+        SDL_free(argument);
+    }
+    snprintf(handle,sizeof(handle),"%llu",(unsigned long long)(uintptr_t)writeChannel);
+    wchar_t *cwd=wide(directory);
+    InitializeProcThreadAttributeList(NULL,1,0,&attrsSize);
+    startup.lpAttributeList=malloc(attrsSize);
+    BOOL ok=FALSE;
+    if(startup.lpAttributeList && InitializeProcThreadAttributeList(startup.lpAttributeList,1,0,&attrsSize)) {
+        if(cwd && UpdateProcThreadAttribute(startup.lpAttributeList,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                            &writeChannel,sizeof(writeChannel),NULL,NULL) &&
+           SetEnvironmentVariableA("OVA_LAUNCHER_READY_HANDLE",handle)) {
+            ok=CreateProcessW(exe,command,NULL,NULL,TRUE,EXTENDED_STARTUPINFO_PRESENT,NULL,cwd,&startup.StartupInfo,&proc);
+            SetEnvironmentVariableA("OVA_LAUNCHER_READY_HANDLE",NULL);
+        }
+        DeleteProcThreadAttributeList(startup.lpAttributeList);
+    }
+    free(startup.lpAttributeList);SDL_free(cwd);
+    SDL_free(exe);CloseHandle(writeChannel);
+    if(!ok){CloseHandle(child->readChannel);return 0;}
+    CloseHandle(proc.hThread);child->process=proc.hProcess;
+#else
+    int channels[2];
+    if(socketpair(AF_UNIX,SOCK_STREAM,0,channels)<0)return 0;
+    snprintf(handle,sizeof(handle),"%d",channels[1]);
+    if(setenv("OVA_LAUNCHER_READY_HANDLE",handle,1)<0){close(channels[0]);close(channels[1]);return 0;}
+    child->process=fork();
+    if(child->process==0) {
+        close(channels[0]);
+        if(chdir(directory)==0)execv(argv[0],argv);
+        _exit(127);
+    }
+    unsetenv("OVA_LAUNCHER_READY_HANDLE");
+    close(channels[1]);
+    if(child->process<0){close(channels[0]);return 0;}
+    child->readChannel=channels[0];
+    fcntl(channels[0],F_SETFL,O_NONBLOCK);
+#endif
+    return 1;
+}
+static int ready(child_t *child) {
+    char marker;
+#ifdef _WIN32
+    DWORD available=0,read=0;
+    if(PeekNamedPipe(child->readChannel,NULL,0,NULL,&available,NULL) && available &&
+       ReadFile(child->readChannel,&marker,1,&read,NULL) && read==1) {
+        if(marker=='R')return 1;
+        child->assetFailure=marker=='A';
+    }
+    if(WaitForSingleObject(child->process,0)!=WAIT_OBJECT_0)return 0;
+#else
+    if(recv(child->readChannel,&marker,1,MSG_DONTWAIT)==1) {
+        if(marker=='R')return 1;
+        child->assetFailure=marker=='A';
+    }
+    if(waitpid(child->process,NULL,WNOHANG)!=child->process)return 0;
+#endif
+    return child->assetFailure?-2:-1;
+}
+static void closeChild(child_t *child) {
+#ifdef _WIN32
+    CloseHandle(child->readChannel);CloseHandle(child->process);
+#else
+    close(child->readChannel);
+#endif
+}
+
+static int resolveSteam(const char *root,char *found) {
+    if(!Sys_QLAbsolutePath(root) || Q_stristr(root,"/steamapps/workshop/") || Q_stristr(root,"\\steamapps\\workshop\\"))return 0;
+    char candidate[MAX_OSPATH];
+    if(Sys_QLPathReadable(root))Q_strncpyz(candidate,root,sizeof(candidate));
+    else if(!Sys_QLFromSteamRoot(root,candidate,sizeof(candidate)))return 0;
+#ifdef _WIN32
+    for(char *p=candidate;*p;++p)if(*p=='\\')*p='/';
+#endif
+    Q_strncpyz(found,candidate,MAX_OSPATH);
+    return 1;
+}
+
+static int resolveSteamBelow(const char *root,const char *directory,char *found) {
+    char candidate[MAX_OSPATH];
+    const int length=snprintf(candidate,sizeof(candidate),"%s/%s",root,directory);
+    return length>0&&(size_t)length<sizeof(candidate)&&resolveSteam(candidate,found);
+}
+
+static int detectSteamOnVolume(const char *root,char *found) {
+    return resolveSteam(root,found)||resolveSteamBelow(root,"SteamLibrary",found)||
+        resolveSteamBelow(root,"Steam",found);
+}
+
+#ifdef _WIN32
+static int detectRegisteredSteam(HKEY hive,const wchar_t *key,const wchar_t *value,REGSAM view,char *found) {
+    HKEY entry;
+    wchar_t path[MAX_OSPATH];
+    DWORD count=sizeof(path);
+    if(RegOpenKeyExW(hive,key,0,KEY_QUERY_VALUE|view,&entry)!=ERROR_SUCCESS)return 0;
+    const LSTATUS result=RegGetValueW(entry,NULL,value,RRF_RT_REG_SZ,NULL,path,&count);
+    RegCloseKey(entry);
+    if(result!=ERROR_SUCCESS)return 0;
+    char *utf=SDL_iconv_string("UTF-8","UTF-16LE",(char *)path,count);
+    const int detected=utf&&resolveSteam(utf,found);
+    SDL_free(utf);
+    return detected;
+}
+
+static int detectSteamOnWindowsVolumes(char *found) {
+    DWORD previousErrorMode;
+    const BOOL changedMode=SetThreadErrorMode(SEM_FAILCRITICALERRORS,&previousErrorMode);
+    const DWORD drives=GetLogicalDrives();
+    int detected=0;
+    for(int drive=0;drive<26&&!detected;++drive) {
+        if(!(drives&(1u<<drive)))continue;
+        char device[]={(char)('A'+drive),':','\\',0};
+        const UINT type=GetDriveTypeA(device);
+        if(type!=DRIVE_FIXED&&type!=DRIVE_REMOVABLE&&type!=DRIVE_RAMDISK)continue;
+        detected=detectSteamOnVolume(device,found)||
+            resolveSteamBelow(device,"Program Files (x86)/Steam",found)||
+            resolveSteamBelow(device,"Program Files/Steam",found);
+    }
+    if(changedMode)SetThreadErrorMode(previousErrorMode,NULL);
+    return detected;
+}
+#elif defined(__linux__)
+static int detectSteamOnLinuxVolumes(char *found) {
+    FILE *mounts=setmntent("/proc/self/mounts","r");
+    if(!mounts)return 0;
+    int detected=0;
+    struct mntent *mount;
+    while(!detected&&(mount=getmntent(mounts))) {
+        const char *root=mount->mnt_dir;
+        if(root[0]!='/'||!root[1])continue;
+        if(strncmp(mount->mnt_fsname,"/dev/",5)&&strncmp(root,"/run/media/",11)&&
+           strncmp(root,"/media/",7)&&strncmp(root,"/mnt/",5))continue;
+        detected=detectSteamOnVolume(root,found);
+    }
+    endmntent(mounts);
+    return detected;
+}
+#endif
+
+static void detectSteam(char *found) {
+    const char *override=SDL_getenv("STEAM_PATH");
+    if(override&&resolveSteam(override,found))return;
+#ifdef _WIN32
+    static const wchar_t steamKey[]=L"Software\\Valve\\Steam";
+    static const wchar_t quakeLiveKey[]=L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Steam App 282440";
+    const REGSAM views[]={KEY_WOW64_32KEY,KEY_WOW64_64KEY};
+    for(size_t i=0;i<SDL_arraysize(views);++i) {
+        if(detectRegisteredSteam(HKEY_LOCAL_MACHINE,quakeLiveKey,L"InstallLocation",views[i],found))return;
+    }
+    if(detectRegisteredSteam(HKEY_CURRENT_USER,steamKey,L"SteamPath",0,found))return;
+    for(size_t i=0;i<SDL_arraysize(views);++i) {
+        if(detectRegisteredSteam(HKEY_LOCAL_MACHINE,steamKey,L"InstallPath",views[i],found))return;
+    }
+    if(detectRegisteredSteam(HKEY_CURRENT_USER,steamKey,L"InstallPath",0,found))return;
+    detectSteamOnWindowsVolumes(found);
+#else
+    const char *data=SDL_getenv("XDG_DATA_HOME"),*home=SDL_getenv("HOME");
+    const char *paths[]={".steam/steam",".steam/root",".local/share/Steam",
+                         ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+                         ".var/app/com.valvesoftware.Steam/data/Steam"};
+    if(data&&Sys_QLAbsolutePath(data)&&resolveSteamBelow(data,"Steam",found))return;
+    if(home&&Sys_QLAbsolutePath(home)) {
+        for(size_t i=0;i<SDL_arraysize(paths);++i)
+            if(resolveSteamBelow(home,paths[i],found))return;
+    }
+#ifdef __linux__
+    detectSteamOnLinuxVolumes(found);
+#endif
+#endif
+}
+
+enum { OA, QL };
+enum { VULKAN, GL2, GL1 };
+static const char *renderers[]={"Vulkan","OpenGL 2","OpenGL 1"};
+static const char *rendererCvars[]={"vulkan","opengl2","opengl"};
+static const char *providerNames[]={"OpenArena","Quake Live"};
+static const char *providerCvars[]={"oa","ql"};
+typedef struct {
+    int provider, renderer, prepareQL, quality, qualityChanged;
+    int disableChecks, minimizeClose, startSmall;
+    unsigned favorites;
+    char favoriteAddress[OVA_MASTER_SERVER_COUNT][32];
+    char qlPath[MAX_OSPATH], name[OVA_NAME_RAW_CAPACITY];
+} settings_t;
+
+static void finishString(char *output,size_t cap,const char *input) {
+    size_t used=0;
+    while(*input && *input!='\n' && *input!='\r' && used+1<cap) {
+        char c=*input++;
+        if(c=='"')break;
+        if(c=='\\' && (*input=='\\' || *input=='"'))c=*input++;
+        output[used++]=c;
+    }
+    output[used]=0;
+}
+static int validEndpoint(const char *endpoint);
+
+static int loadSettings(const char *path,settings_t *s) {
+    SDL_RWops *fp=SDL_RWFromFile(path,"rb");
+    char text[4096];
+    size_t count;
+    if(!fp)return 0;
+    int prepareQL=-1,legacyConsent=0;
+    count=SDL_RWread(fp,text,1,sizeof(text)-1);
+    SDL_RWclose(fp);text[count]=0;
+    for(char *line=strtok(text,"\n");line;line=strtok(NULL,"\n")) {
+        if(!strcmp(line,"ql_decision = true")||!strcmp(line,"ql_decision = true\r"))legacyConsent=1;
+        if(!strncmp(line,"prepare_ql = ",13))prepareQL=!strncmp(line+13,"true",4);
+        if(!strncmp(line,"disable_updates = ",18))s->disableChecks=!strncmp(line+18,"true",4);
+        if(!strncmp(line,"minimize_close = ",17))s->minimizeClose=!strncmp(line+17,"true",4);
+        if(!strncmp(line,"start_minimized = ",18))s->startSmall=!strncmp(line+18,"true",4);
+        if(sscanf(line,"quality = %d",&s->quality)==1 && (s->quality<0 || s->quality>4))s->quality=3;
+        if(!strncmp(line,"apply_quality = ",16))s->qualityChanged=!strncmp(line+16,"true",4);
+        unsigned favorites;
+        if(sscanf(line,"favorites = %u",&favorites)==1)s->favorites=favorites&63u;
+        const char *value=strchr(line,'"');
+        if(!value)continue;
+        ++value;
+        if(!strncmp(line,"provider = ",11))s->provider=!strncmp(value,"ql\"",3)?QL:OA;
+        if(!strncmp(line,"renderer = ",11))for(int i=VULKAN;i<=GL1;++i) {
+            size_t len=strlen(rendererCvars[i]);
+            if(!strncmp(value,rendererCvars[i],len) && value[len]=='"')s->renderer=i;
+        }
+        if(!strncmp(line,"ql_path = ",10))finishString(s->qlPath,sizeof(s->qlPath),value);
+        unsigned slot;
+        if(sscanf(line,"favorite_%2u =",&slot)==1&&slot<SDL_arraysize(s->favoriteAddress)) {
+            finishString(s->favoriteAddress[slot],sizeof(s->favoriteAddress[slot]),value);
+            if(!validEndpoint(s->favoriteAddress[slot]))s->favoriteAddress[slot][0]=0;
+        }
+    }
+    s->prepareQL=prepareQL>=0?prepareQL:s->provider==QL||(legacyConsent&&s->qlPath[0]);
+    return 1;
+}
+static void escapeToml(char *dest,size_t size,const char *input) {
+    size_t n=0;
+    while(*input && n+2<size) {
+        const unsigned char c=(unsigned char)*input++;
+        if(c<32 || c==127)continue;
+        if(c=='\\' || c=='"')dest[n++]='\\';
+        dest[n++]=(char)c;
+    }
+    dest[n]=0;
+}
+static int saveSettings(const char *path,const settings_t *s) {
+    char temp[MAX_OSPATH],safePath[MAX_OSPATH*2],text[MAX_OSPATH*3];
+#ifdef _WIN32
+    const unsigned long id=GetCurrentProcessId();
+#else
+    const unsigned long id=(unsigned long)getpid();
+#endif
+    if(snprintf(temp,sizeof(temp),"%s.%lu.tmp",path,id)>=(int)sizeof(temp))return 0;
+    escapeToml(safePath,sizeof(safePath),s->qlPath);
+    int length=snprintf(text,sizeof(text),"provider = \"%s\"\nrenderer = \"%s\"\nql_path = \"%s\"\nprepare_ql = %s\nfavorites = %u\nquality = %d\napply_quality = %s\ndisable_updates = %s\nminimize_close = %s\nstart_minimized = %s\n",
+        providerCvars[s->provider],rendererCvars[s->renderer],safePath,s->prepareQL?"true":"false",s->favorites,s->quality,s->qualityChanged?"true":"false",
+        s->disableChecks?"true":"false",s->minimizeClose?"true":"false",s->startSmall?"true":"false");
+    if(length<0||(size_t)length>=sizeof(text))return 0;
+    for(unsigned i=0;i<SDL_arraysize(s->favoriteAddress);++i) {
+        if(!s->favoriteAddress[i][0])continue;
+        const int extra=snprintf(text+length,sizeof(text)-(size_t)length,
+            "favorite_%02u = \"%s\"\n",i,s->favoriteAddress[i]);
+        if(extra<0||(size_t)extra>=sizeof(text)-(size_t)length)return 0;
+        length+=extra;
+    }
+    SDL_RWops *fp=SDL_RWFromFile(temp,"wb");
+    if(!fp)return 0;
+    const int written=SDL_RWwrite(fp,text,1,(size_t)length)==(size_t)length;
+    if(SDL_RWclose(fp)<0 || !written)return 0;
+#ifdef _WIN32
+    wchar_t *source=wide(temp),*dest=wide(path);
+    const int ok=source&&dest&&MoveFileExW(source,dest,MOVEFILE_REPLACE_EXISTING);
+    SDL_free(source);SDL_free(dest);return ok;
+#else
+    return rename(temp,path)==0;
+#endif
+}
+
+enum { SELECT_INSTALL_FOLDER, SELECT_PROFILE_FOLDER, SELECT_CONFIG_FILE };
+
+static int browsePath(char *path,int selection,const char *initial) {
+#ifndef _WIN32
+    (void)initial;
+#endif
+#ifdef _WIN32
+    wchar_t selected[MAX_OSPATH]={0};
+    if(selection==SELECT_CONFIG_FILE) {
+        // SetFolder overrides Explorer's last-used folder, even after Cancel.
+        IFileOpenDialog *dialog=NULL;
+        IShellItem *start=NULL,*choice=NULL;
+        PWSTR picked=NULL;
+        const COMDLG_FILTERSPEC filter={L"Game configuration (*.cfg)",L"*.cfg"};
+        wchar_t *folder=initial && *initial?wide(initial):NULL;
+        if(folder)for(wchar_t *c=folder;*c;++c)if(*c==L'/')*c=L'\\';
+        if(folder)SHCreateItemFromParsingName(folder,NULL,&IID_IShellItem,(void **)&start);
+        SDL_free(folder);
+        if(!start)SHGetKnownFolderItem(&FOLDERID_RoamingAppData,KF_FLAG_DEFAULT,NULL,&IID_IShellItem,(void **)&start);
+        if(!start)return 0;
+        HRESULT result=CoCreateInstance(&CLSID_FileOpenDialog,NULL,CLSCTX_INPROC_SERVER,
+                                        &IID_IFileOpenDialog,(void**)&dialog);
+        if(SUCCEEDED(result))result=dialog->lpVtbl->SetFolder(dialog,start);
+        start->lpVtbl->Release(start);
+        if(SUCCEEDED(result))result=dialog->lpVtbl->SetTitle(dialog,L"Select a game configuration");
+        if(SUCCEEDED(result))result=dialog->lpVtbl->SetFileTypes(dialog,1,&filter);
+        if(SUCCEEDED(result))result=dialog->lpVtbl->SetOptions(dialog,FOS_FILEMUSTEXIST|FOS_PATHMUSTEXIST|
+                                                   FOS_FORCEFILESYSTEM|FOS_NOCHANGEDIR|FOS_DONTADDTORECENT);
+        if(SUCCEEDED(result))result=dialog->lpVtbl->Show(dialog,GetActiveWindow());
+        if(SUCCEEDED(result))result=dialog->lpVtbl->GetResult(dialog,&choice);
+        if(SUCCEEDED(result))result=choice->lpVtbl->GetDisplayName(choice,SIGDN_FILESYSPATH,&picked);
+        if(picked && wcslen(picked)<SDL_arraysize(selected))wcscpy(selected,picked);
+        CoTaskMemFree(picked);
+        if(choice)choice->lpVtbl->Release(choice);
+        if(dialog)dialog->lpVtbl->Release(dialog);
+        if(!selected[0])return 0;
+        char *utf=SDL_iconv_string("UTF-8","UTF-16LE",(char *)selected,(wcslen(selected)+1)*sizeof(wchar_t));
+        int ok=utf&&strlen(utf)<MAX_OSPATH;
+        if(ok)Q_strncpyz(path,utf,MAX_OSPATH);
+        SDL_free(utf);
+        return ok;
+    }
+    BROWSEINFOW info={0};
+    info.lpszTitle=selection==SELECT_PROFILE_FOLDER?L"Select your old OpenVampArena profile":
+        L"Select the Quake Live installation or Steam library";
+    info.ulFlags=BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_EDITBOX;
+    PIDLIST_ABSOLUTE item=SHBrowseForFolderW(&info);
+    if(!item)return 0;
+    int ok=0;
+    if(SHGetPathFromIDListW(item,selected)) {
+        char *utf=SDL_iconv_string("UTF-8","UTF-16LE",(char *)selected,(wcslen(selected)+1)*sizeof(wchar_t));
+        if(utf){Q_strncpyz(path,utf,MAX_OSPATH);SDL_free(utf);ok=1;}
+    }
+    CoTaskMemFree(item);
+    return ok;
+#else
+    /* The path field remains a native input on desktops without Zenity. */
+    int channels[2],status=0;
+    if(pipe(channels)<0)return 0;
+    pid_t child=fork();
+    if(child==0) {
+        close(channels[0]);dup2(channels[1],STDOUT_FILENO);close(channels[1]);
+        if(selection==SELECT_CONFIG_FILE) {
+            execlp("zenity","zenity","--file-selection","--file-filter=Config files | *.cfg *.CFG",
+                   "--title=Select a game configuration",(char *)NULL);
+            execlp("kdialog","kdialog","--getopenfilename",".","*.cfg *.CFG|Game configuration",(char *)NULL);
+        } else {
+            execlp("zenity","zenity","--file-selection","--directory",
+                   selection==SELECT_PROFILE_FOLDER?"--title=Select your old OpenVampArena profile":
+                   "--title=Select the Quake Live folder or a Steam library",(char *)NULL);
+        }
+        _exit(127);
+    }
+    close(channels[1]);
+    ssize_t length=child>0?read(channels[0],path,MAX_OSPATH-1):0;
+    close(channels[0]);
+    if(child>0)waitpid(child,&status,0);
+    if(length<=0 || !WIFEXITED(status) || WEXITSTATUS(status)!=0)return 0;
+    while(length>0 && (path[length-1]=='\n' || path[length-1]=='\r'))--length;
+    path[length]=0;return length>0;
+#endif
+}
+
+#include "glyph_metrics.h"
+
+static SDL_Renderer *screen;
+static SDL_Texture *font,*smallFont,*logo;
+static int pointerX=-1,pointerY=-1;
+static int inside(SDL_Rect r,int x,int y){return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
+static void fill(SDL_Rect box,Uint8 r,Uint8 g,Uint8 b) {
+    SDL_SetRenderDrawColor(screen,r,g,b,255);SDL_RenderFillRect(screen,&box);
+}
+static const float g_color_table[9][4] = {
+#include "../../../gamecode/code/qcommon/ova_name_colors.inc"
+};
+#define OVA_NAME_STYLE_IMPLEMENTATION
+#include "../../../gamecode/code/qcommon/ova_name_style.h"
+
+static unsigned int atlasGlyph(unsigned int c) {
+    if (c == 0x2013 || c == 0x2014 || c == 0x2212) return '-';
+    if (c == 0x2018 || c == 0x2019) return 39;
+    if (c == 0x201c || c == 0x201d) return 34;
+    if (c >= 32 && c < 256) return c;
+    return 0xb7;
+}
+
+static void drawGlyph(SDL_Texture *atlas,unsigned int c,int x,int y,const float *rgba) {
+    const SDL_Rect src={(int)(c%16)*24,(int)(c/16)*26,24,26};
+    const SDL_Rect dst={x,y,24,26};
+
+    SDL_SetTextureColorMod(atlas,(Uint8)(rgba[0]*255),(Uint8)(rgba[1]*255),(Uint8)(rgba[2]*255));
+    SDL_SetTextureAlphaMod(atlas,(Uint8)(rgba[3]*255));
+    SDL_RenderCopy(screen,atlas,&src,&dst);
+}
+
+static void text(SDL_Texture *atlas,int x,int y,const char *message,int limit,Uint8 r,Uint8 g,Uint8 b) {
+    const unsigned char *widths=atlas==smallFont?smallAdvance:textAdvance;
+    const float color[4]={r/255.f,g/255.f,b/255.f,1};
+
+    while(*message && limit>0) {
+        const unsigned int c=atlasGlyph(OVA_TextScalar(&message));
+        const int advance=widths[c];
+        if(advance>limit)break;
+        drawGlyph(atlas,c,x,y,color);
+        x+=advance;
+        limit-=advance;
+    }
+}
+
+static int nameWidth(const char *name,int bytes) {
+    const char *cursor=name;
+    int width=0;
+    while(*cursor && cursor-name<bytes)
+        width+=textAdvance[atlasGlyph(OVA_TextScalar(&cursor))];
+    return width;
+}
+
+static void drawNamePreview(const char *name,int x,int y,int limit,Uint32 now) {
+    static const float white[4]={1,1,1,1};
+    ovaTextCursor_t cursor;
+    ovaTextGlyph_t glyph;
+    float rgba[4];
+
+    OVA_TextBegin(&cursor,name,now);
+    while(OVA_TextNext(&cursor,&glyph)) {
+        const unsigned int c=atlasGlyph(glyph.scalar);
+        const int width=textAdvance[c];
+        const float alpha=OVA_NameOpacity(glyph.pulse,now);
+
+        if(width>limit)break;
+        if(glyph.background!=OVA_NO_INK) {
+            OVA_TextInk(glyph.background,white,1,rgba);
+            fill((SDL_Rect){x,y,width,26},(Uint8)(rgba[0]*255),(Uint8)(rgba[1]*255),(Uint8)(rgba[2]*255));
+        }
+        if(glyph.shade!=OVA_NO_INK) {
+            OVA_TextInk(glyph.shade,white,alpha,rgba);
+            drawGlyph(font,c,x+2,y+2,rgba);
+        }
+        OVA_TextInk(glyph.face,white,alpha,rgba);
+        drawGlyph(font,c,x,y,rgba);
+        x+=width;
+        limit-=width;
+    }
+}
+
+static void buttonPlate(SDL_Rect box,Uint8 r,Uint8 g,Uint8 b) {
+    const int edge=1+(box.w*5)/100;
+    fill(box,r,g,b);
+    fill((SDL_Rect){box.x+edge,box.y+1,box.w-2*edge,1},
+         r+(255-r)*17/100,g+(255-g)*17/100,b+(255-b)*17/100);
+    fill((SDL_Rect){box.x+edge,box.y+box.h-2,box.w-2*edge,1},r*62/100,g*62/100,b*62/100);
+}
+
+static void controlPlate(SDL_Rect box,int selected,int enabled,int focused) {
+    if(!enabled)buttonPlate(box,29,30,35);
+    else if(inside(box,pointerX,pointerY))buttonPlate(box,selected?155:104,selected?36:34,selected?60:58);
+    else buttonPlate(box,focused?118:selected?90:37,selected?22:39,selected?42:48);
+}
+
+static void button(SDL_Rect box,const char *label,int selected,int enabled,int focused) {
+    controlPlate(box,selected,enabled,focused);
+    text(font,box.x+11,box.y+(box.h-24)/2,label,box.w-15,enabled?240:124,enabled?240:127,enabled?243:132);
+}
+static void rosterTime(char *out,size_t size,int seconds) {
+    if(seconds<0)Q_strncpyz(out,"-",size);
+    else snprintf(out,size,"%d:%02d",seconds/60,seconds%60);
+}
+
+static void rosterNumberLabel(char *out,size_t size,int number) {
+    if(number<0)Q_strncpyz(out,"-",size);
+    else snprintf(out,size,"%d",number);
+}
+
+#define LAUNCHER_WIDTH 1060
+#define LAUNCHER_HEIGHT 696
+#define PAGE_MARGIN 35
+#define PAGE_WIDTH (LAUNCHER_WIDTH - 2 * PAGE_MARGIN)
+#define SERVER_COLUMN 526
+#define SERVER_WIDTH (LAUNCHER_WIDTH - PAGE_MARGIN - SERVER_COLUMN)
+#define PRIMARY_ACTION_Y 570
+#define ROSTER_VISIBLE 11
+#define ROSTER_HEADER_HEIGHT 102
+#define ROSTER_ROW_HEIGHT 23
+#define ROSTER_POINTER_GAP 12
+#define ROSTER_WINDOW_MARGIN 8
+
+static int rosterVisibleRows(int pointerY) {
+    const int above=pointerY-ROSTER_POINTER_GAP-ROSTER_WINDOW_MARGIN-ROSTER_HEADER_HEIGHT;
+    return SDL_min(ROSTER_VISIBLE,SDL_max(1,above/ROSTER_ROW_HEIGHT));
+}
+
+static void drawRoster(const OvaServerStatus *server,const OvaServerRoster *roster,int result,int scroll,
+                       int pointerX,int pointerY) {
+    static const char *teams[]={"Free","Red","Blue","Spectator"};
+    char line[180], clock[24];
+    const int visible=rosterVisibleRows(pointerY);
+    scroll=SDL_min(SDL_max(0,scroll),SDL_max(0,roster->count-visible));
+    const int count=result>0?SDL_min(visible,roster->count-scroll):0;
+    const int w=count ? 502 : 390;
+    const int height=ROSTER_HEADER_HEIGHT+count*ROSTER_ROW_HEIGHT;
+    const int x=SDL_min(pointerX+ROSTER_POINTER_GAP,LAUNCHER_WIDTH-w-ROSTER_WINDOW_MARGIN);
+    const int y=SDL_max(ROSTER_WINDOW_MARGIN,pointerY-height-ROSTER_POINTER_GAP);
+    const SDL_Rect panel={x,y,w,height};
+
+    buttonPlate(panel,20,23,31);
+    text(font,x+12,y+8,server->hostname,w-25,245,238,238);
+    rosterTime(clock,sizeof(clock),roster->seconds);
+    if(result>0) {
+        if(roster->phase==0)snprintf(line,sizeof(line),"%s  |  Match %s",server->map,clock);
+        else if(roster->phase==1 && roster->seconds>0)
+            snprintf(line,sizeof(line),"%s  |  Warmup %s",server->map,clock);
+        else snprintf(line,sizeof(line),"%s  |  %s",server->map,roster->phase==1?"Warmup":
+                      roster->phase==2?"Intermission":"Match status unavailable");
+    } else snprintf(line,sizeof(line),"%s  |  %s",server->map,result<0?"Server details unavailable":"Loading players");
+    text(smallFont,x+12,y+34,line,w-25,190,188,198);
+    if(result<=0)return;
+    if(!roster->count) {
+        text(smallFont,x+12,y+63,"No players connected",w-25,222,223,229);
+        return;
+    }
+    text(smallFont,x+12,y+59,"Player",170,190,188,198);
+    text(smallFont,x+188,y+59,"Team",94,190,188,198);
+    text(smallFont,x+276,y+59,"Score",56,190,188,198);
+    text(smallFont,x+323,y+59,"Frags",52,190,188,198);
+    text(smallFont,x+370,y+59,"Deaths",58,190,188,198);
+    text(smallFont,x+432,y+59,"Time",56,190,188,198);
+    for(int i=0;i<count;i++) {
+        const OvaServerPlayer *player=&roster->players[scroll+i];
+        const int row=y+82+i*ROSTER_ROW_HEIGHT;
+        if(!(i&1))fill((SDL_Rect){x+4,row,w-8,ROSTER_ROW_HEIGHT},30,32,42);
+        text(smallFont,x+12,row,player->name,168,239,241,244);
+        text(smallFont,x+188,row,player->team>=0 && player->team<4?teams[player->team]:"-",87,
+            player->team==1?250:199,player->team==2?218:190,player->team==2?255:196);
+        snprintf(line,sizeof(line),"%d",player->score);
+        text(smallFont,x+283,row,line,40,224,228,234);
+        rosterNumberLabel(line,sizeof(line),player->frags);
+        text(smallFont,x+331,row,line,41,224,228,234);
+        rosterNumberLabel(line,sizeof(line),player->deaths);
+        text(smallFont,x+382,row,line,48,224,228,234);
+        rosterTime(clock,sizeof(clock),player->seconds);
+        text(smallFont,x+432,row,clock,66,224,228,234);
+    }
+    if(roster->count>count) {
+        snprintf(line,sizeof(line),"%d-%d / %d   Scroll for more",scroll+1,scroll+count,roster->count);
+        text(smallFont,x+12,y+81+count*ROSTER_ROW_HEIGHT,line,w-25,184,180,190);
+    }
+}
+
+static void packagePath(const char *base,const char *leaf,char *output,size_t cap);
+
+static SDL_Texture *loadBitmap(const char *base,const char *file,int transparent) {
+    char path[MAX_OSPATH];
+    char leaf[128];
+    snprintf(leaf,sizeof(leaf),"runtime/launcher/assets/%s",file);
+    packagePath(base,leaf,path,sizeof(path));
+    SDL_Surface *image=SDL_LoadBMP(path);
+    if(!image)return NULL;
+    if(transparent) {
+        SDL_Surface *alpha=SDL_ConvertSurfaceFormat(image,SDL_PIXELFORMAT_RGBA32,0);
+        SDL_FreeSurface(image);image=alpha;
+        if(!image)return NULL;
+        if(SDL_LockSurface(image)<0){SDL_FreeSurface(image);return NULL;}
+        for(int y=0;y<image->h;++y) {
+            Uint8 *pixel=(Uint8 *)image->pixels+y*image->pitch;
+            for(int x=0;x<image->w;++x,pixel+=4) {
+                pixel[3]=pixel[0];
+                pixel[0]=pixel[1]=pixel[2]=255;
+            }
+        }
+        SDL_UnlockSurface(image);
+        SDL_SetSurfaceBlendMode(image,SDL_BLENDMODE_BLEND);
+    }
+    SDL_Texture *tx=SDL_CreateTextureFromSurface(screen,image);
+    SDL_FreeSurface(image);
+    return tx;
+}
+enum { SELECT_OA,SELECT_QL,SELECT_VK,SELECT_GL2,SELECT_GL1,
+    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,CONFIG_INFO,ASSET_INFO,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
+    NAME_COLOR_0, NAME_COLOR_9=NAME_COLOR_0+9, NAME_RGB, NAME_FACE, NAME_SHADE, NAME_BACKGROUND,
+    NAME_CLEAR_BG, NAME_CLEAR_STYLE, NAME_STEADY, NAME_FLASH_B=NAME_STEADY+4, CONTROL_COUNT };
+static const SDL_Rect boxes[CONTROL_COUNT]={
+    [SELECT_OA]={35,193,222,42}, [SELECT_QL]={268,193,222,42},
+    [SELECT_VK]={35,437,145,40},
+    [SELECT_GL2]={190,437,145,40}, [SELECT_GL1]={345,437,145,40},
+    [FIELD_STEAM]={35,277,250,38}, [DETECT_STEAM]={293,277,79,38}, [BROWSE]={380,277,50,38},
+    [FIELD_NAME]={PAGE_MARGIN,170,PAGE_WIDTH,42},
+    [PLAY]={35,PRIMARY_ACTION_Y,455,44}, [QUALITY]={35,482,117,34}, [QUALITY_VISIBILITY]={156,482,89,34},
+    [QUALITY_NORMAL]={249,482,79,34}, [QUALITY_CINEMA]={332,482,76,34}, [QUALITY_CUSTOM]={412,482,78,34},
+    [OPEN_CONFIG]={35,523,143,36}, [OPEN_SITE]={184,523,151,36}, [UPDATE_CLIENT]={341,523,149,36},
+    [IMPORT_QL_CONFIG]={35,346,337,38}, [BROWSE_QL_CONFIG]={380,346,50,38},
+    [CONFIG_INFO]={440,346,50,38}, [ASSET_INFO]={440,277,50,38},
+    [TAB_HOME]={35,108,135,37}, [TAB_NAME]={181,108,160,37}, [TAB_BROWSER]={352,108,180,37},
+    [REFRESH]={851,169,174,38}, [JOIN]={851,PRIMARY_ACTION_Y,174,44},
+    [DIRECT_IP]={SERVER_COLUMN,PRIMARY_ACTION_Y,315,44},
+    [FAVORITE]={SERVER_COLUMN,525,140,34}, [FILTER]={SERVER_COLUMN,169,168,38}, [SORT]={704,169,137,38},
+    [SAVE_NAME]={35,519,230,44}, [PREV_PAGE]={905,525,55,34}, [NEXT_PAGE]={970,525,55,34},
+    [SEARCH]={35,221,455,42}, [IMPORT_PROFILE]={276,519,254,44},
+    [ROW_0]={SERVER_COLUMN,219,SERVER_WIDTH,44}, {SERVER_COLUMN,269,SERVER_WIDTH,44},
+    {SERVER_COLUMN,319,SERVER_WIDTH,44}, {SERVER_COLUMN,369,SERVER_WIDTH,44},
+    {SERVER_COLUMN,419,SERVER_WIDTH,44}, {SERVER_COLUMN,469,SERVER_WIDTH,44},
+    [NAME_COLOR_0]={35,327,45,35},{87,327,45,35},{139,327,45,35},{191,327,45,35},{243,327,45,35},
+    {295,327,45,35},{347,327,45,35},{399,327,45,35},{451,327,45,35},{503,327,45,35},
+    [NAME_RGB]={35,375,153,38}, [NAME_FACE]={199,375,77,38}, [NAME_SHADE]={285,375,95,38},
+    [NAME_BACKGROUND]={390,375,145,38}, [NAME_CLEAR_BG]={545,375,120,38}, [NAME_CLEAR_STYLE]={675,375,133,38},
+    [NAME_STEADY]={35,431,99,40},{144,431,122,40},{276,431,122,40},{408,431,114,40},{532,431,114,40}
+};
+static const char *nameEffects[]={"Steady","Soft Pulse","Full Pulse","Flash A","Flash B"};
+static const char *nameEffectCodes[]={"^N","^B","^b","^F","^f"};
+
+static int allowed(const char *value) {
+    return !strpbrk(value,"\";\r\n");
+}
+static void appendText(char *out,size_t cap,const char *value) {
+    const size_t prior=strlen(out),added=strlen(value);
+    if(allowed(value)&&prior+added<cap)memcpy(out+prior,value,added+1);
+}
+static void eraseText(char *out) {
+    size_t length=strlen(out);
+    if(!length)return;
+    do{--length;}while(length && ((unsigned char)out[length]&0xc0)==0x80);
+    out[length]=0;
+}
+
+static int nameBoundary(const char *name,int position) {
+    int at=0;
+    while(name[at] && at<position) {
+        const int next=at+OVA_TextSpan(name+at);
+        if(next>position)break;
+        at=next;
+    }
+    return at;
+}
+
+static int nameOffset(const char *name,int pixels) {
+    int at=0,width=0;
+    while(name[at]) {
+        const int next=at+OVA_TextSpan(name+at);
+        const int advance=nameWidth(name+at,next-at);
+        if(width+(advance+1)/2>pixels)break;
+        width+=advance;
+        at=next;
+    }
+    return at;
+}
+
+static int insertName(char *name,int *cursor,int *selection,const char *value) {
+    const int length=(int)strlen(name), count=(int)strlen(value);
+    int begin=*cursor,end=*cursor;
+    if(*selection>=0) {
+        begin=SDL_min(*cursor,*selection);
+        end=SDL_max(*cursor,*selection);
+    }
+    if(!allowed(value) || length+count-end+begin>=OVA_NAME_RAW_CAPACITY || (!count&&begin==end)) return 0;
+    memmove(name+begin+count,name+end,(size_t)(length-end+1));
+    memcpy(name+begin,value,(size_t)count);
+    *cursor=begin+count;
+    *selection=-1;
+    return 1;
+}
+
+static void appendHex(char hex[7],const char *input) {
+    size_t length=strlen(hex);
+    for (;*input && length<6;input++)
+        if(strchr("0123456789abcdefABCDEF",*input))hex[length++]=*input;
+    hex[length]=0;
+}
+
+static void nameInkCode(char *code,size_t size,int target,int swatch,const char *hex) {
+    static const char inks[] = {'#','x','Y'};
+    if (swatch >= 0 && target == NAME_FACE) {
+        snprintf(code,size,"^%d",swatch);
+    } else if (swatch >= 0) {
+        static const float white[] = {1,1,1,1};
+        float rgb[4];
+        OVA_TextInk(OVA_PALETTE_INK | (unsigned)swatch,white,1,rgb);
+        snprintf(code,size,"^%c%02X%02X%02X",inks[target-NAME_FACE],
+                 (unsigned)(rgb[0]*255+.5f),(unsigned)(rgb[1]*255+.5f),(unsigned)(rgb[2]*255+.5f));
+    } else if (strlen(hex) == 6) {
+        snprintf(code,size,"^%c%s",inks[target-NAME_FACE],hex);
+    }
+}
+
+static void packagePath(const char *base,const char *leaf,char *output,size_t cap) {
+    size_t length=strlen(base);
+#ifndef _WIN32
+    if(length && base[length-1]=='/')--length;
+    while(length && base[length-1]!='/')--length;
+#endif
+    snprintf(output,cap,"%.*s%s",(int)length,base,leaf);
+}
+
+static int launch(const char *base, char **extra, int extraCount, const settings_t *state,
+                  const char *qlInstall,int explicitName,const char *endpoint,const char *qlReceipt,child_t *child) {
+    char exe[MAX_OSPATH],binaryDir[MAX_OSPATH],package[MAX_OSPATH];
+    char *arguments[256];
+    char quoted[16][MAX_OSPATH+2], forwarded[8][MAX_OSPATH+2];
+    int n=0,values=0,forwardedCount=0;
+#ifdef _WIN32
+    const char *binary="bin/openvamparena.x64.exe";
+#else
+    const char *binary="openvamparena.x64";
+#endif
+    if(extraCount>210 || snprintf(exe,sizeof(exe),"%s%s",base,binary)>=(int)sizeof(exe))return 0;
+    arguments[n++]=exe;
+    int portable=0,explicitBase=0;
+#ifdef _WIN32
+    snprintf(binaryDir,sizeof(binaryDir),"%sbin",base);
+#else
+    snprintf(binaryDir,sizeof(binaryDir),"%s",base);
+#endif
+    packagePath(base,"",package,sizeof(package));
+    for(int i=0;i<extraCount;++i) {
+        if(!strcmp(extra[i],"fs_basepath"))explicitBase=1;
+        if(!strcmp(extra[i],"--portable"))portable=1;
+        else if(i>=2 && !strcmp(extra[i-2],"+set") &&
+                (!strcmp(extra[i-1],"fs_basepath") || !strcmp(extra[i-1],"s_alDriver")) &&
+                extra[i][0]!='"') {
+            if(forwardedCount>=8 || !allowed(extra[i]) ||
+               snprintf(forwarded[forwardedCount],sizeof(forwarded[forwardedCount]),"\"%s\"",extra[i])
+                   >=(int)sizeof(forwarded[forwardedCount]))return 0;
+            arguments[n++]=forwarded[forwardedCount++];
+        } else arguments[n++]=extra[i];
+    }
+#define SET(key,value) do { \
+    const char *input=(value); \
+    if(!allowed(input) || snprintf(quoted[values],sizeof(quoted[values]),"\"%s\"",input)>=(int)sizeof(quoted[values]))return 0; \
+    arguments[n++]="+set";arguments[n++]=key;arguments[n++]=quoted[values++]; \
+} while(0)
+    {
+        static const char *const names[]={"custom","competitive","cinema","normal","visibility"};
+        static const char *const explicitNames[]={"!custom","!competitive","!cinema","!normal","!visibility"};
+        SET("ova_launcherQuality",state->qualityChanged?explicitNames[state->quality]:names[state->quality]);
+    }
+    SET("ova_launcherProvider",providerCvars[state->provider]);
+    if(endpoint&&*endpoint)SET("ova_launcherEndpoint",endpoint);
+    if(!explicitBase)SET("fs_basepath",package);
+    SET("cl_renderer",rendererCvars[state->renderer]);
+    if(state->provider==QL) {
+        SET("fs_qlPath",qlInstall);
+        if(qlReceipt)SET("ova_launcherQLReady",qlReceipt);
+    }
+    if(explicitName && state->name[0]) {
+        SET("name",state->name);
+        SET("ova_namePromptDone","1");
+    }
+    char userDir[MAX_OSPATH];
+    if(portable) {
+        packagePath(base,"userdata",userDir,sizeof(userDir));
+        SET("fs_homepath",userDir);
+        SET("fs_homeconfigpath",userDir);
+        SET("fs_homedatapath",userDir);
+        SET("fs_homestatepath",userDir);
+    }
+    arguments[n]=NULL;
+#undef SET
+    return startProcess(arguments,binaryDir,child);
+}
+
+static char *launcherPreferencesPath(void) {
+#ifdef _WIN32
+    /* Keep the launcher under the same roaming profile as Sys_DefaultHomePath. */
+    static const wchar_t suffix[]=L"\\OpenVampArena\\Launcher";
+    wchar_t path[MAX_OSPATH];
+    const DWORD capacity=SDL_arraysize(path)-SDL_arraysize(suffix);
+    const DWORD length=GetEnvironmentVariableW(L"APPDATA",path,capacity);
+    if(length) {
+        if(length>=capacity)return NULL;
+        memcpy(path+length,suffix,sizeof(suffix));
+        const int created=SHCreateDirectoryExW(NULL,path,NULL);
+        if(created!=ERROR_SUCCESS) {
+            const DWORD attributes=GetFileAttributesW(path);
+            if(attributes==INVALID_FILE_ATTRIBUTES || !(attributes&FILE_ATTRIBUTE_DIRECTORY))return NULL;
+        }
+        path[length+SDL_arraysize(suffix)-1]=L'\\';
+        path[length+SDL_arraysize(suffix)]=L'\0';
+        return SDL_iconv_string("UTF-8","UTF-16LE",(const char *)path,
+                                (length+SDL_arraysize(suffix)+1)*sizeof(path[0]));
+    }
+#endif
+    return SDL_GetPrefPath("OpenVampArena","Launcher");
+}
+
+typedef enum { ASSETS_CHECK,ASSETS_BUILD,ASSETS_FULL,ASSETS_BASE,ASSETS_ERROR } assetState_t;
+
+static unsigned zipWord(const unsigned char *bytes) {
+    return (unsigned)bytes[0]|(unsigned)bytes[1]<<8;
+}
+
+static Uint32 zipOffset(const unsigned char *bytes) {
+    return (Uint32)zipWord(bytes)|(Uint32)zipWord(bytes+2)<<16;
+}
+
+static qboolean readablePK3(const char *path) {
+    enum { zipEndSize=22, maxZipTail=65535+zipEndSize };
+    SDL_RWops *file=SDL_RWFromFile(path,"rb");
+    if(!file)return 0;
+    unsigned char magic[4],tail[maxZipTail];
+    Sint64 size=SDL_RWsize(file);
+    int count=(int)SDL_min(size,maxZipTail);
+    int ready=0;
+    if(count>=zipEndSize&&SDL_RWread(file,magic,1,sizeof(magic))==sizeof(magic)&&
+       !memcmp(magic,"PK\003\004",sizeof(magic))&&SDL_RWseek(file,size-count,RW_SEEK_SET)>=0&&
+       SDL_RWread(file,tail,1,(size_t)count)==(size_t)count) {
+        for(int i=count-zipEndSize;i>=0;--i) {
+            const unsigned char *end=tail+i;
+            if(memcmp(end,"PK\005\006",4)||i+zipEndSize+(int)zipWord(end+20)!=count)continue;
+            const unsigned entries=zipWord(end+10);
+            const Uint32 directorySize=zipOffset(end+12),offset=zipOffset(end+16);
+            if(!zipWord(end+4)&&!zipWord(end+6)&&entries&&entries!=65535&&entries==zipWord(end+8)&&
+               directorySize>=46u*entries&&offset>=30&&(Sint64)offset+directorySize==size-count+i&&
+               SDL_RWseek(file,offset,RW_SEEK_SET)>=0&&SDL_RWread(file,magic,1,sizeof(magic))==sizeof(magic)&&
+               !memcmp(magic,"PK\001\002",sizeof(magic)))ready=1;
+            break;
+        }
+    }
+    SDL_RWclose(file);
+    return ready;
+}
+
+static qboolean FS_QLStockArchiveReadable(const char *path) {
+    return readablePK3(path);
+}
+
+static int checkOAAssets(const char *base) {
+    char path[MAX_OSPATH];
+    packagePath(base,"baseoa/ova00.pk3",path,sizeof(path));
+    return readablePK3(path);
+}
+
+static int assetsReady(int provider,int oaReady,assetState_t quakeLive,const ovaQLWorker_t *worker) {
+    return provider==OA?oaReady:!worker->process&&(quakeLive==ASSETS_FULL||quakeLive==ASSETS_BASE);
+}
+
+static const char *assetPhase(int provider,int oaReady,assetState_t quakeLive,const ovaQLWorker_t *worker) {
+    if(provider==OA)return oaReady?"OpenArena assets ready":"OpenArena assets missing or invalid. Check baseoa/ova00.pk3.";
+    if(quakeLive==ASSETS_FULL)return "Quake Live assets ready";
+    if(quakeLive==ASSETS_BASE)return "Quake Live base assets ready";
+    if(quakeLive==ASSETS_ERROR)return "Quake Live asset preparation failed. Check its folder and preparation.log.";
+    if(worker->canceled&&worker->process)return "Finishing previous asset task";
+    if(quakeLive==ASSETS_CHECK)return "Checking Quake Live assets and cache";
+    switch(worker->stage) {
+        case 2:return !strcmp(worker->asset,"maps")?"Preparing Quake Live maps":"Checking Quake Live resources";
+        case 3:return "Preparing Quake Live model resources";
+        case 4:return "Converting Quake Live animations";
+        case 5:return "Validating Quake Live resources";
+        case 6:return "Saving the Quake Live asset cache";
+        case 7:return "Finishing Quake Live asset preparation";
+        case 9:return "Baking Quake Live weapon materials";
+        default:return "Starting Quake Live asset preparation";
+    }
+}
+
+#include "../../../code/qcommon/ova_launcher_address.inc"
+
+static int validEndpoint(const char *endpoint) {
+    return OVA_ValidLauncherAddress(endpoint,128);
+}
+
+static int favoriteSlot(const settings_t *state,const char *address,unsigned port) {
+    char endpoint[32];
+    snprintf(endpoint,sizeof(endpoint),"%s:%u",address,port);
+    for(unsigned i=0;i<SDL_arraysize(state->favoriteAddress);++i)
+        if(!strcmp(state->favoriteAddress[i],endpoint))return (int)i;
+    return -1;
+}
+
+static int isFavorite(const settings_t *state,int row,const char *address,unsigned port) {
+    (void)row;
+    return favoriteSlot(state,address,port)>=0;
+}
+
+static int toggleFavorite(settings_t *state,int row,const char *address,unsigned port) {
+    (void)row;
+    const int existing=favoriteSlot(state,address,port);
+    if(existing>=0) {
+        state->favoriteAddress[existing][0]=0;
+        return 1;
+    }
+    for(unsigned i=0;i<SDL_arraysize(state->favoriteAddress);++i)
+        if(!state->favoriteAddress[i][0]) {
+            snprintf(state->favoriteAddress[i],sizeof(state->favoriteAddress[i]),"%s:%u",address,port);
+            return 1;
+        }
+    return 0;
+}
+
+static void folderButton(int id,int enabled,int focus) {
+    const SDL_Rect box=boxes[id];
+    const int x=box.x+(box.w-25)/2,y=box.y+(box.h-17)/2;
+    const Uint8 ink=enabled?205:112;
+    controlPlate(box,0,enabled,focus==id);
+    fill((SDL_Rect){x,y,11,5},ink,ink,ink);
+    fill((SDL_Rect){x,y+4,25,13},ink,ink,ink);
+    fill((SDL_Rect){x+2,y+6,21,9},50,51,61);
+}
+
+static void infoButton(int id) {
+    const SDL_Rect box=boxes[id];
+    controlPlate(box,0,1,0);
+    text(font,box.x+box.w/2-3,box.y+(box.h-22)/2,"i",16,240,240,243);
+}
+
+static void homeHelp(void) {
+    const int assets=inside(boxes[ASSET_INFO],pointerX,pointerY);
+    const int config=inside(boxes[CONFIG_INFO],pointerX,pointerY);
+    if(!assets && !config)return;
+    const int y=boxes[assets?ASSET_INFO:CONFIG_INFO].y;
+    fill((SDL_Rect){502,y,512,70},33,35,45);
+    text(smallFont,513,y+6,assets?"OpenArena is included with OVA.":"Imports compatible keys, mouse, HUD, and game settings.",433,240,240,243);
+    text(smallFont,513,y+27,assets?"Install Quake Live locally through Steam.":"OVA keeps its graphics, renderer, and audio settings.",475,240,240,243);
+    text(smallFont,513,y+48,assets?"Detect or choose a folder to start asset preparation.":"The folder button lets you pick the exact CFG file.",433,240,240,243);
+}
+
+typedef enum { SETUP_DONE, SETUP_ASSETS, SETUP_CONFIG, SETUP_IMPORTING, SETUP_NAME } setupStep_t;
+
+static int visibleControl(int control,int tab,int portable,setupStep_t setup,int qlReady) {
+    // Help hotspots never take click or Tab focus.
+    if(control==CONFIG_INFO || control==ASSET_INFO)return 0;
+    if(control==SELECT_QL&&!qlReady)return 0;
+    if(control>=TAB_HOME&&control<=TAB_BROWSER)return setup==SETUP_DONE;
+    if(tab==TAB_NAME)
+        return control==FIELD_NAME||control==SAVE_NAME||(portable&&setup==SETUP_DONE&&control==IMPORT_PROFILE)||control>=NAME_COLOR_0;
+    if(control==SAVE_NAME||control==IMPORT_PROFILE||control>=NAME_COLOR_0)return 0;
+    if(control==SEARCH)return tab==TAB_BROWSER;
+    if(control>=REFRESH)return 1;
+    return tab==TAB_HOME&&control!=FIELD_NAME;
+}
+
+// Settings store stable IDs. Cycle by display order without remapping old profiles.
+// The stored IDs are shared with existing launcher settings.
+static const int qualityId[]={1,4,3,2,0};
+static const char *const qualityLabels[]={"Competitive","Visibility","Normal","Cinema","Custom"};
+static int qualityControl(int id) { return id>=QUALITY && id<=QUALITY_CUSTOM; }
+static void qualityButtons(int current,int focus) {
+    for(int id=QUALITY;id<=QUALITY_CUSTOM;++id) {
+        const SDL_Rect box=boxes[id];
+        const char *label=qualityLabels[id-QUALITY];
+        const int width=nameWidth(label,(int)strlen(label));
+        controlPlate(box,current==qualityId[id-QUALITY],1,focus==id);
+        text(font,box.x+(box.w-width)/2,box.y+(box.h-24)/2,label,box.w,240,240,243);
+    }
+}
+
+static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint32 now) {
+    static int last=-1;
+    static Uint32 since;
+    static const char *const tip[CONTROL_COUNT]={
+        [SELECT_OA]="Play with the included OpenArena assets.",
+        [SELECT_QL]="Use assets from your local Quake Live installation.",
+            [SELECT_VK]="Use Vulkan for modern effects and low latency.",
+        [SELECT_GL2]="Use OpenGL 2 for broader hardware compatibility.",
+        [SELECT_GL1]="Use the classic OpenGL renderer on older hardware.",
+        [FIELD_STEAM]="Enter the path to your local base game installation.",
+        [DETECT_STEAM]="Find Quake Live and prepare its assets locally.",
+        [BROWSE]="Choose your base game installation folder.",
+        [FIELD_NAME]="Edit your name. Select text to apply a color or effect.",
+        [PLAY]="Start the game and open the main menu.",
+        [UPDATE_CLIENT]="Check GitHub for a client update.",
+        [OPEN_CONFIG]="Open the folder containing your game settings.",
+        [OPEN_SITE]="Open the project and installation guide.",
+        [IMPORT_QL_CONFIG]="Import compatible settings from your latest Quake Live CFG.",
+        [BROWSE_QL_CONFIG]="Choose the exact game CFG file to import.",
+        [TAB_HOME]="Choose your assets, renderer and graphics profile.",
+        [TAB_NAME]="Edit your player name, colors and animation.",
+        [TAB_BROWSER]="Search servers by name, map, mode or asset provider.",
+        [REFRESH]="Request current map, player count and ping for each server.",
+        [JOIN]="Connect to the entered address or the selected server.",
+        [DIRECT_IP]="Enter a host and port. Direct connections use the Home assets.",
+        [FAVORITE]="Add or remove the selected server from your favorites.",
+        [FILTER]="Switch between all servers and your favorites.",
+        [SORT]="Switch between sorting by mode and by ping.",
+        [SAVE_NAME]="Save your player name and its formatting.",
+        [PREV_PAGE]="Show the previous page of servers.",
+        [NEXT_PAGE]="Show the next page of servers.",
+        [SEARCH]="Type a name, map, mode or provider to narrow the list.",
+        [IMPORT_PROFILE]="Copy and verify settings from a previous portable profile.",
+        [NAME_RGB]="Enter six hexadecimal digits and press Enter to apply.",
+        [NAME_FACE]="Apply the next color to the text of your name.",
+        [NAME_SHADE]="Apply the next color to the shadow behind your name.",
+        [NAME_BACKGROUND]="Apply the next color to the background of your name.",
+        [NAME_CLEAR_BG]="Remove the background color.",
+        [NAME_CLEAR_STYLE]="Remove all formatting while keeping the name text.",
+        [NAME_STEADY]="Stop the animation and keep a steady color.",
+        [NAME_STEADY+1]="Apply a gentle pulse to the name.",
+        [NAME_STEADY+2]="Apply a stronger pulse to the name.",
+        [NAME_STEADY+3]="Flash the text in the first timing phase.",
+        [NAME_STEADY+4]="Flash the text in the opposite timing phase."
+    };
+    static const char *const profiles[]={
+        "Restore your custom graphics for this renderer.",
+        "Use simple textures and disable post-processing.",
+        "Use the highest quality lighting and effects.",
+        "Use detailed textures and balanced effects.",
+        "Combine simple textures with balanced effects."
+    };
+    int i=-1;
+    if(pointerX>=0 && tab==TAB_HOME && (inside(boxes[CONFIG_INFO],pointerX,pointerY) ||
+                                       inside(boxes[ASSET_INFO],pointerX,pointerY))) {
+        last=-1;
+        homeHelp();
+        return;
+    }
+    for(int c=0;c<CONTROL_COUNT;c++){
+        if((visibleControl(c,tab,portable,setup,qlReady) || (c==SELECT_QL && tab==TAB_HOME)) &&
+            inside(boxes[c],pointerX,pointerY)){i=c;break;}
+    }
+    if(i!=last){last=i;since=now;return;}
+    if(i<0 || now-since<350)return;
+    const char *line=tip[i];
+    if(i==SELECT_QL && !qlReady)line="Detect Quake Live or choose a folder to prepare these assets.";
+    if(i>=NAME_COLOR_0 && i<=NAME_COLOR_9)line="Apply this color to the selected part of your name.";
+    if(qualityControl(i))line=profiles[qualityId[i-QUALITY]];
+    if(!line)return; // Server rows already show the live roster on hover.
+    const SDL_Rect box=boxes[i];
+    const int h=qualityControl(i)?58:36;
+    int w=24;
+    for(const char *p=line;*p;p++)w+=smallAdvance[atlasGlyph((unsigned char)*p)];
+    if(qualityControl(i))w=SDL_max(w,497);
+    int x=SDL_max(10,SDL_min(box.x+(box.w-w)/2,LAUNCHER_WIDTH-w-10));
+    int y=box.y-h-7;
+    if(y<10)y=box.y+box.h+7;
+    fill((SDL_Rect){x-1,y-1,w+2,h+2},83,73,82);
+    fill((SDL_Rect){x,y,w,h},30,31,40);
+    text(smallFont,x+12,y+9,line,w-24,246,246,248);
+    if(qualityControl(i))text(smallFont,x+12,y+31,"Custom graphics are saved automatically per renderer.",w-24,207,201,210);
+}
+
+static int configFolder(const char *base,int portable,char *output,size_t capacity) {
+    char root[MAX_OSPATH];
+    if(portable)packagePath(base,"userdata",root,sizeof(root));
+    else {
+#ifdef _WIN32
+        wchar_t roaming[MAX_OSPATH];
+        DWORD length=GetEnvironmentVariableW(L"APPDATA",roaming,SDL_arraysize(roaming));
+        if(!length||length>=SDL_arraysize(roaming))return 0;
+        char *utf8=SDL_iconv_string("UTF-8","UTF-16LE",(const char *)roaming,(length+1)*sizeof(*roaming));
+        if(!utf8)return 0;
+        int count=snprintf(root,sizeof(root),"%s/OpenVampArena",utf8);
+        SDL_free(utf8);
+#else
+        const char *home=getenv("HOME");
+        if(!home||!*home)return 0;
+        int count=snprintf(root,sizeof(root),"%s/.openvamparena",home);
+#endif
+        if(count<0||(size_t)count>=sizeof(root))return 0;
+    }
+    return snprintf(output,capacity,"%s/openvamparena",root)<(int)capacity;
+}
+
+static int ensureDirectory(const char *directory) {
+#ifdef _WIN32
+    wchar_t *path=wide(directory);
+    if(!path)return 0;
+    const int result=SHCreateDirectoryExW(NULL,path,NULL);
+    const DWORD attributes=GetFileAttributesW(path);
+    SDL_free(path);
+    return result==ERROR_SUCCESS||(attributes!=INVALID_FILE_ATTRIBUTES&&(attributes&FILE_ATTRIBUTE_DIRECTORY));
+#else
+    struct stat info;
+    return mkdir(directory,0700)==0||(errno==EEXIST&&stat(directory,&info)==0&&S_ISDIR(info.st_mode));
+#endif
+}
+
+static int atomicConfigReplace(const char *temporary,const char *destination) {
+#ifdef _WIN32
+    wchar_t *source=wide(temporary),*target=wide(destination);
+    const int ok=source&&target&&MoveFileExW(source,target,MOVEFILE_REPLACE_EXISTING);
+    if(source&&!ok)DeleteFileW(source);
+    SDL_free(source);
+    SDL_free(target);
+    return ok;
+#else
+    const int ok=rename(temporary,destination)==0;
+    if(!ok)unlink(temporary);
+    return ok;
+#endif
+}
+
+static const char *gameProfileName(const char *directory) {
+    char path[MAX_OSPATH];
+    if (snprintf(path, sizeof(path), "%s/" OVA_PROFILE_CFG, directory) >= (int)sizeof(path))
+        return OVA_PROFILE_CFG;
+    FILE *file = Sys_QLFileOpen(path);
+    if (file) {
+        fclose(file);
+        return OVA_PROFILE_CFG;
+    }
+    if (snprintf(path, sizeof(path), "%s/q3config.cfg", directory) >= (int)sizeof(path))
+        return OVA_PROFILE_CFG;
+    file = Sys_QLFileOpen(path);
+    if (!file) return OVA_PROFILE_CFG;
+    const int legacy = OVA_IsLegacyProfile(file);
+    fclose(file);
+    return legacy ? "q3config.cfg" : OVA_PROFILE_CFG;
+}
+
+/* The engine reads the last archived name in this same profile; keep its other bytes. */
+static int storeProfileName(const char *directory,const char *name) {
+    char parent[MAX_OSPATH],path[MAX_OSPATH],temp[MAX_OSPATH],block[4096],setting[OVA_NAME_RAW_CAPACITY+20];
+    if(!*directory||!OVA_TextValidate(name,OVA_NAME_RAW_CAPACITY-1,OVA_NAME_VISIBLE_LIMIT,0))return 0;
+    Q_strncpyz(parent,directory,sizeof(parent));
+    char *separator=strrchr(parent,'/');
+    if(!separator)return 0;
+    *separator=0;
+    if(!ensureDirectory(parent)||!ensureDirectory(directory)||
+       snprintf(path,sizeof(path),"%s/%s",directory,gameProfileName(directory))>=(int)sizeof(path))return 0;
+#ifdef _WIN32
+    const unsigned long process=GetCurrentProcessId();
+#else
+    const unsigned long process=(unsigned long)getpid();
+#endif
+    if(snprintf(temp,sizeof(temp),"%s.%lu.name.tmp",path,process)>=(int)sizeof(temp))return 0;
+    FILE *source=Sys_QLFileOpen(path);
+    if(!source&&errno!=ENOENT)return 0;
+    SDL_RWops *target=SDL_RWFromFile(temp,"wb");
+    if(!target) {
+        if(source)fclose(source);
+        return 0;
+    }
+    int ok=1;
+    if(source) {
+        size_t count;
+        while((count=fread(block,1,sizeof(block),source))>0)
+            if(SDL_RWwrite(target,block,1,count)!=count){ok=0;break;}
+        if(ferror(source))ok=0;
+        fclose(source);
+    }
+    const int count=snprintf(setting,sizeof(setting),"\nseta name \"%s\"\n",name);
+    if(ok)ok=count>0&&(size_t)count<sizeof(setting)&&SDL_RWwrite(target,setting,1,(size_t)count)==(size_t)count;
+    if(SDL_RWclose(target)<0)ok=0;
+    if(ok)return atomicConfigReplace(temp,path);
+#ifdef _WIN32
+    wchar_t *temporary=wide(temp);
+    if(temporary)DeleteFileW(temporary);
+    SDL_free(temporary);
+#else
+    unlink(temp);
+#endif
+    return 0;
+}
+
+static int openWebsite(void) {
+#ifdef _WIN32
+    return (INT_PTR)ShellExecuteW(NULL,L"open",L"https://github.com/s0ckage/OpenVampArena",NULL,NULL,SW_SHOWNORMAL)>32;
+#else
+    return SDL_OpenURL("https://github.com/s0ckage/OpenVampArena")==0;
+#endif
+}
+
+static void loadGameProfile(const char *directory,settings_t *state,int useLastProvider) {
+    char path[MAX_OSPATH],line[1024];
+    if(snprintf(path,sizeof(path),"%s/%s",directory,gameProfileName(directory))>=(int)sizeof(path))return;
+    FILE *file=Sys_QLFileOpen(path);
+    if(!file)return;
+    while(fgets(line,sizeof(line),file)) {
+        if(!strncmp(line,"seta name \"",11))finishString(state->name,sizeof(state->name),line+11);
+        if(useLastProvider) {
+            if(!strncmp(line,"seta ova_assetMode \"ql\"",23))state->provider=QL;
+            if(!strncmp(line,"seta ova_assetMode \"oa\"",23))state->provider=OA;
+        }
+    }
+    fclose(file);
+    if(state->provider==QL)state->prepareQL=1;
+}
+
+static int openConfigFolder(const char *directory) {
+#ifdef _WIN32
+    wchar_t *path=wide(directory);
+    if(!path)return 0;
+    const int created=SHCreateDirectoryExW(NULL,path,NULL);
+    const DWORD attributes=GetFileAttributesW(path);
+    int opened=(created==ERROR_SUCCESS||(attributes!=INVALID_FILE_ATTRIBUTES&&
+                 (attributes&FILE_ATTRIBUTE_DIRECTORY)))&&
+               (INT_PTR)ShellExecuteW(NULL,L"open",path,NULL,NULL,SW_SHOWNORMAL)>32;
+    SDL_free(path);
+    return opened;
+#else
+    char parent[MAX_OSPATH];
+    Q_strncpyz(parent,directory,sizeof(parent));
+    char *slash=strrchr(parent,'/');
+    if(!slash)return 0;
+    *slash=0;
+    if(!ensureDirectory(parent)||!ensureDirectory(directory))return 0;
+    char url[3*MAX_OSPATH+8]="file://";
+    char *out=url+7;
+    static const char hex[]="0123456789ABCDEF";
+    for(const unsigned char *p=(const unsigned char *)directory;*p;++p) {
+        if(Q_isalpha(*p)||(*p>='0'&&*p<='9')||strchr("/-_.~",*p))*out++=(char)*p;
+        else {*out++='%';*out++=hex[*p>>4];*out++=hex[*p&15];}
+    }
+    *out=0;
+    return SDL_OpenURL(url)==0;
+#endif
+}
+
+#ifdef _WIN32
+#define LAUNCH_APP L"OpenVampArena"
+#include "launcher_login.h"
+#endif
+
+/* A legacy update uses its original, signed package layout until restart. */
+static int finishLayout(const char *base) {
+    char marker[MAX_OSPATH],script[MAX_OSPATH];
+    packagePath(base,"docs/client-files.json",marker,sizeof(marker));
+    SDL_RWops *file=SDL_RWFromFile(marker,"rb");
+    if(!file) {
+        packagePath(base,"runtime/transaction.json",marker,sizeof(marker));
+        file=SDL_RWFromFile(marker,"rb");
+    }
+    if(!file) return 1;
+    SDL_RWclose(file);
+    packagePath(base,"runtime/update_client.py",script,sizeof(script));
+#ifdef _WIN32
+    char py[MAX_OSPATH],line[2*MAX_OSPATH+80];
+    packagePath(base,"runtime/python/python.exe",py,sizeof(py));
+    int n=snprintf(line,sizeof(line),"\"%s\" -I -B \"%s\" --finish-layout",py,script);
+    if(n<0 || (size_t)n>=sizeof(line)) return 0;
+    wchar_t *exe=wide(py),*args=wide(line);
+    STARTUPINFOW si={0}; PROCESS_INFORMATION proc={0}; DWORD status=1;
+    si.cb=sizeof(si);
+    if(exe&&args&&CreateProcessW(exe,args,NULL,NULL,FALSE,CREATE_NO_WINDOW,NULL,NULL,&si,&proc)){
+        CloseHandle(proc.hThread);
+        if(WaitForSingleObject(proc.hProcess,INFINITE)==WAIT_OBJECT_0) GetExitCodeProcess(proc.hProcess,&status);
+        CloseHandle(proc.hProcess);
+    }
+    SDL_free(exe);SDL_free(args);
+    return status==0;
+#else
+    pid_t child=fork();
+    if(child==0){
+        execlp("python3","python3","-I","-B",script,"--finish-layout",(char *)NULL);
+        _exit(1);
+    }
+    int status=0;
+    return child>0 && waitpid(child,&status,0)==child && WIFEXITED(status) && !WEXITSTATUS(status);
+#endif
+}
+
+static int checkClientUpdates(const char *base,int startup,int portable) {
+    char path[MAX_OSPATH];
+    packagePath(base,"runtime/update_client.py",path,sizeof(path));
+#ifdef _WIN32
+    char py[MAX_OSPATH],opts[MAX_OSPATH+96];
+    packagePath(base,"runtime/python/python.exe",py,sizeof(py));
+    snprintf(opts,sizeof(opts),"-I -B \"%s\" --launcher-pid %lu%s%s",path,(unsigned long)GetCurrentProcessId(),
+             startup?" --startup":"",portable?" --portable":"");
+    wchar_t *program=wide(py),*args=wide(opts);
+    int ok=program && args && (INT_PTR)ShellExecuteW(NULL,L"open",program,args,NULL,SW_HIDE)>32;
+    SDL_free(program);SDL_free(args);
+    return ok;
+#else
+    char id[32];
+    snprintf(id,sizeof(id),"%ld",(long)getpid());
+    pid_t action=fork();
+    if(action==0){
+        pid_t child=fork();
+        if(child==0){
+            char *args[]={"python3","-I","-B",path,"--launcher-pid",id,NULL,NULL,NULL};
+            int n=6;
+            if(startup)args[n++]="--startup";
+            if(portable)args[n++]="--portable";
+            execvp(args[0],args);
+            _exit(1);
+        }
+        _exit(child<0);
+    }
+    int status=0;
+    return action>0 && waitpid(action,&status,0)==action && WIFEXITED(status) && WEXITSTATUS(status)==0;
+#endif
+}
+enum { MENU_UPDATES,MENU_CLOSE,MENU_MINIMIZED,
+#ifdef _WIN32
+       MENU_WINDOWS,MENU_STEAM,
+#endif
+       MENU_CHECK,MENU_EXIT,MENU_COUNT };
+static const SDL_Rect menuToggle={741,26,171,36};
+static SDL_Rect menuItem(int i){return (SDL_Rect){677,68+38*i,346,36};}
+static void launcherMenu(int open,int row,const settings_t *state,int mode) {
+    button(menuToggle,open?"Launcher   -":"Launcher   +",open,1,0);
+    if(!open)return;
+    static const char *labels[MENU_COUNT]={"Check updates on startup","Minimize on close","Start minimized",
+#ifdef _WIN32
+        "Start with Windows","Start with Steam",
+#endif
+        "Check for updates","Exit launcher"};
+    fill((SDL_Rect){672,63,356,38*MENU_COUNT+8},22,23,30);
+    for(int i=0;i<MENU_COUNT;i++) {
+        int on=i==MENU_UPDATES?!state->disableChecks:i==MENU_CLOSE?state->minimizeClose:i==MENU_MINIMIZED?state->startSmall:
+#ifdef _WIN32
+            i==MENU_WINDOWS?mode==1:i==MENU_STEAM?mode==2:
+#endif
+            0;
+        SDL_Rect area=menuItem(i);
+        button(area,labels[i],on,1,i==row);
+        if(i<MENU_CHECK)text(smallFont,area.x+289,area.y+9,on?"ON":"OFF",48,251,247,242);
+    }
+}
+
+int main(int argc,char **argv) {
+    int loginMode=0;
+#ifdef _WIN32
+    int login=argc>=2 && (!strcmp(argv[1],"--login-windows")||!strcmp(argv[1],"--login-steam"));
+    if(login) {
+        int fromSteam=!strcmp(argv[1],"--login-steam");
+        if(!launcherLogin(fromSteam,argc==3 && !strcmp(argv[2],"--portable")))return 0;
+        memmove(argv+1,argv+2,(size_t)(argc-1)*sizeof(*argv));argc--;
+    }
+    if(!launcherSession(login))return 0;
+#endif
+#if defined(_WIN32) && defined(_MSC_VER)
+    if (!loadLauncherSDL()) {
+        MessageBoxW(NULL, L"Cannot load the bundled SDL2 library.", L"OpenVampArena", MB_OK | MB_ICONERROR);
+        return 1;
+    }
+#endif
+    SDL_SetMainReady();
+    if(SDL_Init(SDL_INIT_VIDEO)<0) {
+        const char *error=SDL_GetError();
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot start the launcher video system: %s",error);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"OpenVampArena",error,NULL);
+        return 1;
+    }
+#ifdef _WIN32
+    const HRESULT com=CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
+#endif
+    int portable=0;
+    for(int i=1;i<argc;++i)if(!strcmp(argv[i],"--portable"))portable=1;
+    char *base=SDL_GetBasePath(),*prefs=portable?NULL:launcherPreferencesPath();
+    char config[MAX_OSPATH],install[MAX_OSPATH]="",status[128]="",selectedConfig[MAX_OSPATH]="";
+    int statusKind=0;
+    settings_t state={0};
+    state.quality=3;
+    child_t child={0};
+    int running=0,done=0,result=0,focus=PLAY,tab=TAB_HOME;
+    int filtered=0,sortPing=0,selected=-1,page=0;
+    int rosterResult=0,rosterScroll=0;
+    Uint32 rosterSince=0;
+    OvaRosterQuery *rosterQuery=NULL;
+    OvaServerRoster roster={.phase=-1,.seconds=-1};
+    char rosterAddress[48]="";
+    unsigned short rosterPort=0;
+    char direct[128]="",endpoint[128]="",search[80]="";
+    enum { SERVER_CAPACITY=OVA_MASTER_SERVER_COUNT };
+    OvaServerStatus servers[SERVER_CAPACITY]={0};
+    const char *addresses[SERVER_CAPACITY];
+    int order[SERVER_CAPACITY];
+    if(!base||(!portable&&!prefs)) {
+        const char *error=base?"Cannot open the launcher settings folder.":"Cannot locate the launcher installation.";
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",error);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"OpenVampArena",error,NULL);
+        return 1;
+    }
+    if(!finishLayout(base)) return 1;
+    int configLength;
+    if(portable) {
+        char profile[MAX_OSPATH];
+        packagePath(base,"userdata",profile,sizeof(profile));
+        if(!ensureDirectory(profile)) {
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"OpenVampArena","Cannot create the portable profile folder.",NULL);
+            return 1;
+        }
+        configLength=snprintf(config,sizeof(config),"%s/launcher.toml",profile);
+    } else configLength=snprintf(config,sizeof(config),"%slauncher.toml",prefs);
+    if(configLength<0||(size_t)configLength>=sizeof(config)) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"OpenVampArena","The launcher settings path is too long.",NULL);
+        return 1;
+    }
+    setupStep_t setup=loadSettings(config,&state)?SETUP_DONE:SETUP_ASSETS;
+    char profileDirectory[MAX_OSPATH]="",qlDraft[MAX_OSPATH];
+    if(configFolder(base,portable,profileDirectory,sizeof(profileDirectory)))
+        loadGameProfile(profileDirectory,&state,1);
+    if(!resolveSteam(state.qlPath,install))detectSteam(install);
+    Q_strncpyz(qlDraft,install,sizeof(qlDraft));
+    SDL_Window *window=SDL_CreateWindow("OpenVampArena " VERSION,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,LAUNCHER_WIDTH,LAUNCHER_HEIGHT,
+        SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
+    if(window)screen=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
+    if(!screen){SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"OpenVampArena",SDL_GetError(),window);return 1;}
+    SDL_RenderSetLogicalSize(screen,LAUNCHER_WIDTH,LAUNCHER_HEIGHT);
+    SDL_SetWindowMinimumSize(window,620,480);
+    logo=loadBitmap(base,"logo.bmp",0);
+    font=loadBitmap(base,"text.bmp",1);smallFont=loadBitmap(base,"small.bmp",1);
+    if(!logo||!font||!smallFont){SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"OpenVampArena","Missing launcher artwork in runtime/launcher/assets.",window);return 1;}
+    const SDL_Rect consentPanel={170,247,720,202};
+    const SDL_Rect consentYes={194,369,215,42};
+    const SDL_Rect consentNo={421,369,195,42};
+    const SDL_Rect consentBrowse={628,369,238,42};
+    int consentFocus=0;
+    if(setup==SETUP_ASSETS&&!state.name[0])Q_strncpyz(state.name,"Player",sizeof(state.name));
+    int nameChanged=0,nameCursor=(int)strlen(state.name),nameSelection=-1,nameStart=0;
+    int nameInkTarget=NAME_FACE, importingConfig=0;
+    char nameHex[7]="";
+    OvaMasterBrowser *master=OVA_MasterBrowserStart(NULL,0,0);
+    OvaMasterResult discovered={0};
+    int masterComplete=0;
+    ovaQLWorker_t qlWorker={0},profileCopy={0};
+    assetState_t qlAssets=ASSETS_CHECK;
+    const int oaReady=checkOAAssets(base);
+    char package[MAX_OSPATH],legacyMaps[MAX_OSPATH];
+    packagePath(base,"",package,sizeof(package));
+    const char *legacy=NULL;
+    if(profileDirectory[0]) {
+        Q_strncpyz(legacyMaps,profileDirectory,sizeof(legacyMaps));
+        char *leaf=strrchr(legacyMaps,'/');
+        if(leaf) {
+            Q_strncpyz(leaf+1,"baseoa",sizeof(legacyMaps)-(size_t)(leaf+1-legacyMaps));
+            legacy=legacyMaps;
+        }
+    }
+    Uint32 nextAssetCheck=0;
+    int menuOpen=0,menuRow=0,checkPending=!state.disableChecks;
+#ifdef _WIN32
+    loginMode=launcherLoginMode(portable);
+#endif
+    if(state.startSmall && setup==SETUP_DONE)SDL_MinimizeWindow(window);
+    SDL_StartTextInput();
+    while(!done) {
+#ifdef _WIN32
+        if(!running && !profileCopy.process && !qlWorker.process && launcherShouldExit())break;
+#endif
+        if(checkPending && !running && setup==SETUP_DONE){
+            checkPending=0;
+            checkClientUpdates(base,1,portable);
+        }
+        const Uint32 now=SDL_GetTicks();
+        if(profileCopy.process) {
+            const ovaQLWorkerResult_t copied=OVA_QLWorkerPoll(&profileCopy);
+            if(copied==OVA_QL_WORKER_READY) {
+                statusKind=1;
+                if(!nameChanged) {
+                    loadGameProfile(profileDirectory,&state,0);
+                    nameCursor=(int)strlen(state.name);
+                    nameSelection=-1;
+                }
+                Q_strncpyz(status,importingConfig?"game settings imported.":"Portable profile copy complete. Existing files were kept.",sizeof(status));
+            } else if(copied!=OVA_QL_WORKER_RUNNING) {
+                statusKind=-1;
+                Q_strncpyz(status,importingConfig?
+                    (copied==OVA_QL_WORKER_NEEDS_SETUP?"No compatible game configuration was found.":"Could not save the imported configuration."):
+                    "Profile copy stopped. Check the old folder and its permissions.",sizeof(status));
+            }
+        }
+        if(setup==SETUP_IMPORTING&&!profileCopy.process) {
+            setup=SETUP_NAME;
+            tab=TAB_NAME;
+            focus=FIELD_NAME;
+        }
+        if(SDL_TICKS_PASSED(now,nextAssetCheck)) {
+            nextAssetCheck=now+100;
+            const ovaQLWorkerResult_t result=OVA_QLWorkerPoll(&qlWorker);
+            if(result==OVA_QL_WORKER_READY)qlAssets=ASSETS_FULL;
+            else if(result==OVA_QL_WORKER_BASE_READY)qlAssets=ASSETS_BASE;
+            else if(result==OVA_QL_WORKER_NEEDS_SETUP)qlAssets=qlWorker.verifyOnly?ASSETS_BUILD:ASSETS_ERROR;
+            else if(result==OVA_QL_WORKER_FAILED)qlAssets=ASSETS_ERROR;
+            else if(result==OVA_QL_WORKER_CANCELED)qlAssets=ASSETS_CHECK;
+            if(!running&&state.prepareQL&&install[0]&&!qlWorker.process&&
+               (qlAssets==ASSETS_CHECK||qlAssets==ASSETS_BUILD)) {
+                if(!OVA_QLWorkerStart(&qlWorker,package,install,legacy,qlAssets==ASSETS_CHECK))qlAssets=ASSETS_ERROR;
+            }
+        }
+        const int qlReady=assetsReady(QL,oaReady,qlAssets,&qlWorker);
+        const int playProvider=state.provider;
+        const int setupPopup=setup==SETUP_ASSETS||setup==SETUP_CONFIG||setup==SETUP_IMPORTING;
+        if(focus==SELECT_QL&&!qlReady)focus=SELECT_OA;
+        if(master&&!masterComplete)masterComplete=OVA_MasterBrowserSnapshot(master,&discovered);
+        int count=0;
+        for(unsigned i=0;i<discovered.count&&count<SERVER_CAPACITY;++i) {
+            const OvaMasterServer *server=&discovered.servers[i];
+            int duplicate=0;
+            for(int j=0;j<count;++j) {
+                if(servers[j].port==server->status.port&&!strcmp(addresses[j],server->address)) {
+                    duplicate=1;
+                    break;
+                }
+            }
+            if(duplicate)continue;
+            addresses[count]=server->address;
+            servers[count++]=server->status;
+        }
+        int visibleCount=0;
+        for(int i=0;i<count;++i) {
+            const OvaServerStatus *server=&servers[i];
+            if(!server->provider)continue;
+            if(filtered&&!isFavorite(&state,i,addresses[i],server->port))continue;
+            if(tab==TAB_BROWSER&&*search&&!Q_stristr(server->hostname,search)&&!Q_stristr(server->map,search)&&
+               !Q_stristr(server->mode,search)&&!Q_stristr(server->provider,search))continue;
+            order[visibleCount++]=i;
+        }
+        if(sortPing)for(int i=1;i<visibleCount;++i)for(int j=i;j>0;--j) {
+            const int previous=order[j-1],current=order[j];
+            const int a=servers[previous].state==OVA_SERVER_ONLINE?servers[previous].ping_ms:9999;
+            const int b=servers[current].state==OVA_SERVER_ONLINE?servers[current].ping_ms:9999;
+            if(a<=b)break;
+            order[j-1]=current;
+            order[j]=previous;
+        }
+        const int lastPage=visibleCount?(visibleCount-1)/6:0;
+        page=SDL_min(page,lastPage);
+        SDL_Event ev;
+        int activate=-1;
+        int consentChoice=-1;
+        while(SDL_PollEvent(&ev)) {
+            if(ev.type==SDL_QUIT){
+                if(state.minimizeClose && !running && setup==SETUP_DONE){SDL_MinimizeWindow(window);continue;}
+                done=1;break;
+            }
+            if(running)continue;
+            if(setup==SETUP_DONE) {
+                int choose=-1;
+                int click=ev.type==SDL_MOUSEBUTTONDOWN && ev.button.button==SDL_BUTTON_LEFT;
+                if((click && inside(menuToggle,ev.button.x,ev.button.y)) ||
+                   (ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_F10)){
+                    menuOpen=!menuOpen;menuRow=0;continue;
+                }
+                if(menuOpen){
+                    if(ev.type==SDL_WINDOWEVENT && ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST)menuOpen=0;
+                    if(ev.type==SDL_KEYDOWN){
+                        switch(ev.key.keysym.sym){
+                            case SDLK_ESCAPE: menuOpen=0;break;
+                            case SDLK_UP: menuRow=(menuRow+MENU_COUNT-1)%MENU_COUNT;break;
+                            case SDLK_DOWN: menuRow=(menuRow+1)%MENU_COUNT;break;
+                            case SDLK_RETURN: case SDLK_SPACE: if(!ev.key.repeat)choose=menuRow;break;
+                        }
+                    }
+                    if(click || ev.type==SDL_MOUSEMOTION){
+                        int x=click?ev.button.x:ev.motion.x,y=click?ev.button.y:ev.motion.y;
+                        for(int i=0;i<MENU_COUNT;i++)if(inside(menuItem(i),x,y)){menuRow=i;if(click)choose=i;}
+                        if(click && choose<0)menuOpen=0;
+                    }
+                    if(choose==MENU_EXIT){done=1;break;}
+                    if(choose==MENU_CHECK){activate=UPDATE_CLIENT;menuOpen=0;}
+#ifdef _WIN32
+                    if(choose==MENU_WINDOWS || choose==MENU_STEAM){
+                        int mode=choose==MENU_WINDOWS?1:2;
+                        if(!launcherSetLogin(loginMode==mode?0:mode,portable))
+                            Q_strncpyz(status,"Could not save this startup option.",sizeof(status));
+                        loginMode=launcherLoginMode(portable);
+                    }
+#endif
+                    if(choose>=0 && choose<=MENU_MINIMIZED){
+                        settings_t edited=state;
+                        if(choose==MENU_UPDATES)edited.disableChecks=!edited.disableChecks;
+                        if(choose==MENU_CLOSE)edited.minimizeClose=!edited.minimizeClose;
+                        if(choose==MENU_MINIMIZED)edited.startSmall=!edited.startSmall;
+                        if(saveSettings(config,&edited))state=edited;
+                        else Q_strncpyz(status,"Could not save launcher preferences.",sizeof(status));
+                    }
+                    continue;
+                }
+            }
+            if(ev.type==SDL_MOUSEMOTION) {
+                pointerX=ev.motion.x;pointerY=ev.motion.y;
+            } else if(ev.type==SDL_WINDOWEVENT &&
+                      (ev.window.event==SDL_WINDOWEVENT_LEAVE || ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST || ev.window.event==SDL_WINDOWEVENT_HIDDEN)) {
+                pointerX=pointerY=-1;
+            } else if(ev.type==SDL_MOUSEWHEEL && rosterResult>0) {
+                const int last=SDL_max(0,roster.count-rosterVisibleRows(pointerY));
+                rosterScroll=SDL_min(SDL_max(0,rosterScroll-ev.wheel.y),last);
+            }
+            if(setupPopup) {
+                if(setup==SETUP_IMPORTING)continue;
+                const int choices=setup==SETUP_CONFIG?3:2;
+                if(ev.type==SDL_KEYDOWN&&!ev.key.repeat) {
+                    const SDL_Keycode key=ev.key.keysym.sym;
+                    if(key==SDLK_TAB||key==SDLK_LEFT||key==SDLK_RIGHT) {
+                        const int step=key==SDLK_LEFT||(ev.key.keysym.mod&KMOD_SHIFT)?-1:1;
+                        consentFocus=(consentFocus+choices+step)%choices;
+                    } else if(key==SDLK_ESCAPE)consentChoice=1;
+                    else if(key==SDLK_RETURN||key==SDLK_KP_ENTER||key==SDLK_SPACE)consentChoice=consentFocus;
+                } else if(ev.type==SDL_MOUSEBUTTONDOWN&&ev.button.button==SDL_BUTTON_LEFT) {
+                    if(inside(consentYes,ev.button.x,ev.button.y))consentChoice=0;
+                    else if(inside(consentNo,ev.button.x,ev.button.y))consentChoice=1;
+                    else if(choices==3&&inside(consentBrowse,ev.button.x,ev.button.y))consentChoice=2;
+                }
+                if(consentChoice>=0)break;
+                continue;
+            }
+            if(ev.type==SDL_MOUSEBUTTONDOWN && ev.button.button==SDL_BUTTON_LEFT) {
+                for(int i=0;i<CONTROL_COUNT;++i)
+                    if(visibleControl(i,tab,portable,setup,qlReady) && inside(boxes[i],ev.button.x,ev.button.y))activate=i;
+                if(activate==FIELD_NAME) {
+                    // Text events can already be queued behind this click.
+                    focus=FIELD_NAME;
+                    activate=-1;
+                    nameCursor=nameStart+nameOffset(state.name+nameStart,ev.button.x-boxes[FIELD_NAME].x-11);
+                    nameSelection=-1;
+                } else if(activate==NAME_RGB) {
+                    focus=NAME_RGB;
+                    activate=-1;
+                }
+            }
+            if(ev.type==SDL_KEYDOWN) {
+                const SDL_Keycode key=ev.key.keysym.sym;
+                char *field=focus==FIELD_STEAM?qlDraft:focus==DIRECT_IP?direct:focus==SEARCH?search:NULL;
+                size_t size=focus==FIELD_STEAM?sizeof(qlDraft):focus==DIRECT_IP?sizeof(direct):sizeof(search);
+                if(focus==FIELD_NAME || focus==NAME_RGB) {
+                    const int ctrl=(ev.key.keysym.mod&KMOD_CTRL)!=0;
+                    const int shift=(ev.key.keysym.mod&KMOD_SHIFT)!=0;
+                    if(key==SDLK_v && ctrl) {
+                        char *clip=SDL_GetClipboardText();
+                        if(clip && focus==FIELD_NAME)nameChanged|=insertName(state.name,&nameCursor,&nameSelection,clip);
+                        else if(clip)appendHex(nameHex,clip);
+                        SDL_free(clip);
+                    } else if(focus==NAME_RGB && key==SDLK_BACKSPACE)eraseText(nameHex);
+                    else if(focus==NAME_RGB && (key==SDLK_RETURN || key==SDLK_KP_ENTER))activate=NAME_RGB;
+                    else if(focus==FIELD_NAME) {
+                        if(key==SDLK_a && ctrl) {
+                            nameSelection=0;
+                            nameCursor=(int)strlen(state.name);
+                        } else if(key==SDLK_LEFT || key==SDLK_RIGHT || key==SDLK_HOME || key==SDLK_END) {
+                            if(shift && nameSelection<0)nameSelection=nameCursor;
+                            if(!shift)nameSelection=-1;
+                            if(key==SDLK_HOME)nameCursor=0;
+                            else if(key==SDLK_END)nameCursor=(int)strlen(state.name);
+                            else if(key==SDLK_LEFT)nameCursor=nameBoundary(state.name,nameCursor-1);
+                            else nameCursor+=OVA_TextSpan(state.name+nameCursor);
+                        } else if(key==SDLK_BACKSPACE || key==SDLK_DELETE) {
+                            if(nameSelection<0 || nameSelection==nameCursor)
+                                nameSelection=key==SDLK_BACKSPACE?nameBoundary(state.name,nameCursor-1):
+                                    nameCursor+OVA_TextSpan(state.name+nameCursor);
+                            nameChanged|=insertName(state.name,&nameCursor,&nameSelection,"");
+                        }
+                    }
+                }
+                if(key==SDLK_TAB) {
+                    int step=(ev.key.keysym.mod&KMOD_SHIFT)?-1:1;
+                    do{focus=(focus+CONTROL_COUNT+step)%CONTROL_COUNT;}while(!visibleControl(focus,tab,portable,setup,qlReady));
+                }
+                if(key==SDLK_ESCAPE)done=1;
+                if(!ev.key.repeat&&(key==SDLK_RETURN||key==SDLK_KP_ENTER))activate=focus==DIRECT_IP?JOIN:focus==FIELD_NAME&&setup==SETUP_NAME?SAVE_NAME:focus;
+                if(field && key==SDLK_BACKSPACE){eraseText(field);if(focus==FIELD_NAME)nameChanged=1;if(focus==SEARCH){page=0;selected=-1;}}
+                if(field && key==SDLK_v && (ev.key.keysym.mod&KMOD_CTRL)) {
+                    char *clip=SDL_GetClipboardText();if(clip){appendText(field,size,clip);SDL_free(clip);if(focus==FIELD_NAME)nameChanged=1;if(focus==SEARCH){page=0;selected=-1;}}
+                }
+            }
+            if(ev.type==SDL_TEXTINPUT) {
+                if(focus==DIRECT_IP){selected=-1;appendText(direct,sizeof(direct),ev.text.text);}
+                if(focus==SEARCH){page=0;selected=-1;appendText(search,sizeof(search),ev.text.text);}
+                if(focus==FIELD_STEAM)appendText(qlDraft,sizeof(qlDraft),ev.text.text);
+                else if(focus==FIELD_NAME)nameChanged|=insertName(state.name,&nameCursor,&nameSelection,ev.text.text);
+                else if(focus==NAME_RGB)appendHex(nameHex,ev.text.text);
+            }
+        }
+        if(consentChoice>=0&&!done) {
+            if(setup==SETUP_ASSETS) {
+                state.prepareQL=consentChoice==0;
+                state.provider=state.prepareQL?QL:OA;
+                setup=SETUP_CONFIG;
+                consentFocus=0;
+            } else if(consentChoice!=2||browsePath(selectedConfig,SELECT_CONFIG_FILE,install[0]?install:profileDirectory)) {
+                if(consentChoice==1) {
+                    setup=SETUP_NAME;
+                    tab=TAB_NAME;
+                    focus=FIELD_NAME;
+                } else {
+                    setup=SETUP_IMPORTING;
+                    activate=IMPORT_QL_CONFIG;
+                }
+            }
+        }
+        if(activate>=0) {
+            if(activate!=SAVE_NAME)statusKind=0;
+            focus=activate;
+            if(activate>=TAB_HOME&&activate<=TAB_BROWSER)tab=activate;
+            if(activate==REFRESH) {
+                OVA_MasterBrowserStop(master);
+                master=OVA_MasterBrowserStart(NULL,0,0);
+                memset(&discovered,0,sizeof(discovered));
+                masterComplete=0;
+                selected=-1;
+                page=0;
+            }
+            if(activate==FILTER){filtered=!filtered;page=0;selected=-1;}
+            if(activate==SORT){sortPing=!sortPing;page=0;}
+            if(activate==PREV_PAGE&&page>0)--page;
+            if(activate==NEXT_PAGE&&page<lastPage)++page;
+            if(activate>=ROW_0&&activate<=ROW_5) {
+                const int index=page*6+activate-ROW_0;
+                if(index<visibleCount) {
+                    const int row=order[index];
+                    selected=row;
+                    direct[0]=0;
+                    if(servers[row].provider&&servers[row].state==OVA_SERVER_ONLINE) {
+                        const int provider=!strcmp(servers[row].provider,"ql")?QL:OA;
+                        if(provider==QL&&!qlReady)
+                            Q_strncpyz(status,"Prepare Quake Live assets before joining this server.",sizeof(status));
+                        else {
+                            state.provider=provider;
+                            status[0]=0;
+                            saveSettings(config,&state);
+                        }
+                    }
+                }
+            }
+            if(activate==FAVORITE&&selected>=0&&selected<count) {
+                if(toggleFavorite(&state,selected,addresses[selected],servers[selected].port))saveSettings(config,&state);
+                else Q_strncpyz(status,"The favourites list is full.",sizeof(status));
+            }
+            if(activate==JOIN) {
+                if(selected>=0&&selected<count&&servers[selected].state==OVA_SERVER_ONLINE) {
+                    int provider=!strcmp(servers[selected].provider,"ql")?QL:OA;
+                    if(assetsReady(provider,oaReady,qlAssets,&qlWorker)) {
+                        state.provider=provider;
+                        snprintf(endpoint,sizeof(endpoint),"%s:%u",addresses[selected],servers[selected].port);
+                        activate=PLAY;
+                    } else Q_strncpyz(status,"Prepare the server assets before joining.",sizeof(status));
+                } else if(selected<0&&validEndpoint(direct)) {
+                    Q_strncpyz(endpoint,direct,sizeof(endpoint));
+                    activate=PLAY;
+                } else Q_strncpyz(status,"Select a responding server or enter a host and port.",sizeof(status));
+            } else if(activate==PLAY)endpoint[0]=0;
+            if(activate==IMPORT_PROFILE&&portable&&!profileCopy.process) {
+                char source[MAX_OSPATH],destination[MAX_OSPATH];
+                packagePath(base,"userdata",destination,sizeof(destination));
+                if(browsePath(source,SELECT_PROFILE_FOLDER,NULL)) {
+                    statusKind=0;
+                    importingConfig=0;
+                    if(OVA_PortableProfileCopyStart(&profileCopy,package,source,destination))
+                        Q_strncpyz(status,"Copying and verifying the old portable profile...",sizeof(status));
+                    else Q_strncpyz(status,"Could not start the portable profile copy.",sizeof(status));
+                }
+            }
+            if(activate==BROWSE_QL_CONFIG&&!profileCopy.process) {
+                char source[MAX_OSPATH];
+                if(browsePath(source,SELECT_CONFIG_FILE,install[0]?install:profileDirectory)) {
+                    Q_strncpyz(selectedConfig,source,sizeof(selectedConfig));
+                    status[0]=0;
+                    statusKind=0;
+                }
+            }
+            if(activate==IMPORT_QL_CONFIG&&!profileCopy.process) {
+                char portableProfile[MAX_OSPATH];
+                packagePath(base,"userdata",portableProfile,sizeof(portableProfile));
+                importingConfig=1;
+                if(OVA_QLConfigImportStart(&profileCopy,package,install[0]?install:NULL,
+                                           portable?portableProfile:NULL,selectedConfig[0]?selectedConfig:NULL)) {
+                    statusKind=0;
+                    Q_strncpyz(status,"Reading and importing compatible settings...",sizeof(status));
+                } else {
+                    statusKind=-1;
+                    Q_strncpyz(status,"Could not start the configuration import.",sizeof(status));
+                }
+            }
+            if(activate>=NAME_COLOR_0) {
+                char code[9]="";
+                int waitForHex=0;
+
+                if(activate<=NAME_COLOR_9)
+                    nameInkCode(code,sizeof(code),nameInkTarget,activate-NAME_COLOR_0,nameHex);
+                else if(activate>=NAME_STEADY)Q_strncpyz(code,nameEffectCodes[activate-NAME_STEADY],sizeof(code));
+                else if(activate==NAME_CLEAR_BG)Q_strncpyz(code,"^Z",sizeof(code));
+                else if(activate==NAME_CLEAR_STYLE) {
+                    OVA_TextPlain(state.name,sizeof(state.name),state.name);
+                    nameCursor=(int)strlen(state.name);
+                    nameSelection=-1;
+                    nameChanged=1;
+                } else if(activate==NAME_RGB) {
+                    nameInkCode(code,sizeof(code),nameInkTarget,-1,nameHex);
+                    waitForHex=!code[0];
+                    if(waitForHex)Q_strncpyz(status,"Enter six hexadecimal digits, then press Enter.",sizeof(status));
+                } else {
+                    nameInkTarget=activate;
+                    status[0]=0;
+                }
+
+                if(code[0]) {
+                    if(nameSelection>=0) {
+                        nameCursor=SDL_min(nameCursor,nameSelection);
+                        nameSelection=-1;
+                    }
+                    if(insertName(state.name,&nameCursor,&nameSelection,code)) {
+                        nameChanged=1;
+                        status[0]=0;
+                    } else Q_strncpyz(status,"The player name is too long for this formatting code.",sizeof(status));
+                }
+                focus=waitForHex?NAME_RGB:FIELD_NAME;
+            }
+            if(activate==SAVE_NAME&&!profileCopy.process) {
+                statusKind=0;
+                if(setup!=SETUP_NAME&&!nameChanged)Q_strncpyz(status,"The active profile already has this name.",sizeof(status));
+                else if(!OVA_TextValidate(state.name,OVA_NAME_RAW_CAPACITY-1,OVA_NAME_VISIBLE_LIMIT,0))
+                    Q_strncpyz(status,"Check the player name, formatting and length.",sizeof(status));
+                else if(storeProfileName(profileDirectory,state.name)) {
+                    nameChanged=0;
+                    if(setup==SETUP_NAME&&!saveSettings(config,&state)) {
+                        statusKind=-1;
+                        Q_strncpyz(status,"Could not save launcher settings.",sizeof(status));
+                    } else {
+                        if(setup==SETUP_NAME) {
+                            setup=SETUP_DONE;
+                            tab=TAB_HOME;
+                            focus=PLAY;
+                        }
+                        statusKind=1;
+                        Q_strncpyz(status,"Player name saved to the active profile.",sizeof(status));
+                    }
+                } else Q_strncpyz(status,"Could not save the player name. Check the profile and name.",sizeof(status));
+            }
+            if(qualityControl(activate)){
+                state.quality=qualityId[activate-QUALITY];
+                state.qualityChanged=1;
+                saveSettings(config,&state);
+            }
+            if(activate==UPDATE_CLIENT){
+                int ok=checkClientUpdates(base,0,portable);
+                Q_strncpyz(status,ok?"Checking GitHub releases...":"Could not start the updater.",sizeof(status));
+            }
+            if(activate==OPEN_CONFIG && (!profileDirectory[0]||!openConfigFolder(profileDirectory)))
+                Q_strncpyz(status,"Could not open the active config folder.",sizeof(status));
+            if(activate==OPEN_SITE && !openWebsite())
+                Q_strncpyz(status,"Could not open the website.",sizeof(status));
+            if(activate==SELECT_OA||(activate==SELECT_QL&&qlReady)) {
+                state.provider=activate==SELECT_QL?QL:OA;
+                status[0]=0;
+                saveSettings(config,&state);
+            }
+            if(activate>=SELECT_VK&&activate<=SELECT_GL1)state.renderer=activate-SELECT_VK;
+            if(activate==DETECT_STEAM||activate==BROWSE||activate==FIELD_STEAM) {
+                char path[MAX_OSPATH]="",candidate[MAX_OSPATH]="";
+                const int automatic=activate==DETECT_STEAM;
+                if(automatic)detectSteam(candidate);
+                else if(activate==FIELD_STEAM)Q_strncpyz(path,qlDraft,sizeof(path));
+                else if(!browsePath(path,SELECT_INSTALL_FOLDER,NULL))path[0]=0;
+                if(path[0]&&allowed(path))resolveSteam(path,candidate);
+                if(candidate[0]) {
+                    // Recheck a changed source or a failed cache. Keep existing work for the same source.
+                    if(strcmp(install,candidate)||qlAssets==ASSETS_ERROR) {
+                        OVA_QLWorkerCancel(&qlWorker);
+                        qlAssets=ASSETS_CHECK;
+                    }
+                    Q_strncpyz(install,candidate,sizeof(install));
+                    Q_strncpyz(state.qlPath,path,sizeof(state.qlPath));
+                    Q_strncpyz(qlDraft,candidate,sizeof(qlDraft));
+                    state.prepareQL=1;
+                    status[0]=0;
+                    if(!saveSettings(config,&state)) {
+                        statusKind=-1;
+                        Q_strncpyz(status,"Could not save the base game installation path.",sizeof(status));
+                    }
+                } else if(automatic||path[0]) {
+                    statusKind=-1;
+                    Q_strncpyz(status,automatic?"Quake Live was not detected. Choose its installation folder.":
+                        "The selected folder does not contain Quake Live assets.",sizeof(status));
+                }
+            }
+            if(activate==PLAY) {
+                settings_t gameSettings=state;
+                if(profileCopy.process) {
+                    Q_strncpyz(status,"Wait for the portable profile copy to finish.",sizeof(status));
+                } else if(!assetsReady(gameSettings.provider,oaReady,qlAssets,&qlWorker)) {
+                    Q_strncpyz(status,"The selected assets are not ready.",sizeof(status));
+                } else if(nameChanged && !OVA_TextValidate(state.name,OVA_NAME_RAW_CAPACITY-1,OVA_NAME_VISIBLE_LIMIT,0)) {
+                    Q_strncpyz(status,"Check the player name, formatting and length.",sizeof(status));
+                    tab=TAB_NAME;
+                    focus=FIELD_NAME;
+                } else if(launch(base,argv+1,argc-1,&gameSettings,install,nameChanged,endpoint,qlAssets==ASSETS_FULL?"full":"base",&child)) {
+                    if(gameSettings.provider==OA)OVA_QLWorkerCancel(&qlWorker);
+                    running=1;
+                    SDL_HideWindow(window);
+                } else Q_strncpyz(status,"Unable to launch the game executable.",sizeof(status));
+            }
+        }
+        if(running) {
+            const int stateReady=ready(&child);
+            if(stateReady) {
+                running=0;closeChild(&child);
+                if(stateReady>0){
+                    state.qualityChanged=0;
+                    if(!saveSettings(config,&state))
+                        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING,"OpenVampArena",
+                            "The game started, but launcher settings could not be saved.",NULL);
+                    done=1;
+                } else {
+                    if(stateReady==-2) {
+                        qlAssets=ASSETS_ERROR;
+                        tab=TAB_HOME;
+                        focus=DETECT_STEAM;
+                        Q_strncpyz(status,"Quake Live assets could not be reopened. Use Detect to check them again.",sizeof(status));
+                    } else Q_strncpyz(status,"The game could not initialise. Choose a different renderer.",sizeof(status));
+                    SDL_ShowWindow(window);
+                    SDL_RaiseWindow(window);
+                }
+            }
+        }
+        fill((SDL_Rect){0,0,LAUNCHER_WIDTH,LAUNCHER_HEIGHT},16,17,21);
+        int logoW,logoH;SDL_QueryTexture(logo,NULL,NULL,&logoW,&logoH);
+        SDL_RenderCopy(screen,logo,NULL,&(SDL_Rect){PAGE_MARGIN,22,logoW,logoH});
+        text(smallFont,940,35,VERSION,78,180,182,190);
+        if(setup==SETUP_ASSETS||setup==SETUP_CONFIG||setup==SETUP_IMPORTING) {
+            const int assets=setup==SETUP_ASSETS, importing=setup==SETUP_IMPORTING;
+            fill(consentPanel,28,29,36);
+            fill((SDL_Rect){consentPanel.x,consentPanel.y,consentPanel.w,3},169,37,66);
+            text(font,194,274,assets?"Use Quake Live assets?":"Import your game settings?",671,240,240,243);
+            text(smallFont,194,323,assets?(install[0]?"Quake Live installation detected.":"Choose Yes to find Quake Live or select its folder later."):
+                "Import from Quake Live or select a configuration file.",671,192,189,202);
+            if(importing)text(smallFont,194,375,status,671,240,240,243);
+            else {
+                button(consentYes,assets?"Yes, prepare assets":"Import CFG",1,1,consentFocus==0);
+                button(consentNo,assets?"No, skip":"Skip import",0,1,consentFocus==1);
+                if(!assets)button(consentBrowse,"Choose CFG file",0,1,consentFocus==2);
+                if(SDL_GetMouseFocus()==window) {
+                    const char *hint=NULL;
+                    if(inside(consentYes,pointerX,pointerY))hint=assets?"Prepare local Quake Live assets. OpenArena stays available.":"Find the latest Quake Live CFG and import compatible settings.";
+                    else if(inside(consentNo,pointerX,pointerY))hint=assets?"Use OpenArena now. You can prepare Quake Live assets later.":"Keep your settings. You can import a CFG later on Home.";
+                    else if(!assets && inside(consentBrowse,pointerX,pointerY))hint="Choose a specific configuration file instead of automatic detection.";
+                    if(hint) {
+                        fill((SDL_Rect){178,421,705,36},33,35,45);
+                        text(smallFont,194,430,hint,673,240,240,243);
+                    }
+                }
+            }
+            SDL_RenderPresent(screen);
+            SDL_Delay(16);
+            continue;
+        }
+        int hover=-1;
+        if(!running && tab!=TAB_NAME)
+            for(int i=0;i<6 && page*6+i<visibleCount;i++)
+                if(inside(boxes[ROW_0+i],pointerX,pointerY))hover=order[page*6+i];
+        if(hover>=0 && servers[hover].state!=OVA_SERVER_ONLINE)hover=-1;
+        if(hover<0 || rosterPort!=servers[hover].port || strcmp(rosterAddress,addresses[hover])) {
+            if(rosterQuery) {
+                OVA_RosterStop(rosterQuery);
+                rosterQuery=NULL;
+            }
+            rosterPort=hover>=0?servers[hover].port:0;
+            Q_strncpyz(rosterAddress,hover>=0?addresses[hover]:"",sizeof(rosterAddress));
+            rosterSince=now;
+            rosterResult=rosterScroll=0;
+        }
+        if(hover>=0 && now-rosterSince>=350 && !rosterQuery && !rosterResult) {
+            rosterQuery=OVA_RosterStart(rosterAddress,rosterPort);
+            if(!rosterQuery)rosterResult=-1;
+        }
+        if(rosterQuery && !rosterResult)rosterResult=OVA_RosterSnapshot(rosterQuery,&roster);
+        if(setup==SETUP_NAME)text(font,PAGE_MARGIN,115,"Player Name",455,240,240,243);
+        else {
+            button(boxes[TAB_HOME],"Home",tab==TAB_HOME,1,focus==TAB_HOME);
+            button(boxes[TAB_NAME],"Player Name",tab==TAB_NAME,1,focus==TAB_NAME);
+            button(boxes[TAB_BROWSER],"Server Browser",tab==TAB_BROWSER,1,focus==TAB_BROWSER);
+        }
+        if(tab==TAB_NAME) {
+            const SDL_Rect field=boxes[FIELD_NAME];
+            const int limit=field.w-26;
+            const int valid=OVA_TextValidate(state.name,OVA_NAME_RAW_CAPACITY-1,OVA_NAME_VISIBLE_LIMIT,0);
+
+            if(nameCursor<nameStart)nameStart=nameCursor;
+            while(nameWidth(state.name+nameStart,nameCursor-nameStart)>limit)
+                nameStart+=OVA_TextSpan(state.name+nameStart);
+            buttonPlate(field,focus==FIELD_NAME?78:37,39,48);
+            if(focus==FIELD_NAME && nameSelection>=0) {
+                const int first=SDL_max(nameStart,SDL_min(nameCursor,nameSelection));
+                const int end=SDL_max(nameCursor,nameSelection);
+                const int left=nameWidth(state.name+nameStart,first-nameStart);
+                const int width=nameWidth(state.name+first,end-first);
+                if(width>0 && left<limit)
+                    fill((SDL_Rect){field.x+11+left,field.y+4,SDL_min(width,limit-left),field.h-8},107,48,64);
+            }
+            text(font,field.x+11,field.y+7,state.name[0]?state.name+nameStart:"Use existing game name",limit,240,240,243);
+            if(focus==FIELD_NAME && !(now&512))
+                fill((SDL_Rect){field.x+11+nameWidth(state.name+nameStart,nameCursor-nameStart),field.y+8,1,22},245,238,238);
+            text(smallFont,PAGE_MARGIN,228,"Preview",160,197,188,195);
+            fill((SDL_Rect){PAGE_MARGIN,254,PAGE_WIDTH,52},28,29,36);
+            drawNamePreview(state.name,PAGE_MARGIN+11,265,PAGE_WIDTH-35,now);
+            for(int i=0;i<10;i++) {
+                const SDL_Rect swatch=boxes[NAME_COLOR_0+i];
+                const unsigned int ink=OVA_PALETTE_INK|i;
+                float color[4], baseColor[4]={1,1,1,1};
+                char label[2]={(char)('0'+i),0};
+                OVA_TextInk(ink,baseColor,1,color);
+                button(swatch,label,0,1,focus==NAME_COLOR_0+i);
+                fill((SDL_Rect){swatch.x+24,swatch.y+8,13,18},(Uint8)(color[0]*255),(Uint8)(color[1]*255),(Uint8)(color[2]*255));
+            }
+            button(boxes[NAME_RGB],nameHex[0]?nameHex:"Six-digit RGB",0,1,focus==NAME_RGB);
+            button(boxes[NAME_FACE],"Text",nameInkTarget==NAME_FACE,1,focus==NAME_FACE);
+            button(boxes[NAME_SHADE],"Shadow",nameInkTarget==NAME_SHADE,1,focus==NAME_SHADE);
+            button(boxes[NAME_BACKGROUND],"Background",nameInkTarget==NAME_BACKGROUND,1,focus==NAME_BACKGROUND);
+            button(boxes[NAME_CLEAR_BG],"Clear BG",0,1,focus==NAME_CLEAR_BG);
+            button(boxes[NAME_CLEAR_STYLE],"Clear Style",0,1,focus==NAME_CLEAR_STYLE);
+            for(int i=0;i<5;i++)button(boxes[NAME_STEADY+i],nameEffects[i],0,1,focus==NAME_STEADY+i);
+            text(smallFont,PAGE_MARGIN,483,valid?"Choose Text, Shadow or Background, then a colour. Styles start at the cursor.":"Use up to 40 visible characters. Style codes count only towards the byte limit.",880,160,159,168);
+            button(boxes[SAVE_NAME],setup==SETUP_NAME?"Confirm Player Name":"Save Player Name",1,!profileCopy.process&&(nameChanged||setup==SETUP_NAME)&&valid,focus==SAVE_NAME);
+            if(portable&&setup==SETUP_DONE)button(boxes[IMPORT_PROFILE],"Import Portable Profile",0,!profileCopy.process,focus==IMPORT_PROFILE);
+        } else if(tab==TAB_HOME) {
+            text(smallFont,PAGE_MARGIN,169,"GAME ASSETS",240,197,188,195);
+            button(boxes[SELECT_OA],providerNames[OA],playProvider==OA,1,focus==SELECT_OA);
+            button(boxes[SELECT_QL],providerNames[QL],playProvider==QL,qlReady,focus==SELECT_QL);
+            text(smallFont,PAGE_MARGIN,253,"QUAKE LIVE ASSETS",340,197,188,195);
+            const char *shown=(focus==FIELD_STEAM||*qlDraft)?qlDraft:"No Quake Live installation found";
+            const int width=boxes[FIELD_STEAM].w-15;
+            char shortened[MAX_OSPATH];
+            if(nameWidth(shown,(int)strlen(shown))>width) {
+                const int remaining=width-nameWidth("...",3);
+                while(nameWidth(shown,(int)strlen(shown))>remaining)OVA_TextScalar(&shown);
+                snprintf(shortened,sizeof(shortened),"...%s",shown);
+                shown=shortened;
+            }
+            button(boxes[FIELD_STEAM],shown,0,1,focus==FIELD_STEAM);
+            button(boxes[DETECT_STEAM],"Detect",0,1,focus==DETECT_STEAM);
+            folderButton(BROWSE,1,focus);
+            infoButton(ASSET_INFO);
+            text(smallFont,PAGE_MARGIN,413,"RENDERER",220,197,188,195);
+            for(int i=0;i<=GL1;++i)button(boxes[SELECT_VK+i],renderers[i],state.renderer==i,1,focus==SELECT_VK+i);
+            qualityButtons(state.quality,focus);
+            button(boxes[UPDATE_CLIENT],"Update client",0,1,focus==UPDATE_CLIENT);
+            button(boxes[IMPORT_QL_CONFIG],profileCopy.process&&importingConfig?"Importing config...":"Import CFG",
+                   0,!profileCopy.process,focus==IMPORT_QL_CONFIG);
+            folderButton(BROWSE_QL_CONFIG,!profileCopy.process,focus);
+            infoButton(CONFIG_INFO);
+            const char *configName=selectedConfig;
+            for(const char *ch=selectedConfig;*ch;ch++)
+                if(*ch=='/'||*ch=='\\')configName=ch+1;
+            text(smallFont,PAGE_MARGIN,389,*configName?configName:"Automatically find the latest Quake Live config",455,160,159,168);
+            button(boxes[OPEN_CONFIG],"Config folder",0,1,focus==OPEN_CONFIG);
+            button(boxes[OPEN_SITE],"OVA on GitHub",0,1,focus==OPEN_SITE);
+            button(boxes[PLAY],"Start Game",1,!profileCopy.process&&assetsReady(playProvider,oaReady,qlAssets,&qlWorker),focus==PLAY);
+        }
+        if(tab!=TAB_NAME) {
+            fill((SDL_Rect){SERVER_COLUMN-8,156,515,471},19,21,28);
+            if(tab==TAB_BROWSER) {
+                text(font,PAGE_MARGIN,172,"OpenVampArena servers",455,240,240,243);
+                button(boxes[SEARCH],*search?search:"Filter by name, map, mode or provider",0,1,focus==SEARCH);
+                text(smallFont,PAGE_MARGIN,277,masterComplete?(discovered.received_directory?
+                    "Masterserver directory checked.":"Masterserver did not respond."):"Checking masterserver directory.",455,160,159,168);
+                text(smallFont,PAGE_MARGIN,333,"Select a server to check its required assets.",455,160,159,168);
+                text(smallFont,PAGE_MARGIN,361,"For a direct address, enter a host and port.",455,160,159,168);
+                text(smallFont,PAGE_MARGIN,389,"Direct addresses use the asset provider selected on Home.",455,160,159,168);
+            }
+            button(boxes[FILTER],filtered?"Favourites":"All servers",filtered,1,focus==FILTER);
+            button(boxes[SORT],sortPing?"By ping":"By mode",sortPing,1,focus==SORT);
+            button(boxes[REFRESH],"Refresh servers",0,1,focus==REFRESH);
+            for(int display=0;display<6&&page*6+display<visibleCount;++display) {
+                const int i=order[page*6+display];
+                const OvaServerStatus *server=&servers[i];
+                if(!server->provider)continue;
+                const SDL_Rect box=boxes[ROW_0+display];
+                const int active=selected==i;
+                controlPlate(box,active,1,focus==ROW_0+display);
+                char line[175];
+                snprintf(line,sizeof(line),"%s %s %s%s",!strcmp(server->provider,"ql")?"QL":"OA",server->mode,
+                         server->hostname,isFavorite(&state,i,addresses[i],server->port)?" *":"");
+                text(font,box.x+8,box.y+1,line,box.w-16,240,240,243);
+                if(server->state==OVA_SERVER_ONLINE)
+                    snprintf(line,sizeof(line),"%s   %d/%d players   %d ms   %s",server->map,server->clients,
+                             server->max_clients,server->ping_ms,server->pure?"Pure":"Open");
+                else Q_strncpyz(line,server->state==OVA_SERVER_PENDING?"Checking server":"No response",sizeof(line));
+                text(smallFont,box.x+8,box.y+19,line,box.w-16,184,182,193);
+            }
+            button(boxes[FAVORITE],selected>=0&&selected<count&&isFavorite(&state,selected,addresses[selected],servers[selected].port)
+                   ?"Unfavourite":"Favourite",0,selected>=0&&selected<count,focus==FAVORITE);
+            if(lastPage) {
+                button(boxes[PREV_PAGE],"<",0,page>0,focus==PREV_PAGE);
+                button(boxes[NEXT_PAGE],">",0,page<lastPage,focus==NEXT_PAGE);
+            }
+            const int joinProvider=selected>=0&&servers[selected].provider
+                ? (!strcmp(servers[selected].provider,"ql")?QL:OA):state.provider;
+            button(boxes[JOIN],"Join server",1,!profileCopy.process&&assetsReady(joinProvider,oaReady,qlAssets,&qlWorker)&&
+                ((selected>=0&&servers[selected].state==OVA_SERVER_ONLINE)||
+                 (selected<0&&validEndpoint(direct))),focus==JOIN);
+            button(boxes[DIRECT_IP],direct[0]?direct:"Direct address (host:port)",0,1,focus==DIRECT_IP);
+        }
+        const int progressProvider=state.prepareQL?QL:OA;
+        const int readyAssets=assetsReady(progressProvider,oaReady,qlAssets,&qlWorker);
+        char phase[160];
+        const int pending=progressProvider==QL&&install[0]&&(qlAssets==ASSETS_CHECK||qlAssets==ASSETS_BUILD);
+        const int percent=readyAssets?100:pending&&qlWorker.total>0?SDL_min(99,100*qlWorker.done/qlWorker.total):0;
+        const char *label=progressProvider==QL&&!install[0]?
+            "base game installation missing. Use Detect or choose a folder.":
+            assetPhase(progressProvider,oaReady,qlAssets,&qlWorker);
+        if(percent)snprintf(phase,sizeof(phase),"%s   %d%%",label,percent);
+        else Q_strncpyz(phase,label,sizeof(phase));
+        text(smallFont,PAGE_MARGIN,638,phase,PAGE_WIDTH,192,189,202);
+        fill((SDL_Rect){PAGE_MARGIN,659,PAGE_WIDTH,7},39,41,49);
+        if(percent)fill((SDL_Rect){PAGE_MARGIN,659,PAGE_WIDTH*percent/100,7},169,37,66);
+        else if(pending) {
+            const int segment=PAGE_WIDTH/8;
+            const int offset=(int)(now%1800)*(PAGE_WIDTH-segment)/1800;
+            fill((SDL_Rect){PAGE_MARGIN+offset,659,segment,7},169,37,66);
+        }
+        text(smallFont,PAGE_MARGIN,672,status,PAGE_WIDTH,statusKind<0?235:statusKind>0?160:205,
+             statusKind<0?143:statusKind>0?223:204,statusKind<0?151:statusKind>0?177:214);
+        if(!menuOpen && !running && !setupPopup && SDL_GetMouseFocus()==window)launcherHelp(tab,portable,setup,qlReady,now);
+        if(!menuOpen && hover>=0 && now-rosterSince>=350)
+            drawRoster(&servers[hover],&roster,rosterResult,rosterScroll,pointerX,pointerY);
+        if(setup==SETUP_DONE)launcherMenu(menuOpen,menuRow,&state,loginMode);
+        SDL_RenderPresent(screen);
+        SDL_Delay((SDL_GetWindowFlags(window)&SDL_WINDOW_MINIMIZED)?120:16);
+    }
+    OVA_RosterStop(rosterQuery);
+    if(running)closeChild(&child);
+    OVA_QLWorkerCancel(&qlWorker);
+    OVA_QLWorkerPoll(&qlWorker);
+    OVA_QLWorkerCancel(&profileCopy);
+    OVA_QLWorkerPoll(&profileCopy);
+    OVA_MasterBrowserStop(master);
+    SDL_StopTextInput();
+    SDL_DestroyRenderer(screen);SDL_DestroyWindow(window);
+    SDL_free(base);SDL_free(prefs);
+#ifdef _WIN32
+    if(SUCCEEDED(com))CoUninitialize();
+#endif
+    SDL_Quit();
+    return result;
+}

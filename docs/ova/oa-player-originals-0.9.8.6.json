@@ -1,0 +1,700 @@
+{
+  "scope": "Hashes of original OpenArena animation/model and editable files found in the pinned Debian archives. An editable file listed near a model is not automatically proven to be its exact build input.",
+  "copyright_notices": [
+    "https://sources.debian.org/src/openarena-players/0.8.5split-15/debian/copyright/",
+    "https://sources.debian.org/src/openarena-players-mature/0.8.5split-15/debian/copyright/"
+  ],
+  "archive_inventory": "openarena-art-source-provenance.json",
+  "owner_grant": "owner-distribution-grant-0.9.8.6.json",
+  "models": {
+    "liz": [
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/liz/u_torso.psd",
+        "sha256": "b7b0f0556b082df9b4b381f12b728606825a91a2604fe568e9da5a26b264ba09",
+        "bytes": 605224,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/liz/liz2.blend",
+        "sha256": "06c174952763f0b2e9d7e97257ff509415ca9f1390823d0cb59d8f4fb679f699",
+        "bytes": 850584,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/liz/u_torso.xcf",
+        "sha256": "865c2ff0c8cab9423ffab2d4ce4ac9a7ea93d8195bffc4228c662a2af7c33799",
+        "bytes": 1123262,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/liz/l_legs.xcf",
+        "sha256": "d7b70ee483a5251cf00934cf897c06df4b9107d2b5bf388f14a2a62be010e5e2",
+        "bytes": 1098041,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/liz/h_head.xcf",
+        "sha256": "2d20720992556a591abd91375c380c793abde9b02f32f652074d0b539bb26dee",
+        "bytes": 1062407,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/liz/l_legs.psd",
+        "sha256": "31a38f2e0e8a6a4280278c2dcc509e55591e15d8890ea97d678d868099b2ff05",
+        "bytes": 592456,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/liz/h_head.psd",
+        "sha256": "1e6fef74be5b7c656981f1b8d62ce1d608d7cdd7c494b6e5a1c41f8ce3864fe9",
+        "bytes": 1070100,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/liz/animation.cfg",
+        "sha256": "d66e120804a31680b50280fafdc91ca30d20bf4979f067ffdbe30756014cb26e",
+        "bytes": 1020,
+        "runtime_member": "models/players/liz/animation.cfg",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/liz/lower.md3",
+        "sha256": "02ebb9688e6971a2db0c209afd330c76725d984f3863ad91cbaea2ceca8a1ef8",
+        "bytes": 793196,
+        "runtime_member": "models/players/liz/lower.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/liz/upper.md3",
+        "sha256": "59add7f4c7c1ba471f672962ae604ccbda5499a0414d7eed703beeef998a2a42",
+        "bytes": 916132,
+        "runtime_member": "models/players/liz/upper.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/pak6-patch088/models/players/liz/animation.cfg",
+        "sha256": "30c87f8a946cff72819740d6d168b500228993d309ea1e59679a9e62a85c2340",
+        "bytes": 989,
+        "runtime_member": "models/players/liz/animation.cfg",
+        "runtime_archive": "pak6-patch088.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/pak6-patch088/models/players/liz/lower.md3",
+        "sha256": "c65d37af5d1847c46e937ab3dbb0fe9b944319fdf08ea9fac9382ae28d381e0f",
+        "bytes": 715116,
+        "runtime_member": "models/players/liz/lower.md3",
+        "runtime_archive": "pak6-patch088.pk3",
+        "byte_match": true
+      }
+    ],
+    "major": [
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/major/19.blend",
+        "sha256": "c265b85df0a0abacd8a288eec4662949ae43b1380299df3593e8169ef022780f",
+        "bytes": 791628,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/major/animation.cfg",
+        "sha256": "a4934e3a3e1e85ee216cd9c7dc6479316497a4f7ee2ce4ca9c8b8396fa1e0d4f",
+        "bytes": 1120,
+        "runtime_member": "models/players/major/animation.cfg",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/major/lower.md3",
+        "sha256": "fd900c099be2e27851e44dd1e14831a5121a0d7171d53790cd220df63a2f6619",
+        "bytes": 674284,
+        "runtime_member": "models/players/major/lower.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/major/upper.md3",
+        "sha256": "ddac61f711f43cda1866e90e1392e642284723b4f9844ccf5cffa8e4f49024c4",
+        "bytes": 707884,
+        "runtime_member": "models/players/major/upper.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      }
+    ],
+    "ayumi": [
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/pak2-players-mature/models/players/ayumi/animation.cfg",
+        "sha256": "f5bdfcec459fbb7c2bd550eb90e3b60404fbcff6ee80486f40132c678b193b45",
+        "bytes": 1121,
+        "runtime_member": "models/players/ayumi/animation.cfg",
+        "runtime_archive": "pak2-players-mature.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/pak2-players-mature/models/players/ayumi/lower.md3",
+        "sha256": "f8e8ffdf462ac5a6ff4700671fb7e56bb3537616c09200a21c324c574638c0bb",
+        "bytes": 1932692,
+        "runtime_member": "models/players/ayumi/lower.md3",
+        "runtime_archive": "pak2-players-mature.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/pak2-players-mature/models/players/ayumi/upper.md3",
+        "sha256": "5120515a73b0cdee0f9f3490f23fb8d93421b952e2ed87b642e940cadec7c360",
+        "bytes": 826188,
+        "runtime_member": "models/players/ayumi/upper.md3",
+        "runtime_archive": "pak2-players-mature.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/source/assets/models/slshish/comeon2.blend",
+        "sha256": "f43e02e7c17e8a8beaef2811c52710ec4b5d5f7143bbad76c290c94e4c41ef6b",
+        "bytes": 1607552,
+        "editable_source": true,
+        "alias_evidence": {
+          "method": "Blender 3.6.23 triangulated UV signatures with v inverted for MD3, rounded to five decimals, compared as multisets.",
+          "matches": [
+            {
+              "surface": "h_hair",
+              "matched_triangles": 122,
+              "runtime_triangles": 122
+            },
+            {
+              "surface": "h_face",
+              "matched_triangles": 408,
+              "runtime_triangles": 412
+            },
+            {
+              "surface": "h_eyes",
+              "matched_triangles": 48,
+              "runtime_triangles": 48
+            },
+            {
+              "surface": "u_torso",
+              "matched_triangles": 798,
+              "runtime_triangles": 798
+            },
+            {
+              "surface": "l_legs",
+              "matched_triangles": 398,
+              "runtime_triangles": 402
+            },
+            {
+              "surface": "l_skirt",
+              "matched_triangles": 106,
+              "runtime_triangles": 106
+            }
+          ],
+          "scope": "Structural source association. Historical MD3 export and all animation frames were not reconstructed."
+        }
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/source/assets/models/slshish/56.blend",
+        "sha256": "9e1783adcd0debd90fa66740c3616df6866503f01f0d0cf7b3b7b5f7f354474d",
+        "bytes": 1384840,
+        "editable_source": true,
+        "alias_evidence": {
+          "method": "Blender 3.6.23 triangulated UV signatures with v inverted for MD3, rounded to five decimals, compared as multisets.",
+          "matches": [
+            {
+              "surface": "l_boots",
+              "matched_triangles": 432,
+              "runtime_triangles": 432
+            }
+          ],
+          "scope": "Structural source association. Historical MD3 export and all animation frames were not reconstructed."
+        }
+      }
+    ],
+    "beret": [
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/beret/19-3f-anim.blend",
+        "sha256": "1f4097acc9b5e3db023755b18e622d9df2b5e0642b8d44707e56cd77ad79ed41",
+        "bytes": 1203112,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/beret/19-modnki3.blend",
+        "sha256": "cf2a0bc53a07eee6f76b71309b3626b2e604d6f0290fa694dc1c38b2616de099",
+        "bytes": 1119556,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/beret/19-3b.blend",
+        "sha256": "d1bd2e32d2eee736e8fe791499607f7ce50378d4cf9e93d9aa31676620f28fed",
+        "bytes": 1122548,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/beret/skin1b.psd",
+        "sha256": "9c932b882f35c6c095a531707c0fdbff591558539c2cee70dfd9f69baea7c785",
+        "bytes": 2872385,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/beret/skin2b.xcf",
+        "sha256": "02b2729436e37b5ee9b7fab8a83edf06a6797a24ed33c15b54b8f5d9530d3345",
+        "bytes": 2228699,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/beret/skin2b.psd",
+        "sha256": "b19373e3eec5be572f6e3026d6e400002280f4af57d88f6ec333d1ef9905af10",
+        "bytes": 2991000,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/beret/skin1c.xcf",
+        "sha256": "81fac2b74a4da31ca79767f956cb28300e4ef9ebb1dcff1e1bfad9f5db09de7e",
+        "bytes": 1846986,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/beret/11.blend",
+        "sha256": "10a791a7a8fbe322e057431b344ecbc41f355b50ce92ba831197cc6cc9e27561",
+        "bytes": 1547100,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/beret/19.blend",
+        "sha256": "d8b099ce86c4514b1804d6b67522d8490914b704cf6c21fdf172c975b828d564",
+        "bytes": 1090968,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/beret/animation.cfg",
+        "sha256": "b28747c3268d144286f3e765845a70916b0ff3ca87f7ef4894da8e3f947da187",
+        "bytes": 1070,
+        "runtime_member": "models/players/beret/animation.cfg",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/beret/lower.md3",
+        "sha256": "8f9851c2b89d51e52abd03fbf70f8f27cc9a3d0bc18a22747ed52800ae25986b",
+        "bytes": 917292,
+        "runtime_member": "models/players/beret/lower.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/beret/upper.md3",
+        "sha256": "37deba3a8cf7bbc6d8781b22a196a5fae67937b7db45590e5bdb5d5edb780fcb",
+        "bytes": 831036,
+        "runtime_member": "models/players/beret/upper.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      }
+    ],
+    "sergei": [
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/sergei/animation.cfg",
+        "sha256": "2a42afc5ca7b2e020befab54eb188795236b021f7c5502b99907a43d633cfe39",
+        "bytes": 1166,
+        "runtime_member": "models/players/sergei/animation.cfg",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/sergei/lower.md3",
+        "sha256": "515676953ca5702c060f84c60e30f0d8a32a5bd84df45870323b2b42d394b1e5",
+        "bytes": 980252,
+        "runtime_member": "models/players/sergei/lower.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/sergei/upper_2.md3",
+        "sha256": "aeedbac74ab8182c822dccdaa21bd682af141c9895c7da5911a4b2d0e7e850b8",
+        "bytes": 1116540,
+        "runtime_member": "models/players/sergei/upper_2.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/sergei/lower_1.md3",
+        "sha256": "113606fbc16c420fd3614ddd0b3cc14d515cc9437584c70cfa5b4ee84f89a98a",
+        "bytes": 785084,
+        "runtime_member": "models/players/sergei/lower_1.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/sergei/upper.md3",
+        "sha256": "1219036638db9dc06d30fe69456e7f7f6ead5341a0e69a637b9058aad3a11d14",
+        "bytes": 1771788,
+        "runtime_member": "models/players/sergei/upper.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/sergei/lower_2.md3",
+        "sha256": "726252d7f33b8688dd8d5ebdbc47aa50adc26fac1cfbc58a2256bdf365c9dd26",
+        "bytes": 611348,
+        "runtime_member": "models/players/sergei/lower_2.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/pak2-players/models/players/sergei/upper_1.md3",
+        "sha256": "34bf970ec24fd4e7adf2f354ac948726d355630bcabfe94c2d10da2d34954b7e",
+        "bytes": 1355964,
+        "runtime_member": "models/players/sergei/upper_1.md3",
+        "runtime_archive": "pak2-players.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-0.8.5split.orig/source/assets/models/dmo/dmo-final.blend",
+        "sha256": "184e5a7382c1c202282f97cbc4a2eea0f6ea419d085dba0f0bd663adaf55bf92",
+        "bytes": 2160060,
+        "editable_source": true,
+        "alias_evidence": {
+          "method": "Blender 3.6.23 triangulated UV signatures with v inverted for MD3, rounded to five decimals, compared as multisets.",
+          "matches": [
+            {
+              "surface": "h_face",
+              "matched_triangles": 316,
+              "runtime_triangles": 316
+            },
+            {
+              "surface": "h_hairs",
+              "matched_triangles": 222,
+              "runtime_triangles": 222
+            },
+            {
+              "surface": "u_torso",
+              "matched_triangles": 1202,
+              "runtime_triangles": 1220
+            },
+            {
+              "surface": "l_legs",
+              "matched_triangles": 794,
+              "runtime_triangles": 794
+            }
+          ],
+          "scope": "Structural source association. Historical MD3 export and all animation frames were not reconstructed."
+        }
+      }
+    ],
+    "angelyss": [
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/source/assets/models/angelyss/nexuiz.blend",
+        "sha256": "6683f1afef9a0ad2f7dc28eaef0aa8c03c8063d1c85505032d48c51ad8e27a1d",
+        "bytes": 4545252,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/source/assets/models/angelyss/gldskin2.psd",
+        "sha256": "f843f5b786320ab539c115504451cf453bb0c8a0e954459f4c0303217e3097d8",
+        "bytes": 1397004,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/source/assets/models/angelyss/reanimate7.blend",
+        "sha256": "d2570a740d4d6e918239da9ad47bb7bf85fedc5e0a170c27dc4f65a04abc3cec",
+        "bytes": 4707244,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/source/assets/models/angelyss/angelyss1f-LOD-416-2007-07-03.blend",
+        "sha256": "32e7ddc07b467fc52307b302f87e077b1edde16b3a64daee4aa630a72d913916",
+        "bytes": 2947284,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/source/assets/models/angelyss/gldclothes2.psd",
+        "sha256": "dd2f17802934487bc200aac41ce09a4bf5be5ef1faad8fd4cab33f5f26682889",
+        "bytes": 1174449,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/source/assets/models/angelyss/reanimate5.blend",
+        "sha256": "5e6755399e023d50c3bae32c314539a2f4f224a92760c66c7e275957c86bd9d0",
+        "bytes": 4685048,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/pak2-players-mature/models/players/angelyss/animation.cfg",
+        "sha256": "fe7e9dd45e096b3555371c6898f99c3bbb6d572bd47bd6bdeafc920eec2548ff",
+        "bytes": 1123,
+        "runtime_member": "models/players/angelyss/animation.cfg",
+        "runtime_archive": "pak2-players-mature.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/pak2-players-mature/models/players/angelyss/lower.md3",
+        "sha256": "c6507882932c0f3207ed5a3109db4412a4f9ec4dbc86967d44a760d21c5c1bed",
+        "bytes": 4530924,
+        "runtime_member": "models/players/angelyss/lower.md3",
+        "runtime_archive": "pak2-players-mature.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/pak2-players-mature/models/players/angelyss/upper_2.md3",
+        "sha256": "ecd753afb0752a1face5d232953d1301b04f77115786b41b0cf976da40989e2a",
+        "bytes": 77948,
+        "runtime_member": "models/players/angelyss/upper_2.md3",
+        "runtime_archive": "pak2-players-mature.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/pak2-players-mature/models/players/angelyss/lower_1.md3",
+        "sha256": "659148c1c27636a04c05d2d89e5f299c92c53e1911726dcc65fc3cb706a38016",
+        "bytes": 3296592,
+        "runtime_member": "models/players/angelyss/lower_1.md3",
+        "runtime_archive": "pak2-players-mature.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/pak2-players-mature/models/players/angelyss/upper.md3",
+        "sha256": "ecd753afb0752a1face5d232953d1301b04f77115786b41b0cf976da40989e2a",
+        "bytes": 77948,
+        "runtime_member": "models/players/angelyss/upper.md3",
+        "runtime_archive": "pak2-players-mature.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/pak2-players-mature/models/players/angelyss/lower_2.md3",
+        "sha256": "d42835b5b252f25fae13787294f46057f62f790ada38632fa064e76ae6032117",
+        "bytes": 2753016,
+        "runtime_member": "models/players/angelyss/lower_2.md3",
+        "runtime_archive": "pak2-players-mature.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-players-mature_0.8.5split.orig.tar.bz2",
+        "member": "openarena-players-mature-0.8.5split.orig/pak2-players-mature/models/players/angelyss/upper_1.md3",
+        "sha256": "ecd753afb0752a1face5d232953d1301b04f77115786b41b0cf976da40989e2a",
+        "bytes": 77948,
+        "runtime_member": "models/players/angelyss/upper_1.md3",
+        "runtime_archive": "pak2-players-mature.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/pak6-patch088/models/players/angelyss/animation.cfg",
+        "sha256": "028320e2a308044fe557da692aa5fa939571d849ad7c13afd9aad1b49c349ba9",
+        "bytes": 884,
+        "runtime_member": "models/players/angelyss/animation.cfg",
+        "runtime_archive": "pak6-patch088.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/pak6-patch088/models/players/angelyss/lower.md3",
+        "sha256": "9facdbdac3daf2cb7c1e3dd4c31c48057f1d92aeb4d3884022cfd9c363109803",
+        "bytes": 3410076,
+        "runtime_member": "models/players/angelyss/lower.md3",
+        "runtime_archive": "pak6-patch088.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/pak6-patch088/models/players/angelyss/lower_1.md3",
+        "sha256": "386b81a1a7a4128e4b1c13ee403ba49a98be5d49c7211bf29f04a76ea867630f",
+        "bytes": 2312512,
+        "runtime_member": "models/players/angelyss/lower_1.md3",
+        "runtime_archive": "pak6-patch088.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/pak6-patch088/models/players/angelyss/lower_2.md3",
+        "sha256": "d9c2eb2866b427595e418582aa20f110150aefa57aa0307d03ba8bd72df7c454",
+        "bytes": 1899976,
+        "runtime_member": "models/players/angelyss/lower_2.md3",
+        "runtime_archive": "pak6-patch088.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/angelyss/angelyss-ik.blend",
+        "sha256": "1a055678edd6292b3378a2489133d3322b9d40dfd8ef4a0e7a22d5ff32dc64a7",
+        "bytes": 5212984,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/angelyss/nexuiz.blend",
+        "sha256": "6683f1afef9a0ad2f7dc28eaef0aa8c03c8063d1c85505032d48c51ad8e27a1d",
+        "bytes": 4545252,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/angelyss/angelyss-088-reanim.blend",
+        "sha256": "0e5c4dc43d25a25a9e00c4cf730b06a132983e7dafa04a8a40bbd15ab27e8617",
+        "bytes": 2437828,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/angelyss/gldskin2.psd",
+        "sha256": "f843f5b786320ab539c115504451cf453bb0c8a0e954459f4c0303217e3097d8",
+        "bytes": 1397004,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/angelyss/reanimate7.blend",
+        "sha256": "d2570a740d4d6e918239da9ad47bb7bf85fedc5e0a170c27dc4f65a04abc3cec",
+        "bytes": 4707244,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/angelyss/angelyss1f-LOD-416-2007-07-03.blend",
+        "sha256": "32e7ddc07b467fc52307b302f87e077b1edde16b3a64daee4aa630a72d913916",
+        "bytes": 2947284,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/angelyss/gldclothes2.psd",
+        "sha256": "dd2f17802934487bc200aac41ce09a4bf5be5ef1faad8fd4cab33f5f26682889",
+        "bytes": 1174449,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/angelyss/reanimate5.blend",
+        "sha256": "5e6755399e023d50c3bae32c314539a2f4f224a92760c66c7e275957c86bd9d0",
+        "bytes": 4685048,
+        "editable_source": true
+      }
+    ],
+    "neko": [
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/pak6-patch088/models/players/neko/animation.cfg",
+        "sha256": "c98d16930eb16a84f238b7f40d495d6b23f2d5e6541b17abd57983eaac70bce6",
+        "bytes": 885,
+        "runtime_member": "models/players/neko/animation.cfg",
+        "runtime_archive": "pak6-patch088.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/pak6-patch088/models/players/neko/lower.md3",
+        "sha256": "9f12f721c8e6de8c1f47cb4b20c7e4e0b0cf4e2ff76224b8391af38166979fb2",
+        "bytes": 2637556,
+        "runtime_member": "models/players/neko/lower.md3",
+        "runtime_archive": "pak6-patch088.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/pak6-patch088/models/players/neko/upper.md3",
+        "sha256": "ecd753afb0752a1face5d232953d1301b04f77115786b41b0cf976da40989e2a",
+        "bytes": 77948,
+        "runtime_member": "models/players/neko/upper.md3",
+        "runtime_archive": "pak6-patch088.pk3",
+        "byte_match": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/neko/slyus/slyus_nekoPSD.psd",
+        "sha256": "04ad8e4bb4ad677ea5b4ddc28450f739793e881b92818f58d8a0361d2e0bef0f",
+        "bytes": 3055419,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/neko/slyus/specularlayers.xcf",
+        "sha256": "e923624674359f1282ce08836e822ea9613b46adcebfe26e6453d919b4ff109f",
+        "bytes": 4121643,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/neko/slyus/diffuselayers.xcf",
+        "sha256": "2a45150e40a702a56c12f6e72599bb9052075a6bde62324e5447bbc988d28827",
+        "bytes": 4451241,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/neko/slyus/slyus_hair_PSD.psd",
+        "sha256": "5ba4aea004c62e8f6280bfbb9b6502c6cba71d2795b61fb73372630f5bb204be",
+        "bytes": 499274,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/neko/Neko.blend",
+        "sha256": "465c43e8f60b1bba76a5819d8010047cf97a69854da8dfe2ee4b6e2c640835ba",
+        "bytes": 2177036,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/neko/090-NEKO-ANIM-12.blend",
+        "sha256": "da08c1e06a5e2bd4aa1fa9891e771f5b346e1c91419f00965369a3107ebdf786",
+        "bytes": 6942456,
+        "editable_source": true
+      },
+      {
+        "archive": "openarena-088-data_0.8.8.orig.tar.bz2",
+        "member": "openarena-088-data-0.8.8.orig/source/assets/models/neko/nekonew46.blend",
+        "sha256": "824d29c86b966fb8b8841bfa9779aaa8e6f8f4eeccb3f6e2222f046b89dffb80",
+        "bytes": 306030,
+        "editable_source": true
+      }
+    ]
+  }
+}

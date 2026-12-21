@@ -1,0 +1,24 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <TargetName>$(OvaRendererName)</TargetName>
+    <PreBuildEventUseInBuild Condition="'$(MSBuildProjectName)' == 'renderer2'">false</PreBuildEventUseInBuild>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>USE_RENDERER_DLOPEN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\qcommon\q_shared.c;..\..\qcommon\q_math.c;..\..\qcommon\puff.c" />
+    <ClCompile Remove="..\win_glimp.c;..\win_qgl.c" />
+    <CustomBuild Include="..\..\asm\common_x64.asm">
+      <Command>ml64.exe /nologo /c /Fo"$(IntDir)common_x64.obj" "%(FullPath)"</Command>
+      <Outputs>$(IntDir)common_x64.obj</Outputs>
+      <LinkObjects>true</LinkObjects>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'renderer2'">
+    <ClCompile Remove="build\dynamic\renderer2\*.c" />
+    <ClCompile Include="$(OvaShaderDirectory)\*.c" />
+  </ItemGroup>
+</Project>

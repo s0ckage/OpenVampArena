@@ -1,0 +1,15 @@
+{
+  "baseoa/pak0.pk3": "5bf50ed038fe8098f32e2e9bec7184a763ae2030c8feccef1e8448f6bd7d027f",
+  "baseoa/pak1-maps.pk3": "acbbca596c4c29dd029e739c36252768bb271ab77700e543eb6bcb26fa415856",
+  "baseoa/pak2-players-mature.pk3": "b54e8e6cefdad8b7d3ceb4d10669e6393f205e007116538bd45c19bfdcb80bd8",
+  "baseoa/pak2-players.pk3": "5021d10cc90ff29158c1750120b8fe0f036c1f20f030a86803313367ca6e3757",
+  "baseoa/pak4-textures.pk3": "aa0a8f59fbb0847e9160f05f2e357bcb1acb66b2b95eb5b68f6302ce9ed78e3c",
+  "baseoa/pak5-TA.pk3": "17f6657d9e59e1afc2333474483786e9b2f9f530855d3bb36428780781fe54aa",
+  "baseoa/pak6-misc.pk3": "94ffcd3a8283163be4b32a7d3a6e0431c2c4f6225db71c1bd3f2474e904c81ae",
+  "baseoa/pak6-patch085.pk3": "3b78aa386ecc2ff98c1af0d468f4e54dc2b290968f8eed44a0c5d3a2094c41a8",
+  "baseoa/pak6-patch088.pk3": "a4c3827c7e7e0d7572240d67026e6045db9263bc6c2ca31a704ae96d8516419c",
+  "baseoa/pak_ova_stock_courses.pk3": "4c97751a7b82e268175a7404306e8f6ecbdebdad95d6635455331efe098b2c97",
+  "openvamparena/openvamparena.pk3": "cc139a333ce2f67ea1519516d98736e96a9eb9740725d16ad14019494fb78cae",
+  "openvamparena/pak_ova_gamecode.pk3": "1e11fed9feaa6b64094a1104e0f84fec2cd762fe741c9e32c85c190dde1d87b6",
+  "openvamparena/zzz_ova_players.pk3": "27db9fdb3b29e1459d57bc7f19ef96e4e7ca717d4713cd4a8d71b916d7c6e271"
+}

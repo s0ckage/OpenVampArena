@@ -1,0 +1,1068 @@
+{
+  "maps_scanned": 149,
+  "bsp47_advertisements": {
+    "aerowalk": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "almostlost": {
+      "boards": 5,
+      "model_shaders": {
+        "textures/ad_content/2x1": 5
+      }
+    },
+    "arkinholm": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "asylum": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "basesiege": {
+      "boards": 6,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 5
+      }
+    },
+    "battleforged": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "beyondreality": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2,
+        "textures/ad_content/2x1_trans_sfx": 6
+      }
+    },
+    "blackcathedral": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "bloodlust": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2,
+        "textures/ad_content/2x1_trans_sfx": 2
+      }
+    },
+    "bloodrun": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1_sfx_secret": 3
+      }
+    },
+    "brimstoneabbey": {
+      "boards": 7,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1": 4,
+        "textures/ad_content/2x1_sfx": 1
+      }
+    },
+    "campercrossings": {
+      "boards": 6,
+      "model_shaders": {
+        "textures/ad_content/2x1": 6
+      }
+    },
+    "campgrounds": {
+      "boards": 6,
+      "model_shaders": {
+        "textures/ad_content/2x1": 6
+      }
+    },
+    "cannedheat": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1": 1
+      }
+    },
+    "chemicalreaction": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "citycrossings": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "cliffside": {
+      "boards": 1,
+      "model_shaders": {
+        "textures/ad_content/2x1": 1
+      }
+    },
+    "coldcathode": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1": 6
+      }
+    },
+    "coldwar": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "concretepalace": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "corrosion": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 1
+      }
+    },
+    "courtyard": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "deepinside": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "demonkeep": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1": 6
+      }
+    },
+    "devilish": {
+      "boards": 5,
+      "model_shaders": {
+        "textures/ad_content/1x1": 3,
+        "textures/ad_content/2x1": 1,
+        "textures/ad_content/4x1": 1
+      }
+    },
+    "diesirae": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "dismemberment": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "divineintermission": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "doubleimpact": {
+      "boards": 6,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1": 2,
+        "textures/ad_content/2x1_trans_sfx": 2
+      }
+    },
+    "dreadfulplace": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "dredwerkz": {
+      "boards": 5,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "duelingkeeps": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1": 4,
+        "textures/ad_content/2x1_trans_sfx": 2
+      }
+    },
+    "electrichead": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "eviscerated": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1_trans_sfx": 2
+      }
+    },
+    "evolution": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 1,
+        "textures/ad_content/2x1_trans_sfx": 2
+      }
+    },
+    "eyetoeye": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/1x1_sfx": 2,
+        "textures/ad_content/2x1_sfx": 2
+      }
+    },
+    "falloutbunker": {
+      "boards": 7,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3,
+        "textures/ad_content/2x1_trans_sfx": 4
+      }
+    },
+    "fatalinstinct": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "finnegans": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "fluorescent": {
+      "boards": 14,
+      "model_shaders": {
+        "textures/ad_content/2x1": 14
+      }
+    },
+    "foolishlegacy": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "furiousheights": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "gothicrage": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "grimdungeons": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3,
+        "textures/ad_content/2x1_trans_sfx": 1
+      }
+    },
+    "hearth": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "hektik": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "hellsgate": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "heroskeep": {
+      "boards": 5,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3,
+        "textures/ad_content/2x1_trans_sfx": 2
+      }
+    },
+    "hiddenfortress": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "houseofdecay": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "infinity": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/1x1": 6,
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "innersanctums": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "intervention": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2,
+        "textures/ad_content/2x1_trans_sfx": 2
+      }
+    },
+    "ironworks": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "japanesecastles": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/1x1": 4,
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "jumpwerkz": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1_trans_sfx": 2
+      }
+    },
+    "leftbehind": {
+      "boards": 10,
+      "model_shaders": {
+        "textures/ad_content/1x1_sfx": 1,
+        "textures/ad_content/2x1_sfx": 9
+      }
+    },
+    "leviathan": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 1,
+        "textures/ad_content/2x1_nolightmap": 1,
+        "textures/ad_content/2x1_trans_sfx": 1
+      }
+    },
+    "limbus": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "longestyard": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1_trans_sfx": 3
+      }
+    },
+    "lostparadise": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1": 6
+      }
+    },
+    "lostworld": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "monastery": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "namelessplace": {
+      "boards": 5,
+      "model_shaders": {
+        "textures/ad_content/1x1": 3,
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "newcerberon": {
+      "boards": 12,
+      "model_shaders": {
+        "textures/ad_content/1x1_sfx": 4,
+        "textures/ad_content/2x1_sfx": 8
+      }
+    },
+    "overgrowth": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/ad1x1": 4,
+        "textures/ad_content/ad2x1": 2,
+        "textures/ad_content/ad4x1": 2
+      }
+    },
+    "overkill": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "overlord": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4,
+        "textures/ad_trim/adframe_wide_3trans_noframe": 4
+      }
+    },
+    "phrantic": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "pillbox": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/1x1_flat_nonsolid": 4,
+        "textures/ad_content/2x1_flat_nonsolid": 4
+      }
+    },
+    "provinggrounds": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "purgatory": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "quarantine": {
+      "boards": 1,
+      "model_shaders": {
+        "textures/ad_content/2x1": 1
+      }
+    },
+    "qzpractice1": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "qzpractice2": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "qztraining": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "railyard": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "realmofsteelrats": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "rebound": {
+      "boards": 12,
+      "model_shaders": {
+        "textures/ad_content/2x1": 10,
+        "textures/ad_content/2x1_trans_sfx": 2
+      }
+    },
+    "reflux": {
+      "boards": 6,
+      "model_shaders": {
+        "textures/ad_content/2x1": 6
+      }
+    },
+    "retribution": {
+      "boards": 7,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 6
+      }
+    },
+    "revolver": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "scornforge": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/ad3_wide_2x1_full": 4,
+        "textures/ad_trim/adframe_wide_3trans_noframe": 4
+      }
+    },
+    "seamsandbolts": {
+      "boards": 6,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "shakennotstirred": {
+      "boards": 6,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "shiningforces": {
+      "boards": 6,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2,
+        "textures/ad_content/2x1_trans_sfx": 4
+      }
+    },
+    "siberia": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "silence": {
+      "boards": 6,
+      "model_shaders": {
+        "textures/ad_content/2x1": 6
+      }
+    },
+    "sinister": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "skyward": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1_trans_sfx": 4
+      }
+    },
+    "solid": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "somewhatdamaged": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "sorrow": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "spacechamber": {
+      "boards": 5,
+      "model_shaders": {
+        "textures/ad_content/1x1": 3,
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "spacectf": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "spidercrossings": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "spillway": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1": 4
+      }
+    },
+    "stonekeep": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1": 6
+      }
+    },
+    "stronghold": {
+      "boards": 6,
+      "model_shaders": {
+        "textures/ad_content/2x1": 6
+      }
+    },
+    "terminalheights": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/2x1_trans_sfx": 4
+      }
+    },
+    "terminatria": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/1x1": 6,
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "terminus": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/1x1_trans_sfx": 1,
+        "textures/ad_content/2x1_sfx": 3
+      }
+    },
+    "theatreofpain": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "theedge": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1_sfx": 2
+      }
+    },
+    "theepicenter": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "threestory": {
+      "boards": 1,
+      "model_shaders": {
+        "textures/ad_content/2x1": 1
+      }
+    },
+    "thunderstruck": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "tornado": {
+      "boards": 5,
+      "model_shaders": {
+        "textures/ad_content/2x1": 5
+      }
+    },
+    "toxicity": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/1x1": 1,
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "trinity": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "troubledwaters": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/2x1": 8
+      }
+    },
+    "useandabuse": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/1x1_flat": 1,
+        "textures/ad_content/2x1_flat": 1
+      }
+    },
+    "verticalvengeance": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/2x1": 3
+      }
+    },
+    "vortexportal": {
+      "boards": 12,
+      "model_shaders": {
+        "textures/ad_trim/adframe_wide_3trans_noframe": 12
+      }
+    },
+    "warehouse": {
+      "boards": 4,
+      "model_shaders": {
+        "textures/ad_content/1x1_trans_sfx": 1,
+        "textures/ad_content/2x1_sfx": 1,
+        "textures/ad_content/2x1_trans_sfx": 2
+      }
+    },
+    "wargrounds": {
+      "boards": 3,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2,
+        "textures/ad_content/2x1": 1
+      }
+    },
+    "wicked": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/1x1_flat": 1,
+        "textures/ad_content/2x1_flat": 1
+      }
+    },
+    "windowpain": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/2x1": 2
+      }
+    },
+    "windsongkeep": {
+      "boards": 2,
+      "model_shaders": {
+        "textures/ad_content/1x1": 2
+      }
+    },
+    "zen": {
+      "boards": 8,
+      "model_shaders": {
+        "textures/ad_content/2x1": 8
+      }
+    }
+  },
+  "candidate_materials": {
+    "models/mapobjects/flag/banner_strgg": {
+      "maps": [
+        "brimstoneabbey",
+        "campgrounds",
+        "eviscerated",
+        "leviathan",
+        "lostworld",
+        "provinggrounds",
+        "satanic",
+        "spacechamber",
+        "spillway"
+      ],
+      "image_stages": [
+        "models/mapobjects/flag/banner_strgg.tga"
+      ],
+      "decision": "existing decorative cloth remap"
+    },
+    "textures/base_wall/main_q3abanner": {
+      "maps": [
+        "terminalheights",
+        "verticalvengeance"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/base_wall/comp3text.tga",
+        "textures/base_wall/comp3textb.tga",
+        "textures/base_wall/main_q3abanner.tga"
+      ],
+      "decision": "remap decorative image stages"
+    },
+    "textures/base_wall/protobanner": {
+      "maps": [
+        "almostlost",
+        "limbus",
+        "seamsandbolts",
+        "shakennotstirred"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/base_wall/protobanner.tga"
+      ],
+      "decision": "remap decorative image stages"
+    },
+    "textures/base_wall/protobanner_nonsolid": {
+      "maps": [
+        "namelessplace"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/base_wall/protobanner.tga"
+      ],
+      "decision": "remap decorative image stages"
+    },
+    "textures/base_wall/protobanner_ow": {
+      "maps": [
+        "almostlost"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/base_wall/protobanner_ow.tga"
+      ],
+      "decision": "remap decorative image stages"
+    },
+    "textures/base_wall/protobanner_still": {
+      "maps": [
+        "hellsgate"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/base_wall/protobanner.tga"
+      ],
+      "decision": "remap decorative image stages"
+    },
+    "textures/ct_1997/banner_01": {
+      "maps": [
+        "leftbehind",
+        "theedge",
+        "warehouse"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/ct_1997/banner_01.tga"
+      ],
+      "decision": "remap decorative image stages"
+    },
+    "textures/ct_1997/banner_01_still": {
+      "maps": [
+        "theedge",
+        "warehouse"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/ct_1997/banner_01.tga"
+      ],
+      "decision": "remap decorative image stages"
+    },
+    "textures/ct_1997/banner_02": {
+      "maps": [
+        "leftbehind",
+        "theedge"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/ct_1997/banner_02.tga"
+      ],
+      "decision": "remap decorative image stages"
+    },
+    "textures/ct_1997_ctf/banner_01_blue_S": {
+      "maps": [
+        "newcerberon"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/ct_1997_ctf/banner_01_blue.tga"
+      ],
+      "decision": "retain CTF team colour marking"
+    },
+    "textures/ct_cure/item_marker": {
+      "maps": [
+        "cure"
+      ],
+      "image_stages": [
+        "textures/ct_cure/decal_inner_ring.tga",
+        "textures/ct_cure/decal_logo.tga",
+        "textures/ct_cure/decal_outer_ring.tga"
+      ],
+      "decision": "retain functional item marker"
+    },
+    "textures/ct_ragnarok/curse_banner": {
+      "maps": [
+        "ragnarok"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/ct_ragnarok/curse_banner.tga"
+      ],
+      "decision": "remap decorative image stages"
+    },
+    "textures/ct_ragnarok/ragnarok_banner_blue": {
+      "maps": [
+        "ragnarok"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/ct_ragnarok/ragnarok_banner_blue.tga",
+        "textures/sfx/shadow.tga"
+      ],
+      "decision": "review; no automatic replacement"
+    },
+    "textures/ct_ragnarok/ragnarok_banner_yellow": {
+      "maps": [
+        "ragnarok"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/ct_ragnarok/ragnarok_banner_yellow.tga",
+        "textures/sfx/shadow.tga"
+      ],
+      "decision": "review; no automatic replacement"
+    },
+    "textures/ctf2/blue_banner02": {
+      "maps": [
+        "basesiege",
+        "delirium",
+        "doubleimpact",
+        "falloutbunker",
+        "innersanctums",
+        "jumpwerkz",
+        "overlord",
+        "rebound",
+        "scornforge"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/ctf2/blue_banner02.tga"
+      ],
+      "decision": "retain CTF team colour marking"
+    },
+    "textures/ctf2/blue_banner02_nonsolid": {
+      "maps": [
+        "scornforge"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/ctf2/blue_banner02.tga"
+      ],
+      "decision": "retain CTF team colour marking"
+    },
+    "textures/ctf2/red_banner02": {
+      "maps": [
+        "basesiege",
+        "delirium",
+        "doubleimpact",
+        "falloutbunker",
+        "innersanctums",
+        "jumpwerkz",
+        "overlord",
+        "rebound",
+        "scornforge"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/ctf2/red_banner02.tga"
+      ],
+      "decision": "retain CTF team colour marking"
+    },
+    "textures/ctf2/red_banner02_nonsolid": {
+      "maps": [
+        "scornforge"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/ctf2/red_banner02.tga"
+      ],
+      "decision": "retain CTF team colour marking"
+    },
+    "textures/desctf5/des_banner_blue": {
+      "maps": [
+        "zen"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/desctf5/des_banner_blue.tga"
+      ],
+      "decision": "retain CTF team colour marking"
+    },
+    "textures/desctf5/des_banner_red": {
+      "maps": [
+        "zen"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/desctf5/des_banner_red.tga"
+      ],
+      "decision": "retain CTF team colour marking"
+    },
+    "textures/proto2/ql_logo": {
+      "maps": [
+        "qztraining"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/proto2/ql_logo.jpg",
+        "textures/proto2/ql_logo_glow.jpg",
+        "textures/proto2/ql_logo_glow2.jpg"
+      ],
+      "decision": "remap decorative logo and both glow images"
+    },
+    "textures/ql/flat_logo": {
+      "maps": [
+        "eyetoeye"
+      ],
+      "image_stages": [
+        "textures/ql/flat_logo_decal.tga"
+      ],
+      "decision": "remap decorative logo decal"
+    },
+    "textures/se_gothic/repent_banner_01": {
+      "maps": [
+        "repent"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/se_gothic/repent_banner_01.tga"
+      ],
+      "decision": "remap decorative image stages"
+    },
+    "textures/tp_ctf/PU_spawn": {
+      "maps": [
+        "coldcathode"
+      ],
+      "image_stages": [
+        "$lightmap",
+        "textures/tp_ctf/snow_tiles_logo.tga"
+      ],
+      "decision": "retain functional power-up marker"
+    }
+  },
+  "map_parse_errors": {},
+  "shader_parse_errors": []
+}

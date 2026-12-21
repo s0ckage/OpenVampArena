@@ -1,0 +1,342 @@
+{
+  "schema": 1,
+  "revisionOfTestedMedia": "ddc07fd7cdebebc5278b42aeeb6388d196a2bea1",
+  "coreArchiveSha256": "32ca45947deee9929847208159d84f216d8be687ad2417b6c284dde2cac1b99a",
+  "pillowVersion": "12.3.0",
+  "recoveredSources": {
+    "tools/assets/gore_cc0/airborne_revision_20261023/compact_drop.png": {
+      "bytes": 522134,
+      "sha256": "acf6c5ce82e7def5255ed0dfb1ca8c0aaa4f4ae2a0e831241b6eb652d22684be"
+    },
+    "tools/assets/gore_cc0/airborne_revision_20261023/GENERATION.json": {
+      "bytes": 1225,
+      "sha256": "95386a637cdb3a6169c3e5ddfc292cb7e5120dbb593f27c4b96bf917770188f6"
+    },
+    "tools/assets/gore_cc0/flesh_revision/blood_spray.png": {
+      "bytes": 468218,
+      "sha256": "ba45e88abf52275fbe07d84cb29f512c113293754f297350eec483162690a03b"
+    },
+    "tools/assets/gore_cc0/flesh_revision/flesh_albedo.png": {
+      "bytes": 2808449,
+      "sha256": "ec2d962d6d961cd0a00c987523c80a8543d6758ba80b2c95bd2706439a848b47"
+    },
+    "tools/assets/gore_cc0/flesh_revision/flesh_albedo_v2.png": {
+      "bytes": 3235843,
+      "sha256": "b20d76f0ba8ab5f374ddf8f506a5d3e37affc10b3b64f239bd1f2fe4be4fa2b0"
+    },
+    "tools/assets/gore_cc0/flesh_revision/GENERATION.json": {
+      "bytes": 1939,
+      "sha256": "803216fb90e9557f3f218581f9388349ecd87e6ba569567acec8686b9c946262"
+    },
+    "tools/assets/gore_cc0/flesh_revision/GENERATION_V2.json": {
+      "bytes": 1112,
+      "sha256": "1b8d78e7c641f00e0e2be2c196201db7162cef7f2d4a357ed72d793a407003bf"
+    },
+    "tools/assets/gore_cc0/generate_animated_gore.py": {
+      "bytes": 13647,
+      "sha256": "03ee06171c45e7f2e919d4aa84d6e11cfc70c1778aee78015526187cd6064aa0"
+    },
+    "tools/assets/gore_cc0/generate_wet_sounds.py": {
+      "bytes": 3779,
+      "sha256": "407b2575c0394a78ca40b83fb7269711d0d7fb919755c15cf282b7b4b46262f2"
+    },
+    "tools/assets/gore_cc0/obj_to_md3.py": {
+      "bytes": 7266,
+      "sha256": "3fc2aac5fb9be8e0ebb6a580f8d2da3107b264753a851d027d972f900c210356"
+    },
+    "tools/assets/gore_cc0/ova_gore.shader": {
+      "bytes": 2099,
+      "sha256": "47a41f3b5ab2e77c2e038e2ebd94fd8ad5dc0c901022006d80bcb64a083c29f7"
+    },
+    "tools/assets/gore_cc0/reproduce_flesh_textures.py": {
+      "bytes": 2098,
+      "sha256": "3711934118f316c4a453adff994f3621a81ab824be0448b55b7535bfc5d1bfb4"
+    }
+  },
+  "verifiedRuntime": {
+    "models/ova_gore/animated/head.md3": {
+      "sha256": "12a777ef92c54f4656cca9948690c77ea8a705a55305e128a9d9f60c0679fb99",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/head_contact1.md3": {
+      "sha256": "6df1f2d3b686d95543e50263652b0a3afa09dd1780bad29cd3cef2e33a69704c",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/head_contact2.md3": {
+      "sha256": "5183121abcdc2e9e3447e6280ff3739992dbc9154dc832c27dd91aa89ddb7aa1",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/torso.md3": {
+      "sha256": "ac51d85d5f1e837bb7740667038e332b59e70ad6c50e44d54dee1958c84930c0",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/torso_contact1.md3": {
+      "sha256": "2f15dcafd25ecded541f15584a0f22a90d277c31de02eea2cf4b14b862d86075",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/torso_contact2.md3": {
+      "sha256": "16be5468658c3cb4c7c6895879f880c1dd144070e372efa2354573db9d9e41e9",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/arm.md3": {
+      "sha256": "26e31a9d4d1f74c10d505c3e4c27b17b5f2297866e13f317d10623e20b467677",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/arm_contact1.md3": {
+      "sha256": "2408479acc264b76905d8dd94113211b2f5f840f2825ad009daefaaf06e64d6c",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/arm_contact2.md3": {
+      "sha256": "9d88a1f3c55355f2e8adecf0250e69745cf5b7755d43c4224e68e86505226cf4",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/hand.md3": {
+      "sha256": "9c7b1fa6194cf530356e8c56c2cafd20035f3f9ffc9c3702ee62091102f9fb8a",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/hand_contact1.md3": {
+      "sha256": "92b677dad2671cc9275796289519ef414cb248648ecc532fba8f25762f5ec562",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/hand_contact2.md3": {
+      "sha256": "938c3c3156097705a6ecce81718a630e1ceddeb36813d4096ea49ca449e2c437",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/lungs.md3": {
+      "sha256": "3c8c2ac3afbed485029baf28e7eaf1b82c15f9d4583435bf1414a3173235a2c8",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/lungs_contact1.md3": {
+      "sha256": "ae80b7a6a79a00a19d5d74252d7983c11e012f0294d3a15dacbd150f8b064264",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/lungs_contact2.md3": {
+      "sha256": "45d1e61b71baf7269eb64989fbdbd7540c414e2f73d14d0430d731b0e0ec591c",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/leg.md3": {
+      "sha256": "050598aadea49e35dcbd67aab0084d665e09a4762cf9fc2addc3c80d618dc0a6",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/leg_contact1.md3": {
+      "sha256": "aaba845b7193c0eac87aeb74dbfc5169542430958fbe9194627b0c4102d22222",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/leg_contact2.md3": {
+      "sha256": "76a30e4b050f4cfa7aa52d21d52d31a3198e2cd28e64ddb20a62d93f16812fb3",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/heart.md3": {
+      "sha256": "3b05cc2f0c2b08d500f88f5f626beb7ba6fa813f650e982381e3f2485f7002fb",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/heart_contact1.md3": {
+      "sha256": "2ceae1127e61f2dbdd1c56a6008bf97435ace19aaae37b93352812cac188ff08",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/heart_contact2.md3": {
+      "sha256": "c7dd97c3bff36dbfe3114dd9e97bc6f9f974eeff46c891d45f25aa96dd310ff7",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/skull.md3": {
+      "sha256": "203cce344514f7a7073494f2f99c69f230a30800a75fe1ce3f86adef8a84e738",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/skull_contact1.md3": {
+      "sha256": "50156399b4c15d006b9c8bfa5e0465baf588130af082cedf6c9d0c1f8bea1bc4",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/skull_contact2.md3": {
+      "sha256": "7832190081ab92f40810a72dc9c43c206b4ebbf5c10e5dbc8455dd38709c5eef",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/foot.md3": {
+      "sha256": "9fec544165b4ae57c2fdfd3cd9595f92b3b7a57d1260ab9535dfbdd8689b4c3b",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/foot_contact1.md3": {
+      "sha256": "27bf9936d1cf3c2e373cb7e59cdbe434176457f7f85a74f159c07d4b49916ee3",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/animated/foot_contact2.md3": {
+      "sha256": "705eb3cc6530e657a22af4750c43bb525050c5f22ef74a624e9b35135d52f2d4",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/meat_chunk_01.md3": {
+      "sha256": "db35347c2e273733eb25ace20bc46d5a72d6de97660487bc63e120caaba6351f",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/meat_chunk_01_contact1.md3": {
+      "sha256": "346204739dd949e7acd667e1abb67728b43d3646411d2c83cd591dde6c2f285b",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/meat_chunk_01_contact2.md3": {
+      "sha256": "8dd785bb75ee69aa1ea400cc9c67288fdd16575deb7c410eeca95a9af1e9809e",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/meat_chunk_02.md3": {
+      "sha256": "33ddc8cf8ad39e4884c9be5dff1a473c0215d5271dd21ba909401dad9144a508",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/meat_chunk_02_contact1.md3": {
+      "sha256": "89ce41d574b2f78316e41a6b4e1c0dfc22b5a7684ee41fff2d5dff6accffca7b",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/meat_chunk_02_contact2.md3": {
+      "sha256": "ac43ea5452dd00da1ad158973696bbe004313106f6d2db8be3082890d1c645de",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/meat_chunk_03.md3": {
+      "sha256": "20319292629b47eef13ed43e88ea13ed7bc81b0d0a51e0c0cfaa15b339e5a870",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/meat_chunk_03_contact1.md3": {
+      "sha256": "cef74ca1bd94ccb12eb4987eac62dc58bea1370257833b2eeaa96c1588589569",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/meat_chunk_03_contact2.md3": {
+      "sha256": "2eed8f58938a2b0a32204f500c97b7adcaf2d6476c8e4b6ce9e5064ad3a2c4cc",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/small_organ.md3": {
+      "sha256": "52cbe4b4c324bbd88a3cebf5ff97b87303cc6c6fb123dc8571281a107ee93dfa",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/small_organ_contact1.md3": {
+      "sha256": "686e3137092d2f611a189276c2c42ab6a6cf08f6db375105b216588dde3408c2",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/small_organ_contact2.md3": {
+      "sha256": "a8a492fed4443f499eac56170a0635bc443968181cb51f1b5f19d858821a8efa",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/bone.md3": {
+      "sha256": "9a4337f3d8d848ffcd3803b23a4672729a2d2a5bb04bb9cb7fb04b1d19b5c703",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/bone_contact1.md3": {
+      "sha256": "c2f2dc9cefb13b5376456147e42c9797597f8a92105a269ec8f4a9b917f7f18b",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/bone_contact2.md3": {
+      "sha256": "a689380a8ba0634a6417103a9207236ff4bfdac216d99d50ebd7cc6f5bac5434",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/skull_fragment.md3": {
+      "sha256": "85461175bee16a3a4882dd419d00354197e726fe3574b9dbde7439b736e95052",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/skull_fragment_contact1.md3": {
+      "sha256": "bc98cba60dab5e880981c93f14705797e70340928d45f78d654d7d2dad435dd4",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "models/ova_gore/mini/skull_fragment_contact2.md3": {
+      "sha256": "06ce33ec5d5328f039b0068e9bc5e0e9651f30d523f199e05bc9ca1bd10ffb56",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "gfx/ova_gore/blood/flesh_spray.tga": {
+      "sha256": "90830e920255af1970e6560c262af1c304388845cb409e485069c7d8cfe904ae",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "gfx/ova_gore/blood/compact_drop.tga": {
+      "sha256": "7fee2aa89799199406bc5de18cf3988cc46d8b0a306ac51f2aa5d6af341b4f33",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "scripts/ova_gore_animated.shader": {
+      "sha256": "4f2f531308fa568a35798c7c6d2580f153ea86004222d5b8531301ccf9747ec5",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "licenses/ova_gore/ANIMATED_GORE_SOURCE.json": {
+      "sha256": "67e406f3df66a6720080c7022f74589e48a99e6ab0cb0b9c0a3f88245b633dfd",
+      "reproducedWith": "generate_animated_gore.py"
+    },
+    "sound/ova_gore/explode_01.wav": {
+      "sha256": "bc1b50c292d714c4d0430ae0bfb15b4555174892df9e887248dc04d090c383c4",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/explode_02.wav": {
+      "sha256": "ae542fdf94dadb95e8489c280909036433ce1689596b7acde3e1693bf69ae0f4",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/explode_03.wav": {
+      "sha256": "979d977539b92bee63df3720aec68e2622639ab45be0502e2a9ee06056bacdac",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/secondary_01.wav": {
+      "sha256": "9e934773db831acca985b8833b01d7c3746b79fdb52681d5e0d2a7a30ff0d26b",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/secondary_02.wav": {
+      "sha256": "26d5aa49cb6853001180a99df88430d346ab63aa88825cd0b0cf4f8db52d3c99",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/secondary_03.wav": {
+      "sha256": "97588c480ca77aca081bef891ef7c6d05dd5ae6318d9e1b1b4f5667ac9809d76",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/heavy_01.wav": {
+      "sha256": "4d1e11f025936d213d7a73614db734766c165d3d7d53af525f7f4bb737e19af8",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/heavy_02.wav": {
+      "sha256": "ac57578dec6356bbf16c23e3a86522c9be228b5e5605541a6ea6d5a7d2eddd9d",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/heavy_03.wav": {
+      "sha256": "5a684a4bf74c7b9c98ae3303b3ef23a183db758c83ce49f1ca34430f1d778505",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/light_01.wav": {
+      "sha256": "2ba91b799bc348cb378ea9475302768fc18a6bd3b7794809d52b36b04b2b3d73",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/light_02.wav": {
+      "sha256": "99c8ca0cba57574c94e6d75cf5f6370943490e68e78de432cea3067cc97c02cf",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/light_03.wav": {
+      "sha256": "f16fd23f261a6aff7ca11930fd9e9cde95f209ff7e9c36e00070278475e226da",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/stick_01.wav": {
+      "sha256": "1782135160242981862c5c893d13803775bf05aa5105cf65a3565b2c1a821a4b",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/stick_02.wav": {
+      "sha256": "98eebce9854db48680053f915af851cdc5bc750938b21257f833e39b12a55aad",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/stick_03.wav": {
+      "sha256": "aac87f505d81eae516aa2a754e1555ed82580b06659caadf92d9debc85d6bb39",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/detach_01.wav": {
+      "sha256": "6fbcef148954deca57f0efdecfd39bd03802fd34d704b1fadc0b989176bead3f",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/detach_02.wav": {
+      "sha256": "d6001c8f136a7b43c3bfba55ffcd49cb55e6db87e296f9547e8e41b3ebaf8ac0",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "sound/ova_gore/detach_03.wav": {
+      "sha256": "928668987bbd8aea8da77f8fa34d7ae7ae5c5465db67e0a3a87190bca4fb54f1",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "licenses/ova_gore/WET_SOUND_SOURCE.json": {
+      "sha256": "de39b4cfc8fa27dafa07f610791572285d1a2f064702c10f25025616b30e471a",
+      "reproducedWith": "generate_wet_sounds.py"
+    },
+    "textures/ova_gore/gibs/flesh_atlas.tga": {
+      "sha256": "1d24eb0d0a8dc673b71c90a96d4af1c4d770fd4be83afc422025d939bbac9f85",
+      "reproducedWith": "reproduce_flesh_textures.py"
+    },
+    "textures/ova_gore/gibs/flesh_red.tga": {
+      "sha256": "3a64436ba71899ae84cefddc34a182cfbac0ce72b3457a1207817b959e58121c",
+      "reproducedWith": "reproduce_flesh_textures.py"
+    },
+    "scripts/ova_gore.shader": {
+      "sha256": "47a41f3b5ab2e77c2e038e2ebd94fd8ad5dc0c901022006d80bcb64a083c29f7",
+      "reproducedWith": "ova_gore.shader"
+    }
+  }
+}
