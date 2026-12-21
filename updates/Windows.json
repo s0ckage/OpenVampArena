@@ -1,19 +1,19 @@
 {
-  "expires": 1800482190,
-  "issued": 1797890190,
-  "key": "90d01b8321d685d85545515829d28f60aff87f3dd043b61d92beb2bbede98a1e",
+  "expires": 1800488963,
+  "issued": 1797896963,
+  "key": "08bcb1fd7062d2389f18157760a5a17e85252505759eb5c5d39caae39a5f9628",
   "platform": "Windows",
   "project": "OpenVampArena",
-  "release": "18b067c0c0c6543058ccb5df0cf824fca9282e668d49fd3a833768149c70719e",
+  "release": "c3adf2d560ffb91e6a0f4b609d9019f655e3a1c97a4aa38913f3f8815575bae6",
   "repo": "s0ckage/OpenVampArena",
   "revoked": [],
-  "sequence": 2,
-  "signature": "c9b329309044ff5dbe3206d254037fc68331696018afaa55b6b04332a712021cb69aea587f2f2b485faff16a720f1bfcdf9982d884e0bc03156e3c672fc48609",
+  "sequence": 3,
+  "signature": "f40a793a2b3919782ee0da9f0cd83377de7fd9411857e0bfcc2800c2deecfc47b636d9e154efd7df4744115019e2be2e5a325316081f80105e82c05518547500",
   "type": "release-policy-v1",
   "version": [
     0,
     9,
     9,
-    2
+    3
   ]
 }
