@@ -2947,21 +2947,36 @@ static qhandle_t CG_PlayerStyleShader(int style) {
 void OVA_DrawOutline(const refEntity_t *part, entityState_t *owner, qboolean weapon) {
     static const float widths[]={.25f,.35f,.5f,.7f,1.f,1.4f,2.f,2.8f,4.f,5.6f};
     static const float pixels[]={0.f,1.4f,2.2f,3.2f};
-    int i,pass,level=weapon?cg_brightWeaponsOutline.integer:cg_enemyOutline.integer;
-    int edge=weapon?cg_brightWeaponsOutlineEdge.integer:cg_enemyOutlineEdge.integer;
-    const char *value=weapon?cg_brightWeaponsOutlineColor.string:cg_enemyOutlineColor.string;
+    static vmCvar_t *const settings[][3]={
+        {&cg_ownOutline,&cg_ownOutlineColor,&cg_ownOutlineEdge},
+        {&cg_ownWeaponOutline,&cg_ownWeaponOutlineColor,&cg_ownWeaponOutlineEdge},
+        {&cg_teamOutline,&cg_teamOutlineColor,&cg_teamOutlineEdge},
+        {&cg_teamWeaponOutline,&cg_teamWeaponOutlineColor,&cg_teamWeaponOutlineEdge},
+        {&cg_enemyOutline,&cg_enemyOutlineColor,&cg_enemyOutlineEdge},
+        {&cg_brightWeaponsOutline,&cg_brightWeaponsOutlineColor,&cg_brightWeaponsOutlineEdge}
+    };
+    int i,pass,level,edge,slot=4;
+    const char *value;
     vec3_t color;
     refEntity_t outline;
     float unit,scale,target;
-    if(level<=0 || !cg.snap || !part->hModel || cg.refdef.height<=0 || cgs.gametype==GT_RACE ||
+    if(!cg.snap || !part->hModel || cg.refdef.height<=0 || cgs.gametype==GT_RACE ||
        (part->renderfx & RF_FIRST_PERSON))return;
     if(owner) {
-        if(owner->eType!=ET_PLAYER || owner->number==cg.snap->ps.clientNum ||
+        if(owner->eType!=ET_PLAYER ||
            (owner->eFlags & EF_DEAD) || (owner->powerups & (1<<PW_INVIS)) ||
            CG_IsFrozenPlayerState(owner) || owner->clientNum<0 || owner->clientNum>=MAX_CLIENTS)return;
-        if(!weapon && CG_IsTeamGametype() &&
-           cgs.clientinfo[owner->clientNum].team==cg.snap->ps.persistant[PERS_TEAM])return;
+        if(owner->clientNum==cg.snap->ps.clientNum) {
+            if(!cg.renderingThirdPerson)return;
+            slot=0;
+        } else if(CG_IsTeamGametype() &&
+            cgs.clientinfo[owner->clientNum].team==cg.snap->ps.persistant[PERS_TEAM])slot=2;
     } else if(!weapon)return;
+    if(weapon)slot++;
+    level=settings[slot][0]->integer;
+    if(level<=0)return;
+    value=settings[slot][1]->string;
+    edge=settings[slot][2]->integer;
     if(level>3)level=3;
     scale=part->nonNormalizedAxes?VectorLength(part->axis[0]):1;
     if(scale<.01f)return;

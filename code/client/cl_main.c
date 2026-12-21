@@ -1338,7 +1338,7 @@ qboolean CL_Disconnect( qboolean showMainMenu ) {
 
 	cl_disconnecting = qtrue;
 	if(!com_sv_running->integer && cls.state>=CA_CONNECTED && !cls.gameSwitch)FS_KeepGeneratedMap("");
-	FS_SelectQLStockMaterials( NULL );
+	FS_SelectQLStockMaterials( NULL, qfalse );
 
 	// Stop demo playback
 	if ( clc.demofile != FS_INVALID_HANDLE ) {
@@ -2788,7 +2788,8 @@ static void CL_DownloadsComplete( void ) {
 	{
 		const char *serverInfo = cl.gameState.stringData + cl.gameState.stringOffsets[CS_SERVERINFO];
 		const qboolean oaServer = !Q_stricmp( Info_ValueForKey( serverInfo, OVA_QL_PROVIDER_CVAR ), "oa" );
-		const qboolean qlStockMap = !Q_stricmp( Info_ValueForKey( serverInfo, OVA_QL_PROVIDER_CVAR ), "ql" ) &&
+		const qboolean qlServer = !Q_stricmp( Info_ValueForKey( serverInfo, OVA_QL_PROVIDER_CVAR ), "ql" );
+		const qboolean qlStockMap = qlServer &&
 			atoi( Info_ValueForKey( serverInfo, "ova_stockMap" ) );
 		const char *mapname = Info_ValueForKey( serverInfo, "mapname" );
 		char bsp[MAX_QPATH];
@@ -2802,7 +2803,7 @@ static void CL_DownloadsComplete( void ) {
 			if ( qlStockMap ) Com_Error( ERR_DROP, "%s", OVA_QL_PROVIDER_INCOMPLETE_MESSAGE );
 			Com_Error( ERR_DROP, "The map '%s' is unavailable after downloads. Check that map downloads are enabled and that you have the required local assets.", mapname );
 		}
-		if ( !FS_SelectQLStockMaterials( oaServer ? NULL : mapname ) && qlStockMap )
+		if ( !FS_SelectQLStockMaterials( oaServer ? NULL : mapname, qlServer && !qlStockMap ) && qlStockMap )
 			Com_Error( ERR_DROP, "%s", OVA_QL_PROVIDER_INCOMPLETE_MESSAGE );
 	}
 

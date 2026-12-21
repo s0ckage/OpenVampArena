@@ -227,6 +227,20 @@ def map_result(bsp, paks, shader_tables):
             "case": sorted(spelling), "overridden_shaders": overlaps}
 
 
+class SupplementalImages:
+    """Only the visual dependency paths available to an add-on map."""
+    def __init__(self, stock):
+        self.stock = stock
+
+    def image(self, path):
+        if normalized(path).startswith(("textures/", "env/", "models/mapobjects/")):
+            return self.stock.image(path)
+        return None
+
+    def entry(self, path):
+        return None
+
+
 def audit(roots, maps, *, ql=None):
     with ExitStack() as stack:
         packs = []
@@ -255,6 +269,13 @@ def audit(roots, maps, *, ql=None):
                                                (local.member.CRC, local.member.file_size))
                 prepared = (map_result(bsp or local, (stock, index), (stock_shaders, normal_shaders))
                             if use_stock and len(layers) == 1 else published)
+                # A supplemental visual lookup may fill gaps on a QL server.
+                # It cannot authorize a stock BSP with a different checksum.
+                if ql and bsp and not local and len(layers) == 1:
+                    package = Path(bsp.archive.filename).name.casefold()
+                    if package.startswith("map_") and not package.startswith("map_qlstock_"):
+                        prepared = map_result(bsp, (index, SupplementalImages(stock)),
+                                              (normal_shaders, stock_shaders))
                 results[name] = {"oa": published, "ql_map_materials": prepared}
             except (BadZipFile, StructError, ValueError, OSError) as exc:
                 results[name] = {"error": str(exc)}

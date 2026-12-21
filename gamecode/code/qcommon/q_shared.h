@@ -25,7 +25,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 /* OPENVAMPARENA_QVM_VERSION_BEGIN */
 #ifndef RATMOD_VERSION
-#define RATMOD_VERSION "OpenVampArena 0.9.9"
+#define RATMOD_VERSION "OpenVampArena 0.9.9.2"
 #endif
 /* OPENVAMPARENA_QVM_VERSION_END */
 

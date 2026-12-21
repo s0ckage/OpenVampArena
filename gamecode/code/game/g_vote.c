@@ -202,7 +202,8 @@ static qboolean MapFilter(const char *mapname, int gametypebits_filter, int numP
     int mode = g_gametype.integer;
     int modeBit = 1 << mode;
     char policy[8];
-    if(!Q_stricmpn(mapname,"ova_gen_",8) || !PoolAllows(mapname,qfalse))return qfalse;
+    if(!Q_stricmp(mapname,"ova_hud_preview") || !Q_stricmpn(mapname,"ova_gen_",8) ||
+       !PoolAllows(mapname,qfalse))return qfalse;
     trap_Cvar_VariableStringBuffer("sv_ovaAssetPolicy",policy,sizeof(policy));
     if ((mode == GT_RACE || (bits & (1 << GT_RACE))) && !(bits & modeBit)) {
         /* A mixed-mode Race map must explicitly support the other mode. */

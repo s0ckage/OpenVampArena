@@ -19,7 +19,9 @@ enum { OVA_PLAYER_ROWS = sizeof(ovaOAPlayers) / sizeof(ovaOAPlayers[0]) + sizeof
 static struct {
     menuframework_s menu;
     menutext_s banner,back,record;
-    menulist_s outlines[6];
+    menulist_s outlines[18];
+    menutext_s outlinePage;
+    qboolean showingOutlines;
     qboolean restartTaunt;
     menulist_s body[9];
     menutext_s name;
@@ -92,12 +94,32 @@ static void OVA_PlayerAdd(const char *name, qboolean ql) {
 static const char *ovaPlayerColorCvars[]={"model","color2","cg_forceTeamModel","cg_teamColor","cg_forceEnemyModel","cg_enemyColor","color1","cg_teamWeaponColor","cg_enemyWeaponColor"};
 /* A deliberate base selection clears only this group's part overrides.
  * All writes occur in one UI callback before any preview or userinfo publish. */
-enum { OVA_OUTLINE_FIRST=25, OVA_ENEMY_TINT=26, OVA_GUN_TINT=29 };
+enum { OVA_OUTLINE_FIRST=25, OVA_OUTLINE_COUNT=18, OVA_OUTLINE_PAGE=43 };
 static const char *ovaOutlineCvars[]={
+    "cg_ownOutline","cg_ownOutlineColor","cg_ownOutlineEdge",
+    "cg_ownWeaponOutline","cg_ownWeaponOutlineColor","cg_ownWeaponOutlineEdge",
+    "cg_teamOutline","cg_teamOutlineColor","cg_teamOutlineEdge",
+    "cg_teamWeaponOutline","cg_teamWeaponOutlineColor","cg_teamWeaponOutlineEdge",
     "cg_enemyOutline","cg_enemyOutlineColor","cg_enemyOutlineEdge",
     "cg_brightWeaponsOutline","cg_brightWeaponsOutlineColor","cg_brightWeaponsOutlineEdge"
 };
 static int ovaPlayerColorEditingId=-1;
+static qboolean OVA_IsOutlineTint(int id) {
+    int index=id-OVA_OUTLINE_FIRST;
+    return index>=0 && index<OVA_OUTLINE_COUNT && index%3==1;
+}
+static void OVA_OutlinePage(qboolean show) {
+    int i;
+    ovaPlayers.showingOutlines=show;
+    ovaPlayers.outlinePage.string=show?"MODELS AND COLORS":"PLAYER AND WEAPON OUTLINES";
+    for(i=0;i<ovaPlayers.menu.nitems;i++) {
+        menucommon_s *cell=ovaPlayers.menu.items[i];
+        if(cell->type!=MTYPE_SPINCONTROL)continue;
+        if((cell->id>=OVA_OUTLINE_FIRST && cell->id<OVA_OUTLINE_FIRST+OVA_OUTLINE_COUNT)==show)
+            cell->flags&=~(QMF_HIDDEN|QMF_INACTIVE);
+        else cell->flags|=QMF_HIDDEN|QMF_INACTIVE;
+    }
+}
 static void OVA_PlayerResetParts(int group) {
     int part;char token[64];
     if(group<0 || group>2)return;
@@ -108,7 +130,7 @@ static void OVA_PlayerResetParts(int group) {
 }
 static void OVA_PlayerColorsApplied(void) {
     int id,index;char token[64];
-    if(ovaPlayerColorEditingId==OVA_ENEMY_TINT || ovaPlayerColorEditingId==OVA_GUN_TINT) {
+    if(OVA_IsOutlineTint(ovaPlayerColorEditingId)) {
         id=ovaPlayerColorEditingId-OVA_OUTLINE_FIRST;
         trap_Cvar_VariableStringBuffer(ovaOutlineCvars[id],token,sizeof(token));
         index=OVA_PaletteIndex(token,qfalse);
@@ -126,7 +148,7 @@ static void OVA_PlayerColorsApplied(void) {
 }
 static qboolean OVA_PlayerOpenColor(int id) {
     int group,part,index;char initial[8];const char *value=NULL,*cvar,*title; qboolean inherit;
-    if(id==OVA_ENEMY_TINT || id==OVA_GUN_TINT) {
+    if(OVA_IsOutlineTint(id)) {
         ovaPlayerColorEditingId=id;
         OVA_OpenColorEditor(ovaOutlineCvars[id-OVA_OUTLINE_FIRST],"OUTLINE COLOR",qfalse,NULL,OVA_PlayerColorsApplied);
         return qtrue;
@@ -263,7 +285,8 @@ static void OVA_PlayerEvent(void *ptr, int event) {
     int id, selected;
     if (event != QM_ACTIVATED) return;
     item=(menucommon_s *)ptr; id=item->id;
-    if(id>=OVA_OUTLINE_FIRST && id<OVA_OUTLINE_FIRST+6) {
+    if(id==OVA_OUTLINE_PAGE){OVA_OutlinePage(!ovaPlayers.showingOutlines);return;}
+    if(id>=OVA_OUTLINE_FIRST && id<OVA_OUTLINE_FIRST+OVA_OUTLINE_COUNT) {
         int index=id-OVA_OUTLINE_FIRST;
         selected=ovaPlayers.outlines[index].curvalue;
         if(index%3==1)trap_Cvar_Set(ovaOutlineCvars[index],ovaColorValues[selected]);
@@ -338,7 +361,7 @@ static sfxHandle_t OVA_PlayerKey(int key) {
 static qboolean OVA_PlayerColorLabel(int id,vec4_t swatch,char *label,int size) {
     char token[64],base[64];int group,part,index,i,channel;vec3_t rgb,reference;
     qboolean own=qfalse,inherited=qfalse;
-    if(id==OVA_ENEMY_TINT || id==OVA_GUN_TINT) {
+    if(OVA_IsOutlineTint(id)) {
         trap_Cvar_VariableStringBuffer(ovaOutlineCvars[id-OVA_OUTLINE_FIRST],token,sizeof(token));
         if(!OVA_ColorFromToken(token,qfalse,rgb))VectorClear(rgb);
     }else if(id>=100 && id<109) {
@@ -443,9 +466,8 @@ static void OVA_PreviewOutlineSettings(playerInfo_t *preview,int group) {
     vec3_t rgb;
     char token[64];
     memset(preview->ovaOutline,0,sizeof(preview->ovaOutline));
-    if(group!=2)return;
     for(weapon=0;weapon<2;weapon++) {
-        i=weapon*3;
+        i=group*6+weapon*3;
         level=(int)Com_Clamp(0,3,trap_Cvar_VariableValue(ovaOutlineCvars[i]));
         if(!level)continue;
         trap_Cvar_VariableStringBuffer(ovaOutlineCvars[i+1],token,sizeof(token));
@@ -525,12 +547,7 @@ static void OVA_PlayerDraw(void) {
         {22,"Choose the skin used for teammates.","cg_teamVisualMode","skin / fullbright / two-tone"},
         {23,"Choose the skin used for opponents.","cg_enemyVisualMode","skin / fullbright / two-tone"},
         {24,"Record a celebration for the round MVP screen.",NULL,NULL},
-        {25,"Outline living opponents.","cg_enemyOutline","off, thin, medium, thick"},
-        {26,"Select the enemy contour swatch to edit its color.","cg_enemyOutlineColor","palette or RGB"},
-        {27,"Add a black outer edge to the player contour.","cg_enemyOutlineEdge","off / on"},
-        {28,"Outline visible weapons, including original skins.","cg_brightWeaponsOutline","off, thin, medium, thick"},
-        {29,"Select the weapon contour swatch to edit its color.","cg_brightWeaponsOutlineColor","palette or RGB"},
-        {30,"Add a black outer edge to the weapon contour.","cg_brightWeaponsOutlineEdge","off / on"}
+        {OVA_OUTLINE_PAGE,"Switch between model colors and outline settings for all three groups.",NULL,NULL}
     };
     vec4_t backdrop={.205f,.215f,.23f,1};
     Menu_Draw(&ovaPlayers.menu);
@@ -548,13 +565,17 @@ static void OVA_PlayerDraw(void) {
         /* Group identity is already in the equal-height header. */
     }
     item=Menu_ItemAtCursor(&ovaPlayers.menu);
-    if(item && item->id>=100 && item->id<109)
+    if(item && item->id>=OVA_OUTLINE_FIRST && item->id<OVA_OUTLINE_FIRST+OVA_OUTLINE_COUNT) {
+        int index=item->id-OVA_OUTLINE_FIRST;
+        const char *caption=index%3==0?"Choose the outline width.":index%3==1?"Select the color swatch to edit RGB.":"Add a dark outer rim.";
+        UI_OVADrawSettingHelp(item,caption,ovaOutlineCvars[index],index%3==0?"off / thin / medium / thick":index%3==1?"palette / RGB":"off / on");
+    } else if(item && item->id>=100 && item->id<109)
         UI_OVADrawSettingHelp(item,"Choose a color for this part of the model.",ovaBodyCvars[(item->id-100)/3][(item->id-100)%3],"inherit / palette / RGB");
     else UI_OVAMenuSettingHelp(&ovaPlayers.menu,help,(int)(sizeof(help)/sizeof(help[0])));
     if(!ovaPlayers.count)UI_DrawString(320,200,"No complete local player model found",UI_CENTER|UI_SMALLFONT,color_white);
 }
 static void OVA_BuildPlayerSettings(void) {
-    static const char *titles[]={"Model:","Base Color:","Model:","Base Color:","Model:","Base Color:","Weapon:","Weapon:","Weapon:"};
+    static const char *titles[]={"Model:","Color:","Model:","Color:","Model:","Color:","Weapon:","Weapon:","Weapon:"};
     static const int rows[]={OVA_UI_PLAYER_ROW_Y,OVA_UI_PLAYER_ROW_Y+2*OVA_UI_PLAYER_ROW_STEP,OVA_UI_PLAYER_ROW_Y,OVA_UI_PLAYER_ROW_Y+2*OVA_UI_PLAYER_ROW_STEP,OVA_UI_PLAYER_ROW_Y,OVA_UI_PLAYER_ROW_Y+2*OVA_UI_PLAYER_ROW_STEP,OVA_UI_PLAYER_ROW_Y+6*OVA_UI_PLAYER_ROW_STEP,OVA_UI_PLAYER_ROW_Y+6*OVA_UI_PLAYER_ROW_STEP,OVA_UI_PLAYER_ROW_Y+6*OVA_UI_PLAYER_ROW_STEP};
     static const int order[]={0,21,1,6,2,22,3,7,4,23,5,8};
     static const char *cvars[]={"model","color2","cg_forceTeamModel","cg_teamColor","cg_forceEnemyModel","cg_enemyColor","color1","cg_teamWeaponColor","cg_enemyWeaponColor"};
@@ -651,18 +672,18 @@ static void OVA_BuildPlayerSettings(void) {
     ovaPlayers.record.string="MVP SHOWCASE";ovaPlayers.record.style=UI_CENTER|UI_SMALLFONT;ovaPlayers.record.color=color_white;
     Menu_AddItem(&ovaPlayers.menu,&ovaPlayers.record);
     {
-        static const char *labels[]={"Enemy line:","Line color:","Dark edge:","Gun line:","Line color:","Dark edge:"};
+        static const char *labels[]={"Player:","Color:","Rim:","Weapon:","Color:","Rim:"};
         static const char *levels[]={"OFF","THIN","MEDIUM","THICK",NULL};
         static const char *toggle[]={"OFF","ON",NULL};
-        for(i=0;i<6;i++) {
+        for(i=0;i<OVA_OUTLINE_COUNT;i++) {
             menulist_s *control=&ovaPlayers.outlines[i];
             int col=i%3;
-            trap_Cvar_Register(NULL,ovaOutlineCvars[i],i==1?"#000000":i==4?"#ffffff":"0",CVAR_ARCHIVE);
+            trap_Cvar_Register(NULL,ovaOutlineCvars[i],i%6==1?"#000000":i%6==4?"#ffffff":"0",CVAR_ARCHIVE);
             control->generic.type=MTYPE_SPINCONTROL;
             control->generic.id=OVA_OUTLINE_FIRST+i;
-            control->generic.name=labels[i];
-            control->generic.x=OVA_UI_LEFT+OVA_UI_PLAYER_STEP*col;
-            control->generic.y=OVA_UI_PLAYER_ROW_Y+(7+i/3)*OVA_UI_PLAYER_ROW_STEP;
+            control->generic.name=labels[i%6];
+            control->generic.x=OVA_UI_LEFT+OVA_UI_PLAYER_STEP*(i/6);
+            control->generic.y=OVA_UI_PLAYER_ROW_Y+(i%6+(i%6>=3))*OVA_UI_PLAYER_ROW_STEP;
             control->generic.flags=QMF_SMALLFONT|QMF_OWNERDRAW;
             control->generic.callback=OVA_PlayerEvent;
             control->generic.ownerdraw=OVA_PlayerChoiceDraw;
@@ -676,6 +697,17 @@ static void OVA_BuildPlayerSettings(void) {
             OVA_PlayerChoiceBounds(control);
         }
     }
+    ovaPlayers.outlinePage.generic.type=MTYPE_PTEXT;
+    ovaPlayers.outlinePage.generic.x=320;
+    ovaPlayers.outlinePage.generic.y=372;
+    ovaPlayers.outlinePage.generic.id=OVA_OUTLINE_PAGE;
+    ovaPlayers.outlinePage.generic.callback=OVA_PlayerEvent;
+    ovaPlayers.outlinePage.string="PLAYER AND WEAPON OUTLINES";
+    ovaPlayers.outlinePage.generic.flags=QMF_CENTER_JUSTIFY|QMF_PULSEIFFOCUS;
+    ovaPlayers.outlinePage.style=UI_CENTER|UI_SMALLFONT;
+    ovaPlayers.outlinePage.color=color_white;
+    Menu_AddItem(&ovaPlayers.menu,&ovaPlayers.outlinePage);
+    OVA_OutlinePage(qfalse);
     ovaPlayers.back.generic.type=MTYPE_PTEXT; ovaPlayers.back.generic.x=320; ovaPlayers.back.generic.y=450;
     ovaPlayers.back.generic.id=20; ovaPlayers.back.generic.callback=OVA_PlayerEvent;
     ovaPlayers.back.string="BACK"; ovaPlayers.back.style=UI_CENTER; ovaPlayers.back.color=color_white;
@@ -685,11 +717,13 @@ static void OVA_BuildPlayerSettings(void) {
 }
 qboolean PlayerSettings_Cache(void) {
     int group;
+    qboolean outlines=ovaPlayers.showingOutlines;
     int cursor = uis.activemenu == &ovaPlayers.menu ? ovaPlayers.menu.cursor : -1;
     if (uis.activemenu == &ovaMvpRecord.menu) return qfalse;
     memset(ovaRosterReady,0,sizeof(ovaRosterReady));
     memset(&ovaLoaded,0,sizeof(ovaLoaded));
     OVA_BuildPlayerSettings();
+    if (cursor>=0 && outlines) OVA_OutlinePage(qtrue);
     if (cursor >= 0 && cursor < ovaPlayers.menu.nitems) Menu_SetCursor(&ovaPlayers.menu, cursor);
     for(group=0;group<3;group++) OVA_PreparePlayerPreview(group,qfalse);
     return qtrue;

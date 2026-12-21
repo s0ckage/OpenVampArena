@@ -103,3 +103,27 @@ Compare first-person next, next, previous with two eligible targets. Check held 
 ## Startup, discovery and package parity
 
 Regenerate the short title cues with tools/ova/build_title_cues.py using the credited source. Verify normal and skipped startup, muted music, return to menu and a fresh process. Test both local asset transitions from the disconnected menu. Check all browser modes with empty servers enabled. Join each mode with the packaged client. Ship matching content including the game UI and client game module for both server platforms and both clients. A startup UI replacement alone cannot deliver in-match changes to a Pure client.
+
+## Map vote and download checks
+
+For each Elimination instance, keep a distinct list of installed arena names
+(one name per line, no extension, under 8192 bytes). Select it with
++set g_votemapsfile elimination-pool.cfg and regenerate it when adding or
+removing maps. Exclude previews and generated maps. Keep Race on its own
+generator and course filters. For faster direct transfers use +set sv_dlRate
+500 and verify the advertised value. This server limit is in KiB/s. Actual
+throughput depends on latency and loss. Back up the service configuration
+and restart only empty instances.
+
+Run test_map_material_supplement.py, test_ql_map_cache.py and
+test_ql_cache_recovery.py. Check Call Vote on a clean client including
+later pages. Test a custom arena with and without local materials, then
+return to a stock arena. Verify OpenArena servers reject optional stock
+maps. Check custom previews separately before and after downloading a map.
+
+## 0.9.9.2 update
+
+Use the signed Update archives for existing clients. Publish matching Dedicated
+archives for operators. Confirm both launcher policies are available before
+rolling out the server gamecode. Keep the same ova11.pk3 on both platforms and
+on clients and servers. Preserve operator configuration and generated content.

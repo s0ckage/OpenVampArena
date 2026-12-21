@@ -16,6 +16,7 @@
 #include <windows.h>
 #include <shlobj.h>
 #include <shobjidl.h>
+#include "../../../code/win32/ova_folder_picker.h"
 #ifdef _MSC_VER
 #pragma comment(lib,"uuid.lib")
 #endif
@@ -36,7 +37,7 @@
 #endif
 
 #define MAX_OSPATH 1024
-#define VERSION "0.9.9.1"
+#define VERSION "0.9.9.2"
 typedef int qboolean;
 enum { qfalse, qtrue };
 #define Q_stricmp strcasecmp
@@ -356,7 +357,7 @@ static int loadSettings(const char *path,settings_t *s) {
         if(!strncmp(line,"disable_updates = ",18))s->disableChecks=!strncmp(line+18,"true",4);
         if(!strncmp(line,"minimize_close = ",17))s->minimizeClose=!strncmp(line+17,"true",4);
         if(!strncmp(line,"start_minimized = ",18))s->startSmall=!strncmp(line+18,"true",4);
-        if(sscanf(line,"quality = %d",&s->quality)==1 && (s->quality<0 || s->quality>4))s->quality=3;
+        if(sscanf(line,"quality = %d",&s->quality)==1 && (s->quality<0 || s->quality>5))s->quality=3;
         if(!strncmp(line,"apply_quality = ",16))s->qualityChanged=!strncmp(line+16,"true",4);
         unsigned favorites;
         if(sscanf(line,"favorites = %u",&favorites)==1)s->favorites=favorites&63u;
@@ -463,18 +464,15 @@ static int browsePath(char *path,int selection,const char *initial) {
         SDL_free(utf);
         return ok;
     }
-    BROWSEINFOW info={0};
-    info.lpszTitle=selection==SELECT_PROFILE_FOLDER?L"Select your old OpenVampArena profile":
-        L"Select the Quake Live installation or Steam library";
-    info.ulFlags=BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE | BIF_EDITBOX;
-    PIDLIST_ABSOLUTE item=SHBrowseForFolderW(&info);
-    if(!item)return 0;
-    int ok=0;
-    if(SHGetPathFromIDListW(item,selected)) {
-        char *utf=SDL_iconv_string("UTF-8","UTF-16LE",(char *)selected,(wcslen(selected)+1)*sizeof(wchar_t));
-        if(utf){Q_strncpyz(path,utf,MAX_OSPATH);SDL_free(utf);ok=1;}
-    }
-    CoTaskMemFree(item);
+    PWSTR picked=NULL;
+    const wchar_t *title=selection==SELECT_PROFILE_FOLDER?L"Select your old OpenVampArena profile":
+        L"Choose a drive, Steam library or Quake Live folder";
+    if(FAILED(OVA_PickFolder(GetActiveWindow(),title,&picked)))return 0;
+    char *utf=SDL_iconv_string("UTF-8","UTF-16LE",(char *)picked,(wcslen(picked)+1)*sizeof(wchar_t));
+    int ok=utf&&strlen(utf)<MAX_OSPATH;
+    if(ok)Q_strncpyz(path,utf,MAX_OSPATH);
+    SDL_free(utf);
+    CoTaskMemFree(picked);
     return ok;
 #else
     /* The path field remains a native input on desktops without Zenity. */
@@ -491,6 +489,7 @@ static int browsePath(char *path,int selection,const char *initial) {
             execlp("zenity","zenity","--file-selection","--directory",
                    selection==SELECT_PROFILE_FOLDER?"--title=Select your old OpenVampArena profile":
                    "--title=Select the Quake Live folder or a Steam library",(char *)NULL);
+            execlp("kdialog","kdialog","--getexistingdirectory",".",(char *)NULL);
         }
         _exit(127);
     }
@@ -718,7 +717,7 @@ static SDL_Texture *loadBitmap(const char *base,const char *file,int transparent
     return tx;
 }
 enum { SELECT_OA,SELECT_QL,SELECT_VK,SELECT_GL2,SELECT_GL1,
-    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,CONFIG_INFO,ASSET_INFO,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
+    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_BALANCED,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,CONFIG_INFO,ASSET_INFO,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
     NAME_COLOR_0, NAME_COLOR_9=NAME_COLOR_0+9, NAME_RGB, NAME_FACE, NAME_SHADE, NAME_BACKGROUND,
     NAME_CLEAR_BG, NAME_CLEAR_STYLE, NAME_STEADY, NAME_FLASH_B=NAME_STEADY+4, CONTROL_COUNT };
 static const SDL_Rect boxes[CONTROL_COUNT]={
@@ -727,8 +726,9 @@ static const SDL_Rect boxes[CONTROL_COUNT]={
     [SELECT_GL2]={190,437,145,40}, [SELECT_GL1]={345,437,145,40},
     [FIELD_STEAM]={35,277,250,38}, [DETECT_STEAM]={293,277,79,38}, [BROWSE]={380,277,50,38},
     [FIELD_NAME]={PAGE_MARGIN,170,PAGE_WIDTH,42},
-    [PLAY]={35,PRIMARY_ACTION_Y,455,44}, [QUALITY]={35,482,117,34}, [QUALITY_VISIBILITY]={156,482,89,34},
-    [QUALITY_NORMAL]={249,482,79,34}, [QUALITY_CINEMA]={332,482,76,34}, [QUALITY_CUSTOM]={412,482,78,34},
+    [PLAY]={35,PRIMARY_ACTION_Y,455,44}, [QUALITY]={35,482,99,34}, [QUALITY_BALANCED]={138,482,76,34},
+    [QUALITY_VISIBILITY]={218,482,75,34}, [QUALITY_NORMAL]={297,482,61,34},
+    [QUALITY_CINEMA]={362,482,62,34}, [QUALITY_CUSTOM]={428,482,62,34},
     [OPEN_CONFIG]={35,523,143,36}, [OPEN_SITE]={184,523,151,36}, [UPDATE_CLIENT]={341,523,149,36},
     [IMPORT_QL_CONFIG]={35,346,337,38}, [BROWSE_QL_CONFIG]={380,346,50,38},
     [CONFIG_INFO]={440,346,50,38}, [ASSET_INFO]={440,277,50,38},
@@ -752,6 +752,14 @@ static const char *nameEffectCodes[]={"^N","^B","^b","^F","^f"};
 
 static int allowed(const char *value) {
     return !strpbrk(value,"\";\r\n");
+}
+static int resolveSelectedInstall(const char *path,char *candidate) {
+    if(!allowed(path))return 0;
+#ifdef _WIN32
+    return Sys_QLResolveSelection(path,candidate,MAX_OSPATH);
+#else
+    return resolveSteam(path,candidate);
+#endif
 }
 static void appendText(char *out,size_t cap,const char *value) {
     const size_t prior=strlen(out),added=strlen(value);
@@ -870,8 +878,8 @@ static int launch(const char *base, char **extra, int extraCount, const settings
     arguments[n++]="+set";arguments[n++]=key;arguments[n++]=quoted[values++]; \
 } while(0)
     {
-        static const char *const names[]={"custom","competitive","cinema","normal","visibility"};
-        static const char *const explicitNames[]={"!custom","!competitive","!cinema","!normal","!visibility"};
+        static const char *const names[]={"custom","competitive","cinema","normal","visibility","balanced"};
+        static const char *const explicitNames[]={"!custom","!competitive","!cinema","!normal","!visibility","!balanced"};
         SET("ova_launcherQuality",state->qualityChanged?explicitNames[state->quality]:names[state->quality]);
     }
     SET("ova_launcherProvider",providerCvars[state->provider]);
@@ -1071,16 +1079,18 @@ static int visibleControl(int control,int tab,int portable,setupStep_t setup,int
 
 // Settings store stable IDs. Cycle by display order without remapping old profiles.
 // The stored IDs are shared with existing launcher settings.
-static const int qualityId[]={1,4,3,2,0};
-static const char *const qualityLabels[]={"Competitive","Visibility","Normal","Cinema","Custom"};
+static const int qualityId[]={1,5,4,3,2,0};
+static const char *const qualityLabels[]={"Competitive","Balanced","Visibility","Normal","Cinema","Custom"};
 static int qualityControl(int id) { return id>=QUALITY && id<=QUALITY_CUSTOM; }
 static void qualityButtons(int current,int focus) {
     for(int id=QUALITY;id<=QUALITY_CUSTOM;++id) {
         const SDL_Rect box=boxes[id];
         const char *label=qualityLabels[id-QUALITY];
-        const int width=nameWidth(label,(int)strlen(label));
+        const char *glyph=label;
+        int width=0;
+        while(*glyph)width+=smallAdvance[atlasGlyph(OVA_TextScalar(&glyph))];
         controlPlate(box,current==qualityId[id-QUALITY],1,focus==id);
-        text(font,box.x+(box.w-width)/2,box.y+(box.h-24)/2,label,box.w,240,240,243);
+        text(smallFont,box.x+(box.w-width)/2,box.y+(box.h-24)/2,label,box.w,240,240,243);
     }
 }
 
@@ -1134,7 +1144,8 @@ static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint
         "Use simple textures and disable post-processing.",
         "Use the highest quality lighting and effects.",
         "Use detailed textures and balanced effects.",
-        "Combine simple textures with balanced effects."
+        "Combine simple textures with balanced effects.",
+        "Use the previous Competitive settings with selected effects."
     };
     int i=-1;
     if(pointerX>=0 && tab==TAB_HOME && (inside(boxes[CONFIG_INFO],pointerX,pointerY) ||
@@ -1527,7 +1538,7 @@ int main(int argc,char **argv) {
     const SDL_Rect consentYes={194,369,215,42};
     const SDL_Rect consentNo={421,369,195,42};
     const SDL_Rect consentBrowse={628,369,238,42};
-    int consentFocus=0;
+    int consentFocus=0, invalidFolder=0;
     if(setup==SETUP_ASSETS&&!state.name[0])Q_strncpyz(state.name,"Player",sizeof(state.name));
     int nameChanged=0,nameCursor=(int)strlen(state.name),nameSelection=-1,nameStart=0;
     int nameInkTarget=NAME_FACE, importingConfig=0;
@@ -1701,7 +1712,7 @@ int main(int argc,char **argv) {
             }
             if(setupPopup) {
                 if(setup==SETUP_IMPORTING)continue;
-                const int choices=setup==SETUP_CONFIG?3:2;
+                const int choices=3;
                 if(ev.type==SDL_KEYDOWN&&!ev.key.repeat) {
                     const SDL_Keycode key=ev.key.keysym.sym;
                     if(key==SDLK_TAB||key==SDLK_LEFT||key==SDLK_RIGHT) {
@@ -1785,7 +1796,20 @@ int main(int argc,char **argv) {
         }
         if(consentChoice>=0&&!done) {
             if(setup==SETUP_ASSETS) {
-                state.prepareQL=consentChoice==0;
+                if(consentChoice==2 || (consentChoice==0&&(!install[0]||invalidFolder))) {
+                    char selected[MAX_OSPATH]="",candidate[MAX_OSPATH]="";
+                    if(!browsePath(selected,SELECT_INSTALL_FOLDER,NULL))continue;
+                    if(!resolveSelectedInstall(selected,candidate)) {
+                        invalidFolder=1;
+                        continue;
+                    }
+                    Q_strncpyz(install,candidate,sizeof(install));
+                    Q_strncpyz(qlDraft,candidate,sizeof(qlDraft));
+                    if(qlWorker.process)OVA_QLWorkerCancel(&qlWorker);
+                    qlAssets=ASSETS_CHECK;
+                }
+                state.prepareQL=consentChoice!=1;
+                if(state.prepareQL)Q_strncpyz(state.qlPath,install,sizeof(state.qlPath));
                 state.provider=state.prepareQL?QL:OA;
                 setup=SETUP_CONFIG;
                 consentFocus=0;
@@ -1963,7 +1987,7 @@ int main(int argc,char **argv) {
                 if(automatic)detectSteam(candidate);
                 else if(activate==FIELD_STEAM)Q_strncpyz(path,qlDraft,sizeof(path));
                 else if(!browsePath(path,SELECT_INSTALL_FOLDER,NULL))path[0]=0;
-                if(path[0]&&allowed(path))resolveSteam(path,candidate);
+                if(path[0]&&!resolveSelectedInstall(path,candidate))candidate[0]=0;
                 if(candidate[0]) {
                     // Recheck a changed source or a failed cache. Keep existing work for the same source.
                     if(strcmp(install,candidate)||qlAssets==ASSETS_ERROR) {
@@ -1971,7 +1995,7 @@ int main(int argc,char **argv) {
                         qlAssets=ASSETS_CHECK;
                     }
                     Q_strncpyz(install,candidate,sizeof(install));
-                    Q_strncpyz(state.qlPath,path,sizeof(state.qlPath));
+                    Q_strncpyz(state.qlPath,candidate,sizeof(state.qlPath));
                     Q_strncpyz(qlDraft,candidate,sizeof(qlDraft));
                     state.prepareQL=1;
                     status[0]=0;
@@ -2033,18 +2057,20 @@ int main(int argc,char **argv) {
             fill(consentPanel,28,29,36);
             fill((SDL_Rect){consentPanel.x,consentPanel.y,consentPanel.w,3},169,37,66);
             text(font,194,274,assets?"Use Quake Live assets?":"Import your game settings?",671,240,240,243);
-            text(smallFont,194,323,assets?(install[0]?"Quake Live installation detected.":"Choose Yes to find Quake Live or select its folder later."):
+            text(smallFont,194,323,assets?(invalidFolder?"No valid installation found. Choose another folder.":
+                install[0]?"Quake Live installation detected.":"Choose the Steam library or game folder containing Quake Live."):
                 "Import from Quake Live or select a configuration file.",671,192,189,202);
             if(importing)text(smallFont,194,375,status,671,240,240,243);
             else {
                 button(consentYes,assets?"Yes, prepare assets":"Import CFG",1,1,consentFocus==0);
                 button(consentNo,assets?"No, skip":"Skip import",0,1,consentFocus==1);
-                if(!assets)button(consentBrowse,"Choose CFG file",0,1,consentFocus==2);
+                button(consentBrowse,assets?"Choose folder":"Choose CFG file",0,1,consentFocus==2);
                 if(SDL_GetMouseFocus()==window) {
                     const char *hint=NULL;
                     if(inside(consentYes,pointerX,pointerY))hint=assets?"Prepare local Quake Live assets. OpenArena stays available.":"Find the latest Quake Live CFG and import compatible settings.";
                     else if(inside(consentNo,pointerX,pointerY))hint=assets?"Use OpenArena now. You can prepare Quake Live assets later.":"Keep your settings. You can import a CFG later on Home.";
-                    else if(!assets && inside(consentBrowse,pointerX,pointerY))hint="Choose a specific configuration file instead of automatic detection.";
+                    else if(inside(consentBrowse,pointerX,pointerY))hint=assets?"Select your Steam library or Quake Live folder on another drive.":
+                        "Choose a specific configuration file instead of automatic detection.";
                     if(hint) {
                         fill((SDL_Rect){178,421,705,36},33,35,45);
                         text(smallFont,194,430,hint,673,240,240,243);

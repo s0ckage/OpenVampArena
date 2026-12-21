@@ -1,6 +1,12 @@
 /* One continuous list per real category, using the existing Apply transaction. */
 static menulist_s ovaRenderer,ovaPreset;
-static const char *ovaPresetNames[]={"Custom","Competitive","Cinema","Normal","Visibility",NULL};
+static const char *ovaPresetNames[]={"Competitive","Balanced","Visibility","Normal","Cinema","Custom",NULL};
+static const int ovaPresetIds[]={1,5,4,3,2,0};
+static int OVA_PresetIndex(int id) {
+    int row;
+    for(row=0;row<6;row++)if(ovaPresetIds[row]==id)return row;
+    return 5;
+}
 static int ovaInitialPreset;
 static int ovaInitialRenderer;
 static qboolean ovaVideoRestartPending;
@@ -50,7 +56,7 @@ static void OVA_RendererSelectorInit( void ) {
     ovaPreset.generic.x=OVA_UI_ARROW_LEFT;
     ovaPreset.generic.y=131;
     ovaPreset.itemnames=ovaPresetNames;
-    ovaInitialPreset=ovaPreset.curvalue=(int)Com_Clamp(0,4,trap_Cvar_VariableValue("ova_graphicsPreset"));
+    ovaInitialPreset=ovaPreset.curvalue=OVA_PresetIndex((int)trap_Cvar_VariableValue("ova_graphicsPreset"));
     Menu_AddItem(&s_graphicsoptions.menu,&ovaPreset);
 }
 #include "ova_rx09210_effects_ui.inc"

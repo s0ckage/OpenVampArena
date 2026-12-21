@@ -387,6 +387,10 @@ vmCvar_t	cg_enemyFootsteps;
 
 vmCvar_t	cg_brightShells;
 vmCvar_t	cg_brightShellAlpha;
+vmCvar_t cg_ownOutline, cg_ownOutlineColor, cg_ownOutlineEdge;
+vmCvar_t cg_ownWeaponOutline, cg_ownWeaponOutlineColor, cg_ownWeaponOutlineEdge;
+vmCvar_t cg_teamOutline, cg_teamOutlineColor, cg_teamOutlineEdge;
+vmCvar_t cg_teamWeaponOutline, cg_teamWeaponOutlineColor, cg_teamWeaponOutlineEdge;
 vmCvar_t cg_enemyOutline, cg_enemyOutlineColor, cg_enemyOutlineEdge;
 vmCvar_t cg_brightWeaponsOutline, cg_brightWeaponsOutlineColor, cg_brightWeaponsOutlineEdge;
 vmCvar_t	cg_brightOutline;
@@ -931,8 +935,20 @@ static cvarTable_t cvarTable[] = { // bk001129
 
 	{ &cg_brightShells ,     "cg_brightShells", "1", CVAR_ARCHIVE},
 	{ &cg_brightShellAlpha , "cg_brightShellAlpha", "1.0", CVAR_ARCHIVE},
+	{ &cg_ownOutline, "cg_ownOutline", "0", CVAR_ARCHIVE },
+	{ &cg_ownWeaponOutline, "cg_ownWeaponOutline", "0", CVAR_ARCHIVE },
+	{ &cg_teamOutline, "cg_teamOutline", "0", CVAR_ARCHIVE },
+	{ &cg_teamWeaponOutline, "cg_teamWeaponOutline", "0", CVAR_ARCHIVE },
 	{ &cg_enemyOutline, "cg_enemyOutline", "0", CVAR_ARCHIVE },
+    { &cg_ownOutlineColor, "cg_ownOutlineColor", "#000000", CVAR_ARCHIVE },
+    { &cg_ownWeaponOutlineColor, "cg_ownWeaponOutlineColor", "#ffffff", CVAR_ARCHIVE },
+    { &cg_teamOutlineColor, "cg_teamOutlineColor", "#000000", CVAR_ARCHIVE },
+    { &cg_teamWeaponOutlineColor, "cg_teamWeaponOutlineColor", "#ffffff", CVAR_ARCHIVE },
     { &cg_enemyOutlineColor, "cg_enemyOutlineColor", "#000000", CVAR_ARCHIVE },
+    { &cg_ownOutlineEdge, "cg_ownOutlineEdge", "0", CVAR_ARCHIVE },
+    { &cg_ownWeaponOutlineEdge, "cg_ownWeaponOutlineEdge", "0", CVAR_ARCHIVE },
+    { &cg_teamOutlineEdge, "cg_teamOutlineEdge", "0", CVAR_ARCHIVE },
+    { &cg_teamWeaponOutlineEdge, "cg_teamWeaponOutlineEdge", "0", CVAR_ARCHIVE },
     { &cg_enemyOutlineEdge, "cg_enemyOutlineEdge", "0", CVAR_ARCHIVE },
     { &cg_brightWeaponsOutline, "cg_brightWeaponsOutline", "0", CVAR_ARCHIVE },
     { &cg_brightWeaponsOutlineColor, "cg_brightWeaponsOutlineColor", "#ffffff", CVAR_ARCHIVE },

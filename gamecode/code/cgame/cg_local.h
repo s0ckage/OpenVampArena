@@ -2156,6 +2156,10 @@ extern vmCvar_t			cg_enemyFootsteps;
 
 extern vmCvar_t			cg_brightShells;
 extern vmCvar_t			cg_brightShellAlpha;
+extern vmCvar_t cg_ownOutline, cg_ownOutlineColor, cg_ownOutlineEdge;
+extern vmCvar_t cg_ownWeaponOutline, cg_ownWeaponOutlineColor, cg_ownWeaponOutlineEdge;
+extern vmCvar_t cg_teamOutline, cg_teamOutlineColor, cg_teamOutlineEdge;
+extern vmCvar_t cg_teamWeaponOutline, cg_teamWeaponOutlineColor, cg_teamWeaponOutlineEdge;
 extern vmCvar_t cg_enemyOutline, cg_enemyOutlineColor, cg_enemyOutlineEdge;
 extern vmCvar_t cg_brightWeaponsOutline, cg_brightWeaponsOutlineColor, cg_brightWeaponsOutlineEdge;
 void OVA_DrawOutline(const refEntity_t *part, entityState_t *owner, qboolean weapon);

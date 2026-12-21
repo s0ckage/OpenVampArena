@@ -203,7 +203,7 @@ void CG_DrawConsoleRow(const console_t *console, int row, float x, float y,
     if (!entry) {
         ovaPreparedGlyph_t glyphs[CONSOLE_WIDTH];
         int styleFlags, count = OVA975_PrepareGlyphs(text, glyphs, CONSOLE_WIDTH, OVA_TEXT_STATIC, &styleFlags);
-        OVA975_DrawRun(glyphs, count, OVA_GLYPH_PALETTE_ONLY, x, y, ink, 0, 0, 0, cw, ch, 0);
+        OVA975_DrawRun(glyphs, count, OVA_GLYPH_PALETTE_ONLY, x, y, ink, 0, 1, 0, cw, ch, 0);
         return;
     }
     if (entry->count < 0) {
@@ -214,8 +214,16 @@ void CG_DrawConsoleRow(const console_t *console, int row, float x, float y,
     {
         int shown = entry->count;
         float right = SCREEN_WIDTH - 4.0f;
+        /* Use the same whole-pixel cell advance as the native chat input.
+         * Snap the baseline once per row to preserve Unicode glyph metrics. */
+        if (cgs.screenXScale > 0 && cgs.screenYScale > 0) {
+            cw = MAX(1, (int)(cw*cgs.screenXScale+.5f)) / cgs.screenXScale;
+            ch = MAX(1, (int)(ch*cgs.screenYScale+.5f)) / cgs.screenYScale;
+            x = (int)(x*cgs.screenXScale+.5f) / cgs.screenXScale;
+            y = (int)(y*cgs.screenYScale+.5f) / cgs.screenYScale;
+        }
         if (x + shown * cw > right) shown = MAX(0, (int)((right - x) / cw));
         if (shown) OVA975_DrawRun(entry->glyphs, shown, OVA_GLYPH_PALETTE_ONLY,
-            x, y, ink, 0, 0, 0, cw, ch, 0);
+            x, y, ink, 0, 1, 0, cw, ch, 0);
     }
 }

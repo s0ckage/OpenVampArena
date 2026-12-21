@@ -149,3 +149,49 @@ static qboolean Sys_QLFromSteamRoot( const char *root, char *path, size_t size )
 	free( libraries );
 	return found;
 }
+
+#ifdef _WIN32
+/* Manual selection must stay on the chosen drive. Do not silently follow
+ * a different library from libraryfolders.vdf when resolving a volume. */
+static qboolean Sys_QLResolveSelection(const char *folder, char *out, size_t size) {
+    static const char *const libraries[] = {
+        "", "SteamLibrary", "Steam", "Program Files (x86)/Steam", "Program Files/Steam"
+    };
+    static const char *const locations[] = {
+        "steamapps/common/Quake Live", "common/Quake Live", "Quake Live", "QuakeLive"
+    };
+    char root[MAX_OSPATH], library[MAX_OSPATH], candidate[MAX_OSPATH];
+    char *p;
+    size_t i, j, len;
+    if (!folder || !out || !size || !Sys_QLAbsolutePath(folder) ||
+        strlen(folder) >= sizeof(root) || strpbrk(folder, "\";\r\n")) return qfalse;
+    Q_strncpyz(root, folder, sizeof(root));
+    for (p = root; *p; ++p) if (*p == '\\') *p = '/';
+    if (Q_stristr(root, "/steamapps/workshop/") || strstr(root, "/../")) return qfalse;
+    len = strlen(root);
+    while (len > 3 && root[len-1] == '/') root[--len] = 0;
+    if (len > 7 && !Q_stricmp(root+len-7, "/baseq3")) root[len-=7] = 0;
+    if (len < size && Sys_QLPathReadable(root)) {
+        Q_strncpyz(out, root, size);
+        return qtrue;
+    }
+    if (len == 3) root[--len] = 0;
+    for (i = 0; i < sizeof(libraries)/sizeof(libraries[0]); ++i) {
+        if (len + 1 + strlen(libraries[i]) >= sizeof(library)) continue;
+        Com_sprintf(library, sizeof(library), "%s%s%s", root, i ? "/" : "", libraries[i]);
+        if (Sys_QLFromManifest(library, candidate, sizeof(candidate)) && strlen(candidate) < size) {
+            Q_strncpyz(out, candidate, size);
+            return qtrue;
+        }
+        for (j = 0; j < (i ? 1 : sizeof(locations)/sizeof(locations[0])); ++j) {
+            if (strlen(library) + 1 + strlen(locations[j]) >= sizeof(candidate)) continue;
+            Com_sprintf(candidate, sizeof(candidate), "%s/%s", library, locations[j]);
+            if (strlen(candidate) < size && Sys_QLPathReadable(candidate)) {
+                Q_strncpyz(out, candidate, size);
+                return qtrue;
+            }
+        }
+    }
+    return qfalse;
+}
+#endif

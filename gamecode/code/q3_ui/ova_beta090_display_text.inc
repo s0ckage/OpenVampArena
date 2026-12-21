@@ -38,7 +38,11 @@ qboolean OVA_DISPLAY_NAME(float x,float y,const char *text,const float *color,
     }
     scale=height/700.0f;
     scaleX=scale*OVA_DISPLAY_XSCALE;
-    if(maxWidth>0 && width*scaleX>maxWidth){scale*=maxWidth/(width*scaleX);height=scale*700;if(height<11)return qfalse;scaleX=scale*OVA_DISPLAY_XSCALE;}
+    if(maxWidth>0 && width*scaleX>maxWidth) {
+        /* Keep the row's cap height and typeface when a label narrowly overflows. */
+        if(maxWidth>=width*scaleX*.72f)scaleX=maxWidth/width;
+        else return qfalse;
+    }
     if(!ovaDisplayShaderAttempted){ovaDisplayShaderAttempted=qtrue;ovaDisplayShader=trap_R_RegisterShaderNoMip("gfx/openvamparena/ui/ova_display");}
     if(!ovaDisplayShader)return qfalse;
     if(align==1)x-=width*scaleX*.5f;else if(align==2)x-=width*scaleX;

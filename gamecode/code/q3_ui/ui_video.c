@@ -714,8 +714,8 @@ static void GraphicsOptions_ApplyChanges(void *unused,int notification) {
         }
         OVA_GraphicsExtraApply();
         if(OVA_EffectsApply())restart=qtrue;
-        if(ovaPreset.curvalue!=ovaInitialPreset || (OVA_RendererChanged() && ovaPreset.curvalue!=0)){
-            trap_Cmd_ExecuteText(EXEC_NOW,va("gfxProfile %d",ovaPreset.curvalue));
+        if(ovaPreset.curvalue!=ovaInitialPreset || (OVA_RendererChanged() && ovaPresetIds[ovaPreset.curvalue]!=0)){
+            trap_Cmd_ExecuteText(EXEC_NOW,va("gfxProfile %d",ovaPresetIds[ovaPreset.curvalue]));
             ovaInitialPreset=ovaPreset.curvalue;
             restart=qtrue;
         }

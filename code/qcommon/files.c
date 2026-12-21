@@ -352,6 +352,7 @@ static	searchpath_t	*fs_searchpaths;
 #ifndef DEDICATED
 static pack_t *fs_mapWorldPak;
 static int FS_OpenMapWorldAsset( const char *name, fileHandle_t *file, qboolean uniqueFILE );
+static int FS_OpenMapSupplement( const char *name, fileHandle_t *file, qboolean uniqueFILE );
 static int FS_OpenVoteLevelshot( const char *name, fileHandle_t *file, qboolean uniqueFILE );
 static pack_t *fs_localQL;
 static pack_t *fs_localQLHQ;
@@ -1803,7 +1804,7 @@ int FS_FOpenFileRead( const char *filename, fileHandle_t *file, qboolean uniqueF
 			}
 		}
 #ifndef DEDICATED
-		return FS_OpenVoteLevelshot( filename, NULL, uniqueFILE );
+		return FS_OpenMapSupplement( filename, NULL, uniqueFILE );
 #else
 		return -1;
 #endif
@@ -1869,7 +1870,7 @@ int FS_FOpenFileRead( const char *filename, fileHandle_t *file, qboolean uniqueF
 	}
 
 #ifndef DEDICATED
-	length = FS_OpenVoteLevelshot( filename, file, uniqueFILE );
+	length = FS_OpenMapSupplement( filename, file, uniqueFILE );
 	if ( length >= 0 ) return length;
 #endif
 
@@ -3616,13 +3617,8 @@ static char **FS_ListFilteredFiles( const char *path, const char *extension, con
 
 			// look through all the pak file elements
 			pak = search->pack;
-			// The bundled courses can bootstrap a server, but only user packs
-			// supply fixed courses to the map browser.
-			if ( !filter && ( !Q_stricmp( path, "maps" ) || !Q_stricmp( path, "scripts" ) ) &&
-			     ( (!Q_stricmp( pak->pakGamename, OVA_BASEGAME ) && !Q_stricmp( pak->pakBasename, "ova09" )) ||
-			       !Q_stricmp( pak->pakBasename, "pak_ova_stock_courses" ) ||
-			       !Q_stricmp( pak->pakBasename, "map_ova_free_race" ) ) )
-				continue;
+			/* Stock arenas are ordinary maps. The game VM applies the mode
+			 * and course checks after enumeration, just as for direct votes. */
 			buildBuffer = pak->buildBuffer;
 			for (i = 0; i < pak->numfiles; i++) {
 				const char *name;
@@ -3711,12 +3707,22 @@ static char **FS_ListFilteredFiles( const char *path, const char *extension, con
 #ifndef DEDICATED
 	// Keep the mounted archive out of fs_searchpaths and the Pure protocol.
 	// Shader scanners consume this list in reverse order.
-	if ( (FS_QLLocalMapActive() || fs_qlStockMaterials) && FS_QLWorldReady() && !filter && !fnamecallback &&
+	if ( (FS_QLLocalMapActive() || fs_qlStockMaterials || fs_qlSupplement) && FS_QLWorldReady() && !filter && !fnamecallback &&
 		!Q_stricmp( path, "scripts" ) && !Q_stricmp( extension, ".shader" ) ) {
 		for ( i = 0; i < fs_localQL->numfiles; ++i ) {
 			const fileInPack_t *entry = &fs_localQL->buildBuffer[i];
-			if ( FS_QLWorldShader( entry->name, entry->size ) )
-				nfiles = FS_AddFileToList( entry->name + sizeof( "scripts/" ) - 1, list, listHash, nfiles );
+			if ( FS_QLWorldShader( entry->name, entry->size ) ) {
+				const char *leaf = entry->name + sizeof( "scripts/" ) - 1;
+				char alias[MAX_QPATH];
+				if ( fs_qlSupplement ) {
+					/* Give duplicate shader filenames a separate namespace.
+					 * Existing map definitions keep priority. */
+					if ( strlen(entry->name) + sizeof(OVA_SUPPLEMENT_PREFIX) > MAX_QPATH ) continue;
+					Com_sprintf(alias, sizeof(alias), OVA_SUPPLEMENT_PREFIX "%s", leaf);
+					leaf = alias;
+				}
+				nfiles = FS_AddFileToList( leaf, list, listHash, nfiles );
+			}
 		}
 	}
 #endif

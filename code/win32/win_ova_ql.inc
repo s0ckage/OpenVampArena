@@ -93,25 +93,22 @@ qboolean Sys_QLSaveSelection( const char *path ) {
 	return qfalse;
 }
 
+#include "ova_folder_picker.h"
+#include "../qcommon/ova_steam_ql.inc"
 int Sys_QLBrowseFolder( char *path, size_t size ) {
-	BROWSEINFOW browse = { 0 };
-	wchar_t selected[MAX_PATH];
-	LPITEMIDLIST item;
-	HRESULT com = CoInitializeEx( NULL, COINIT_APARTMENTTHREADED );
-	int result = 0;
-
-	if ( FAILED( com ) && com != RPC_E_CHANGED_MODE ) return -1;
-	browse.hwndOwner = g_wv.hWnd;
-	browse.lpszTitle = L"Choose the base game installation folder containing baseq3.";
-	browse.ulFlags = BIF_RETURNONLYFSDIRS | (SUCCEEDED( com ) ? BIF_USENEWUI : 0);
-	item = SHBrowseForFolderW( &browse );
-	if ( item ) {
-		result = SHGetPathFromIDListW( item, selected ) &&
-			Sys_QLWideToUTF8( selected, path, size ) ? 1 : -1;
-		CoTaskMemFree( item );
-	}
-	if ( SUCCEEDED( com ) ) CoUninitialize();
-	return result;
+    PWSTR picked = NULL;
+    char input[MAX_OSPATH];
+    HRESULT hr, com = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    int result;
+    if (FAILED(com) && com != RPC_E_CHANGED_MODE) return -1;
+    hr = OVA_PickFolder(g_wv.hWnd, L"Choose a drive, Steam library or Quake Live folder", &picked);
+    if (SUCCEEDED(hr))
+        result = Sys_QLWideToUTF8(picked, input, sizeof(input)) &&
+            Sys_QLResolveSelection(input, path, size) ? 1 : -1;
+    else result = hr == HRESULT_FROM_WIN32(ERROR_CANCELLED) ? 0 : -1;
+    CoTaskMemFree(picked);
+    if (SUCCEEDED(com)) CoUninitialize();
+    return result;
 }
 
 static qboolean Sys_QLRegistryPath( HKEY hive, const wchar_t *keyName, const wchar_t *name, REGSAM view,
@@ -137,7 +134,7 @@ static qboolean Sys_QLRegistryPath( HKEY hive, const wchar_t *keyName, const wch
 	return Sys_QLWideToUTF8( value, path, size );
 }
 
-#include "../qcommon/ova_steam_ql.inc"
+
 
 qboolean Sys_QuakeLivePath( char *path, size_t size ) {
 	static const wchar_t steam[] = L"Software\\Valve\\Steam";

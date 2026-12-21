@@ -997,7 +997,7 @@ static qboolean Replay_Seek( int time ) {
 		cls.state = CA_LOADING;
 		/* Use the same world-material lookup as a normal map load. */
 		FS_SetQLLocalMapActive( FS_QLLocalMapAvailable( replay.map ) );
-		FS_SelectQLStockMaterials( replay.map );
+		FS_SelectQLStockMaterials( replay.map, qfalse );
 		CL_PrepareCaptureMixer();
 		CL_FlushMemory();
 		cls.cgameStarted = qtrue;
@@ -1611,7 +1611,7 @@ void CL_ReplayClose( void ) {
 	if ( replay.file ) {
 		FS_FCloseFile( replay.file );
 		if ( !replay.live ) {
-			FS_SelectQLStockMaterials( NULL );
+			FS_SelectQLStockMaterials( NULL, qfalse );
 			FS_SetQLLocalMapActive( qfalse );
 		}
 	}

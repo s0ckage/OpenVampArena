@@ -72,3 +72,29 @@ The browser requests empty and full servers in the supported game types (2 and 8
 Provider changes are allowed in the disconnected menu. Require a local installation and successful preparation before enabling its content. Rebuild provider state on change and remove access when switching back. The startup UI can run before connecting. The in-game modules in the content package must match the server's Pure set.
 
 The title track starts at the impact or on early dismissal. The process remembers playback across UI recreation. The audio backend owns a single non-looping stream with a bounded compressed copy across filesystem changes. The intro slider controls its mix independently of ordinary background music. Master mute and explicit stops remain effective.
+
+## Map selection and missing materials
+
+The All tab includes the bundled arenas. The game checks the mode, vote
+pool and Race entities. The HUD preview is never playable. Use distinct
+per-instance vote lists for different provider policies.
+
+On servers requiring the optional local provider, Pure-approved add-on maps
+may resolve missing world images and shader definitions locally. Existing
+map resources take precedence. Stock BSP checks remain separate. Missing
+images never authorize another BSP, game module or download. Clear the
+supplement on map changes and disconnect. OpenArena sessions must work
+without the optional provider. Vote thumbnails come from local assets.
+
+## 0.9.9.2 client settings
+
+The Windows launcher and the in-game picker resolve an explicit drive, library,
+game or base folder through the same local archive check. Keep discovery separate
+from manual selection so that another library cannot replace a chosen path.
+Only the resolved game directory is stored. External game assets stay local.
+
+The player menu and cgame use independent width, tint and rim values for each
+player and weapon role. Hide inactive controls from keyboard navigation. Keep
+the existing enemy variable names for old profiles. Balanced uses preset ID 5
+so moving it between Competitive and Visibility does not renumber saved values.
+Chat uses pixel-aligned advances with the existing Unicode atlas.

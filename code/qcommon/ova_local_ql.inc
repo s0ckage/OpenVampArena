@@ -291,6 +291,8 @@ static qboolean fs_qlCachesSuspended = qtrue;
 static qboolean fs_qlMapsEnabled;
 static qboolean fs_qlLocalMapActive;
 static qboolean fs_qlStockMaterials;
+static qboolean fs_qlSupplement;
+#define OVA_SUPPLEMENT_PREFIX "ova-mat-"
 
 qboolean FS_QLWorldReady( void ) {
 	return FS_QLAccess() != QL_ACCESS_DENIED && fs_localQL &&
@@ -399,13 +401,37 @@ static int FS_OpenVoteLevelshot( const char *name, fileHandle_t *file, qboolean 
 		FS_OpenFileInPak( file, fs_localQL, entry, uniqueFILE || fs_localQL->handleUsed > 0 );
 }
 
-qboolean FS_SelectQLStockMaterials( const char *mapname ) {
+/* Missing visual resources only. Never supply a BSP, gamecode, sound,
+ * configuration or executable from the optional provider. */
+static int FS_OpenMapSupplement( const char *name, fileHandle_t *file, qboolean uniqueFILE ) {
+	fileInPack_t *entry;
+	char path[MAX_QPATH];
+	const char *lookup = name;
+	if ( FS_HasQLPrefix( name, "levelshots/" ) )
+		return FS_OpenVoteLevelshot( name, file, uniqueFILE );
+	if ( !fs_qlSupplement || !FS_QLWorldReady() || !FS_QLNameSafe(name) ) return -1;
+	if ( FS_HasQLPrefix(name, "scripts/" OVA_SUPPLEMENT_PREFIX) ) {
+		Com_sprintf(path, sizeof(path), "scripts/%s", name + sizeof("scripts/" OVA_SUPPLEMENT_PREFIX) - 1);
+		if ( !FS_QLWorldShader(path, 0) ) return -1;
+		lookup = path;
+	} else if ( !(FS_HasQLPrefix(name, "textures/") || FS_HasQLPrefix(name, "env/") ||
+			FS_HasQLPrefix(name, "models/mapobjects/")) ||
+			!FS_HasExt(name, qlImageExt, ARRAY_LEN(qlImageExt)) ) {
+		return -1;
+	}
+	entry = FS_FindQLAsset(fs_localQL, lookup);
+	if ( !entry || !FS_QLWorldAssetName(lookup, entry->size) ) return -1;
+	return file ? FS_OpenFileInPak(file, fs_localQL, entry, uniqueFILE || fs_localQL->handleUsed > 0) : entry->size;
+}
+
+qboolean FS_SelectQLStockMaterials( const char *mapname, qboolean supplement ) {
 	char path[MAX_QPATH];
 	fileHandle_t file;
 	fileInPack_t *stock;
 	int length;
 	fs_mapWorldPak = NULL;
 	fs_qlStockMaterials = qfalse;
+	fs_qlSupplement = qfalse;
 	if ( !mapname || !FS_QLNameSafe(mapname) || strchr(mapname, '/') ||
 		strlen(mapname) + sizeof("maps/.bsp") > sizeof(path) ) return qfalse;
 	Com_sprintf(path, sizeof(path), "maps/%s.bsp", mapname);
@@ -417,6 +443,11 @@ qboolean FS_SelectQLStockMaterials( const char *mapname ) {
 		stock = FS_FindQLAsset(fs_localQL,path);
 		if ( stock && (unsigned int)length == stock->size )
 			fs_qlStockMaterials = ((unz_s *)fsh[file].handleFiles.file.z)->cur_file_info.crc == stock->localCRC;
+		if ( supplement && !stock && !fs_qlLocalMapActive &&
+			!Q_stricmpn(fsh[file].pak->pakBasename, "map_", 4) &&
+			!FS_OVAPrivateQLPackage(fsh[file].pak->pakBasename) &&
+			FS_PakIsPure(fsh[file].pak) )
+			fs_qlSupplement = qtrue;
 	}
 	FS_FCloseFile(file);
 	if ( fs_mapWorldPak || fs_qlStockMaterials )

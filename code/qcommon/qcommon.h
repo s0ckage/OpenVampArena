@@ -764,7 +764,7 @@ qboolean FS_QLHQPlayersReady( void );
 qboolean FS_QLWorldReady( void );
 qboolean FS_QLLocalMapAvailable( const char *mapname );
 qboolean FS_QLLocalMapActive( void );
-qboolean FS_SelectQLStockMaterials( const char *mapname );
+qboolean FS_SelectQLStockMaterials( const char *mapname, qboolean supplement );
 void FS_SetQLLocalMapActive( qboolean active );
 qboolean FS_QLStockArchiveReadable( const char *path );
 qboolean FS_QLInstallation( char *root, int size );
