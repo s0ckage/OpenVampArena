@@ -1424,7 +1424,7 @@ static void R_BakeRelief(byte *dst, const byte *y, int w, int h, int player, int
         int l=SAMPLE(-1,0), r=SAMPLE(1,0), u=SAMPLE(0,-1), d=SAMPLE(0,1);
         int local = (l+r+u+d+SAMPLE(-3,0)+SAMPLE(3,0)+SAMPLE(0,-3)+SAMPLE(0,3)+4)/8;
         int cavity = MAX(-44, MIN(44, local-y[i]));
-        float k = player ? .0026f : .0046f;
+        float k = player ? .0026f : .0034f;
         float dx = k*(2*(l-r)+SAMPLE(-2,0)-SAMPLE(2,0));
         float dy = k*(2*(u-d)+SAMPLE(0,-2)-SAMPLE(0,2));
         float z = 127.f/sqrtf(1.f+dx*dx+dy*dy);
@@ -1434,7 +1434,7 @@ static void R_BakeRelief(byte *dst, const byte *y, int w, int h, int player, int
         n[3]=(byte)(128-cavity*2);
         /* Smoothness, metal fraction, occlusion, coverage. A dark albedo
          * alone must not turn into a hole or a polished metal surface. */
-        p[0]=(byte)((metal?124:player?72:45)+y[i]/6-cavity/2);
+        p[0]=(byte)((metal?106:player?72:40)+y[i]/6-cavity/2);
         p[1]=metal?22:0;
         p[2]=(byte)(MAX(0,cavity)*(player?1:2));
         p[3]=255;
@@ -1486,7 +1486,7 @@ qboolean R_SurfaceRelief(image_t *src, qboolean player, char *normal, char *pbr)
         key=(key^luma[i])*16777619u;
     }
     ri.Free(pic);
-    Com_sprintf(path,sizeof(path),"cache/materials/v1-%x-%x-%x-%x.bin",key,w,h,player?2:metal);
+    Com_sprintf(path,sizeof(path),"cache/materials/v2-%x-%x-%x-%x.bin",key,w,h,player?2:metal);
     if(ri.FS_ReadRendererCache(path,&cached,bytes)==bytes) {
         maps=(byte*)cached;
         ++tr.reliefHits;

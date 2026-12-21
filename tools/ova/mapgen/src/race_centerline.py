@@ -1,7 +1,7 @@
 """Deterministic line-first courses with bounded separation and elevation."""
 import math
 
-from map_id import RACE_CENTERLINE_REVISION
+from map_id import RACE_CENTERLINE_REVISION, RACE_COMPACT_REVISION
 from randomness import RNG
 
 
@@ -99,7 +99,7 @@ def plan(options):
         line = RNG(seed, phase)
         elevations = RNG(seed, phase + '-elevation')
         chapters = []
-        base = line.choose((448, 480, 512))
+        base = line.choose((336, 360, 384) if options.get("layout_revision") == RACE_COMPACT_REVISION else (448, 480, 512))
         pieces = _pieces(requested, line)
         nodes = [Node(0, 0, 0, 0, base, 0, -1)]
         for distance in (128, 64, 32, 416):

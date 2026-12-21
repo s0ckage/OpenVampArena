@@ -39,7 +39,19 @@ static void OVA_RaceTimerUse(gentity_t *self,gentity_t *other,gentity_t *activat
     time=activator->client->ps.commandTime;
     event=OVA_RaceTimerAdvance(run,ovaRaceTimerKind[self->s.number],
         ovaRaceTimerCheckpoint[self->s.number],time,ovaRaceTimerRequiredCheckpoints);
-    if(!event)return;
+    if(!event) {
+        if(run->active && ovaRaceTimerKind[self->s.number]==OVA_RACE_TIMER_FINISH &&
+           time>run->start && ovaRaceTimerRequiredCheckpoints>run->checkpoints) {
+            char map[MAX_QPATH];
+            trap_Cvar_VariableStringBuffer("mapname",map,sizeof(map));
+            if(!Q_strncmp(map,"ova_gen_",8)) {
+                trap_SendServerCommand(activator->s.number,va("cp \"Run invalid: missed checkpoint %i\"",run->checkpoints+1));
+                OVA_RaceTimerReset(run,qtrue);
+                OVA_RaceTimerNotify(activator);
+            }
+        }
+        return;
+    }
     if(ovaRaceTimerHasHaste && (event==OVA_RACE_TIMER_START || event==OVA_RACE_TIMER_FINISH))
         activator->client->ps.powerups[PW_HASTE]=0;
     if(event==OVA_RACE_TIMER_CHECKPOINT && self->count>0) {

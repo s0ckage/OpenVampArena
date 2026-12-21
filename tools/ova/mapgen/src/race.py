@@ -249,11 +249,11 @@ def add_course_checkpoints(scene, chapters, at, *, curvature_route=False, seed=N
         node=at(station)
         target=f'ova_cp_{i:02}'
         scene.brush_entity('trigger_multiple',
-                           gate_brush(node,node.width/2,36,-32,512,'trigger'),
+                           gate_brush(node,node.width/2,112 if scene.metadata.get('centerline_revision') == 75 else 36,-32,512,'trigger'),
                            target=target,wait='0.1')
         keys={'ova_hasteSeconds':8} if station==haste_station else {}
         scene.entity('target_checkpoint',(node.x,node.y,node.z+96),targetname=target,**keys)
-        if keys and scene.metadata.get('centerline_revision') == RACE_ANIMATED_GATE_REVISION:
+        if keys and scene.metadata.get('centerline_revision', 0) >= RACE_ANIMATED_GATE_REVISION:
             scene.entity('item_haste', (node.x, node.y, node.z + 30), ovaRaceHasteMarker=1)
         elif keys:
             # Identifiable flush stripe on the grounded checkpoint exit.
@@ -898,15 +898,15 @@ def _generate(options,name,prefix,entity_profile):
         node=at(tunnel['start_s']+tunnel['length']*.77)
         door=gate_brush(node,node.width/2-1,12,0,372,'portal_jamb')
         for face in door.faces:face.material='portal_jamb'
-        speed=2100 if revision == RACE_ANIMATED_GATE_REVISION else 9000
+        speed=2100 if revision >= RACE_ANIMATED_GATE_REVISION else 9000
         sc.brush_entity('func_door',door,targetname='ova_speed_gate',angle='-1',speed=str(speed),ova_raceHoldOpen='1')
         approach=at(node.s-480)
         sc.brush_entity('trigger_multiple',gate_brush(approach,approach.width/2,320,0,512,'trigger'),target='ova_speed_gate',wait='-1')
         md['speed_gate']={'station_u':node.s,'approach_u':approach.s,'speed_u_s':speed,'stays_open':True}
     spawn=pos(ns[1],0,32);sc.spawn(spawn,90);sc.entity('info_player_start',spawn,angle=90);sc.entity('info_player_intermission',(spawn[0],spawn[1],spawn[2]+160),angle=90);start=interpolate(ns[2],ns[3],.5);finish=interpolate(ns[-4],ns[-3],.5);add_timers(sc,start,finish,spawn,entity_profile,options.get('layout_revision',17)>=18);add_loadout(sc,spawn);md.update(start=vars(start),finish=vars(finish))
     if centerline:
-        add_sliding_gate(sc,at(start.s-44),'start',at(start.s-48),revision == RACE_ANIMATED_GATE_REVISION)
-        add_sliding_gate(sc,at(finish.s+160),'finish',at(finish.s+80),revision == RACE_ANIMATED_GATE_REVISION)
+        add_sliding_gate(sc,at(start.s-44),'start',at(start.s-48),revision >= RACE_ANIMATED_GATE_REVISION)
+        add_sliding_gate(sc,at(finish.s+160),'finish',at(finish.s+80),revision >= RACE_ANIMATED_GATE_REVISION)
     if revision in (*RACE_SPIRAL_RECIPES, *RACE_ORDERED_RECIPES):
         add_course_checkpoints(sc, ms, at, curvature_route=revision in RACE_CURVATURE_RECIPES,
                                seed=options['seed'] if centerline else None)
@@ -956,7 +956,7 @@ def _generate(options,name,prefix,entity_profile):
         if k=='drop_shaft':
             lip, land = at(s+m['gap_start']), at(s+m['gap_end'])
             if revision in RACE_TRAPDOOR_RECIPES:
-                add_drop_hatches(sc, lip, m['side'], revision == RACE_ANIMATED_GATE_REVISION)
+                add_drop_hatches(sc, lip, m['side'], revision >= RACE_ANIMATED_GATE_REVISION)
             fall_seconds=math.sqrt(2*(lip.z-land.z)/800)
             for t in (.18,.35,.55,.76,.90):
                 frame=interpolate(lip,land,t)

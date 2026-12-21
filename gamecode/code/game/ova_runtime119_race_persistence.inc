@@ -27,7 +27,7 @@ static void OVA_RacePersistInit(void) {
      * Their older IDs still use the original record keys. */
     stableCourseRequired = strlen(map)==22 &&
         (!Q_strncmp(map,"ova_gen_461",11) || !Q_strncmp(map,"ova_gen_601",11) ||
-         !Q_strncmp(map,"ova_gen_711",11) || !Q_strncmp(map,"ova_gen_721",11) || !Q_strncmp(map,"ova_gen_731",11) || !Q_strncmp(map,"ova_gen_741",11));
+         !Q_strncmp(map,"ova_gen_711",11) || !Q_strncmp(map,"ova_gen_721",11) || !Q_strncmp(map,"ova_gen_731",11) || !Q_strncmp(map,"ova_gen_741",11) || !Q_strncmp(map,"ova_gen_751",11));
     if(stableCourseRequired || (strlen(map)==22 &&
         (!Q_strncmp(map,"ova_gen_171",11) || !Q_strncmp(map,"ova_gen_421",11)))) {
         char course[65];

@@ -127,3 +127,7 @@ Use the signed Update archives for existing clients. Publish matching Dedicated
 archives for operators. Confirm both launcher policies are available before
 rolling out the server gamecode. Keep the same ova11.pk3 on both platforms and
 on clients and servers. Preserve operator configuration and generated content.
+
+## 0.9.9.3
+
+Ship the local weapon mesh and material preparation scripts together. Never package generated local game content. Publish signed platform policies only after the immutable archives match their digests.

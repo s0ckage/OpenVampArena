@@ -58,7 +58,7 @@ static const gfxOption_t gfxOptions[] = {
     { "r_depthOfFieldStrength", GFX_VK|GFX_GL2, "12", "19", "35" },
     { "r_dofFocusDistance", GFX_VK|GFX_GL2, "960", "660", "520" },
     { "r_dofTransitionDistance", GFX_VK|GFX_GL2, "1150", "920", "780" },
-    { "r_screenSpaceReflectionStrength", GFX_VK|GFX_GL2, "32", "44", "66" },
+    { "r_screenSpaceReflectionStrength", GFX_VK|GFX_GL2, "32", "36", "51" },
     { "r_ssaoStrength", GFX_VK|GFX_GL2, "25", "25", "42" },
     { "r_sunRayStrength", GFX_VK|GFX_GL2, "38", "38", "62" },
     { "r_flareStrength", GFX_VK|GFX_GL2, "30", "30", "46" },
@@ -85,7 +85,7 @@ static const gfxOption_t gfxOptions[] = {
     { "r_contrast", GFX_VK, "1", "1", "1" },
     { "r_bloomSceneIntensity", GFX_VK, "1", "1", "1" },
     { "r_vkHalfDof", GFX_VK, "1", "1", "0" },
-    { "r_baseParallax", GFX_VK, "0", "0.012", "0.021" },
+    { "r_baseParallax", GFX_VK, "0", "0.009", "0.015" },
     { "r_depthHazeStrength", GFX_VK, "0", "14", "24" },
     { "r_cubeMapping", GFX_VK, "0", "1", "1" },
 };
@@ -263,7 +263,7 @@ static void Gfx_Startup(void) {
         !(migrate && !force && requested==GFX_CUSTOM)) {
         id=requested;
         Gfx_Apply(id,qtrue);
-    } else if (migrate || id==GFX_BALANCED || id==GFX_VISIBILITY || id==GFX_COMPETITIVE || backend->integer!=Gfx_Backend()) {
+    } else if (migrate || id==GFX_CINEMA || id==GFX_BALANCED || id==GFX_VISIBILITY || id==GFX_COMPETITIVE || backend->integer!=Gfx_Backend()) {
         Gfx_Apply(id,qtrue);
     }
     if (requested>=0) Cvar_Set(GFX_LAST,va("%d",requested));

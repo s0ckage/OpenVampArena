@@ -98,3 +98,7 @@ player and weapon role. Hide inactive controls from keyboard navigation. Keep
 the existing enemy variable names for old profiles. Balanced uses preset ID 5
 so moving it between Competitive and Visibility does not renumber saved values.
 Chat uses pixel-aligned advances with the existing Unicode atlas.
+
+## 0.9.9.3
+
+Flare visibility transitions start at the current intensity in all three renderers. Weapon support edges are generated locally before material baking. Keep model tags, texture seams and collision data independent of visual refinement.

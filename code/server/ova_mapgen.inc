@@ -12,7 +12,7 @@ static int sv_generatedMode;
 static int sv_generatedTransitionServerId;
 static char sv_generatedProfile[32];
 static char sv_generatedFrom[MAX_QPATH];
-#define SV_RACE_CENTERLINE_RECIPE 74
+#define SV_RACE_CENTERLINE_RECIPE 75
 
 static void SV_GeneratorNotice(const char *text) {
 	if (com_sv_running->integer) SV_SendServerCommand(NULL,"print \"%s\n\"",text);

@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import argparse,hashlib,json,os,re,secrets,shutil,struct,subprocess,time,zipfile,traceback
 from map_id import (
-                    RACE_CENTERLINE_RECIPES, RACE_CURVE_RECIPES, RACE_RECIPES, RACE_SPATIAL_RECIPES, RACE_ANIMATED_GATE_REVISION,
+                    RACE_CENTERLINE_RECIPES, RACE_CURVE_RECIPES, RACE_RECIPES, RACE_SPATIAL_RECIPES, RACE_COMPACT_REVISION,
                     RACE_VARIATION_REVISION)
 from datetime import datetime,timezone
 import race
@@ -60,7 +60,7 @@ def normalize(mode,provided):
     unknown=set(provided)-set(defaults)
     if unknown:raise ValueError('Unbekannte Einstellungen: '+', '.join(sorted(unknown)))
     out={**defaults,**provided}
-    ranges={'layout_revision':(17,RACE_ANIMATED_GATE_REVISION),'seed':(0,2147483646),'variation':(0,100),'length':(8192,24576),'open_percent':(0,35),
+    ranges={'layout_revision':(17,RACE_COMPACT_REVISION),'seed':(0,2147483646),'variation':(0,100),'length':(8192,24576),'open_percent':(0,35),
       }
     for key,(lo,hi) in ranges.items():
         if key in out:

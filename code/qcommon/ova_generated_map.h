@@ -16,7 +16,7 @@ static ID_INLINE qboolean OVA_GeneratedMapId(const char *id) {
 	switch (revision) {
 	case 17: case 18: case 19: case 21: case 27: case 29:
 	case 31: case 32: case 33: case 41: case 42: case 44: case 46:
-	case 60: case 71: case 72: case 73: case 74: break;
+	case 60: case 71: case 72: case 73: case 74: case 75: break;
 	case 35: case 36: if (id[3] != '3') return qfalse; break;
 	default: return qfalse;
 	}

@@ -37,7 +37,7 @@
 #endif
 
 #define MAX_OSPATH 1024
-#define VERSION "0.9.9.2"
+#define VERSION "0.9.9.3"
 typedef int qboolean;
 enum { qfalse, qtrue };
 #define Q_stricmp strcasecmp
@@ -1110,7 +1110,7 @@ static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint
         [PLAY]="Start the game and open the main menu.",
         [UPDATE_CLIENT]="Check GitHub for a client update.",
         [OPEN_CONFIG]="Open the folder containing your game settings.",
-        [OPEN_SITE]="Open the project and installation guide.",
+        [OPEN_SITE]="Open the official website.",
         [IMPORT_QL_CONFIG]="Import compatible settings from your latest Quake Live CFG.",
         [BROWSE_QL_CONFIG]="Choose the exact game CFG file to import.",
         [TAB_HOME]="Choose your assets, renderer and graphics profile.",
@@ -1295,9 +1295,9 @@ static int storeProfileName(const char *directory,const char *name) {
 
 static int openWebsite(void) {
 #ifdef _WIN32
-    return (INT_PTR)ShellExecuteW(NULL,L"open",L"https://github.com/s0ckage/OpenVampArena",NULL,NULL,SW_SHOWNORMAL)>32;
+    return (INT_PTR)ShellExecuteW(NULL,L"open",L"https://openvamparena.95-156-225-8.sslip.io/",NULL,NULL,SW_SHOWNORMAL)>32;
 #else
-    return SDL_OpenURL("https://github.com/s0ckage/OpenVampArena")==0;
+    return SDL_OpenURL("https://openvamparena.95-156-225-8.sslip.io/")==0;
 #endif
 }
 
@@ -2180,7 +2180,7 @@ int main(int argc,char **argv) {
                 if(*ch=='/'||*ch=='\\')configName=ch+1;
             text(smallFont,PAGE_MARGIN,389,*configName?configName:"Automatically find the latest Quake Live config",455,160,159,168);
             button(boxes[OPEN_CONFIG],"Config folder",0,1,focus==OPEN_CONFIG);
-            button(boxes[OPEN_SITE],"OVA on GitHub",0,1,focus==OPEN_SITE);
+            button(boxes[OPEN_SITE],"OVA Website",0,1,focus==OPEN_SITE);
             button(boxes[PLAY],"Start Game",1,!profileCopy.process&&assetsReady(playProvider,oaReady,qlAssets,&qlWorker),focus==PLAY);
         }
         if(tab!=TAB_NAME) {
