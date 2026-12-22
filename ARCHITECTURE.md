@@ -144,3 +144,13 @@ Style zero evaluates the radial curve described by injx on [ESReality](https://w
 Shared audio is the default. A legacy automatic selection maps to Shared. Exclusive output requires an explicit request and device support. The launcher consumes native OVA preset IDs. Explicit choices survive closing before launch.
 
 The UI indexes arena numbers at catalogue creation and on late provider append. Cache small local shots per renderer lifetime and connection state. Preload one entry per menu frame. Resolve visible cards immediately. No polling for unavailable remote images. Keep provider and Pure checks in the filesystem. A third-party server map still needs a local levelshot to display a photo. The loose startup UI must be byte-identical to the packaged UI module.
+
+## Desktop header
+
+The SDL desktop samples the owner's existing launcher art at the display scale. Keep the wordmark outside the crop, leave the barrel visible to the right edge and draw the menu and server panel over it. Cache the filtered texture until the output scale changes. The optional banner must never block startup.
+
+The desktop waits for events when idle. Active work and interaction resume normal polling. These desktop policies do not control game frame pacing.
+
+## Mesh surface lookup
+
+The three native renderers retain a small table of surface indices per skin. Its lifetime is the zero-initialized skin allocation. Skin lists stay immutable. Each hit requires an exact name match, because another model or detail level can reuse an ordinal. A miss follows the original first-match order and default shader fallback.

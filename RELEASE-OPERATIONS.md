@@ -159,3 +159,9 @@ Run test_weapon_clock.py with a C compiler on PATH. Compare Vulkan weapon highli
 Run tools/ova/test_input_timing.py and tools/ova/launcher/test_desktop_editor.py. Verify both providers separately. Run tools/ova/launcher/stage_desktop.py on the unsigned client tree with the project artwork. For Windows supply --runtime with clean CPython 3.12 x64 Tk and Pillow 13 components and --notices with their licenses. For Linux use system Python with Tk and Pillow including ImageTk. Exclude editor dependencies from Dedicated. Match cgame, game and UI hashes across both platforms and roles. Keep a rollback installation and check each server after switching.
 
 Verify that openvamparena/vm/ova_startup.qvm matches vm/ui.qvm in ova11.pk3 in both roles. Run tools/ova/test_factory_motion.py with a native compiler. Check a real map selection page, repeat the input and preset checks and test Shared output. Use a matching engine and game module for point shots. Stage a fresh Dedicated directory. Keep the previous installation available until all six instances report their expected map, mode, Pure state and service restart policy. Match the Race flags to Vamp.
+
+## Desktop header
+
+Run tests/ova/test_launcher_profile.py. Inspect the desktop at 75%, 100%, 125% and 200% scale with the original 2030 by 775 artwork. Confirm there is no rectangular matte or lettering in the gun, that the rear stays visible behind the menu and that the muzzle continues behind the server panel. Repeat with the optional artwork absent.
+
+For 0.9.9.6, compile and run tests/skin_lookup.c with optimizations enabled. Check duplicate names, missing surfaces, model changes and collisions against linear lookup. Build all three renderers. Check idle redraws, wake on input and server refresh.

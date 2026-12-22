@@ -14,8 +14,8 @@ target = Path(__file__).resolve().parent / "assets"
 target.mkdir(exist_ok=True)
 with ZipFile(args.archive) as archive:
     logo = Image.open(BytesIO(archive.read("gfx/openvamparena/ui/final/header-logo.png"))).convert("RGBA")
-    logo.thumbnail((390, 65))
-    background = Image.new("RGBA", logo.size, (16, 17, 21, 255))
+    # Keep the native master for window scaling. The launcher filters once per size.
+    background = Image.new("RGBA", logo.size, (0, 0, 0, 255))
     background.alpha_composite(logo)
     background.convert("RGB").save(target / "logo.bmp")
     font_data = archive.read("fonts/NotoSans-Regular.ttf")

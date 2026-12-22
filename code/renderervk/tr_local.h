@@ -641,6 +641,7 @@ typedef struct skin_s {
 	char		name[MAX_QPATH];		// game path, including extension
 	int			numSurfaces;
 	skinSurface_t	*surfaces;			// dynamically allocated array of surfaces
+	unsigned short surfaceHint[16];	// Zeroed by the hunk, private to this skin.
 } skin_t;
 
 
