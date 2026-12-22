@@ -649,7 +649,20 @@ static void Cvar_Print( const cvar_t *v ) {
 Cvar_Set2
 ============
 */
-cvar_t *Cvar_Set2( const char *var_name, const char *value, qboolean force ) {
+#ifndef DEDICATED
+extern void Com_GraphicsEdited(const cvar_t *var);
+#endif
+static cvar_t *Cvar_SetInternal(const char *var_name, const char *value, qboolean force);
+
+cvar_t *Cvar_Set2(const char *var_name, const char *value, qboolean force) {
+    cvar_t *result=Cvar_SetInternal(var_name,value,force);
+#ifndef DEDICATED
+    if (!force) Com_GraphicsEdited(result);
+#endif
+    return result;
+}
+
+static cvar_t *Cvar_SetInternal(const char *var_name, const char *value, qboolean force) {
 	cvar_t	*var;
 
 //	Com_DPrintf( "Cvar_Set2: %s %s\n", var_name, value );
@@ -823,7 +836,14 @@ void Cvar_SetSafe( const char *var_name, const char *value )
 		//}
 	}
 
-	Cvar_Set2( var_name, value, force );
+    {
+        cvar_t *updated=Cvar_Set2(var_name,value,force);
+#ifndef DEDICATED
+        Com_GraphicsEdited(updated);
+#else
+        (void)updated;
+#endif
+    }
 }
 
 

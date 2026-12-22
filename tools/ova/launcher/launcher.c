@@ -1308,6 +1308,12 @@ static void loadGameProfile(const char *directory,settings_t *state,int useLastP
     if(!file)return;
     while(fgets(line,sizeof(line),file)) {
         if(!strncmp(line,"seta name \"",11))finishString(state->name,sizeof(state->name),line+11);
+        if(!state->qualityChanged) {
+            static const int fromGame[]={0,3,1,2,4,5};
+            int preset;
+            if(sscanf(line,"seta ova_graphicsPreset \"%d",&preset)==1 && preset>=0 && preset<6)
+                state->quality=fromGame[preset];
+        }
         if(useLastProvider) {
             if(!strncmp(line,"seta ova_assetMode \"ql\"",23))state->provider=QL;
             if(!strncmp(line,"seta ova_assetMode \"oa\"",23))state->provider=OA;
@@ -1585,6 +1591,7 @@ int main(int argc,char **argv) {
                     nameCursor=(int)strlen(state.name);
                     nameSelection=-1;
                 }
+                if(importingConfig){state.quality=0;state.qualityChanged=1;}
                 Q_strncpyz(status,importingConfig?"game settings imported.":"Portable profile copy complete. Existing files were kept.",sizeof(status));
             } else if(copied!=OVA_QL_WORKER_RUNNING) {
                 statusKind=-1;

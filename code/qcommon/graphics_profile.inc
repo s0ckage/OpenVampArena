@@ -88,6 +88,9 @@ static const gfxOption_t gfxOptions[] = {
     { "r_baseParallax", GFX_VK, "0", "0.009", "0.015" },
     { "r_depthHazeStrength", GFX_VK, "0", "14", "24" },
     { "r_cubeMapping", GFX_VK, "0", "1", "1" },
+    { "r_weaponEnhancement", GFX_VK, "1", "1", "1" },
+    { "r_dlightMode", GFX_VK, "0", "1", "2" },
+    { "r_ext_supersample", GFX_VK, "0", "0", "0" },
 };
 static int Gfx_Backend(void) {
     const cvar_t *renderer=Cvar_FindVar("cl_renderer");
@@ -188,7 +191,8 @@ static qboolean Gfx_ReadCustom(int path, char *data, int size, const char **valu
     *next++=0;
     if (strcmp(data,va("%u",Gfx_Signature(path,count)))) {
         /* Earlier profiles stored only the prefix. Never shift user values. */
-        count=69;
+        count=73;
+        if (strcmp(data,va("%u",Gfx_Signature(path,count)))) count=69;
         if (strcmp(data,va("%u",Gfx_Signature(path,count)))) count=64;
         if (strcmp(data,va("%u",Gfx_Signature(path,count)))) return qfalse;
     }
@@ -205,17 +209,37 @@ static qboolean Gfx_ReadCustom(int path, char *data, int size, const char **valu
     return !next;
 }
 
+static qboolean gfxApplying;
 static void Gfx_CheckCustom(void);
+/* A manual change only marks state here. The existing archive path or a
+ * subsequent preset change captures the complete per-renderer snapshot. */
+void Com_GraphicsEdited(const cvar_t *var) {
+    int i,id,path;
+    if (!var || gfxApplying || !com_fullyInitialized || !com_dedicated || com_dedicated->integer) return;
+    if (Q_stricmpn(var->name,"r_",2) && Q_stricmpn(var->name,"cg_",3)) return;
+    id=Cvar_VariableIntegerValue(GFX_ID);
+    if (id<=GFX_CUSTOM || id>GFX_BALANCED) return;
+    path=Cvar_VariableIntegerValue(GFX_BACKEND);
+    for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
+        const gfxOption_t *opt=&gfxOptions[i];
+        if ((opt->paths & path) && !Q_stricmp(var->name,opt->name)) {
+            const char *val=var->latchedString ? var->latchedString : var->string;
+            if (atof(val)!=atof(Gfx_Value(opt,id))) Cvar_Set(GFX_ID,"0");
+            return;
+        }
+    }
+}
 static void Gfx_Apply(int id, qboolean startup) {
     int i, path=Gfx_Backend();
     int previous=Cvar_VariableIntegerValue(GFX_BACKEND);
     char data[960];
     const char *values[ARRAY_LEN(gfxOptions)];
     if (id<0 || id>GFX_BALANCED) return;
-    if (!startup) Gfx_CheckCustom();
+    if (!startup && Cvar_VariableIntegerValue(GFX_ID)==GFX_CUSTOM) Gfx_SaveCustom(previous);
+    gfxApplying=qtrue;
     if (startup && Cvar_VariableIntegerValue(GFX_ID)==GFX_CUSTOM &&
         Cvar_VariableIntegerValue(GFX_SCHEMA)>=1 &&
-        previous && !*Gfx_Slot(previous)->string)
+        previous && (id!=GFX_CUSTOM || !*Gfx_Slot(previous)->string))
         Gfx_SaveCustom(previous);
     if (id!=GFX_CUSTOM ||
         ((Cvar_VariableIntegerValue(GFX_ID)!=GFX_CUSTOM || path!=previous) &&
@@ -231,12 +255,13 @@ static void Gfx_Apply(int id, qboolean startup) {
                  * factory defaults. Otherwise ARCHIVE_ND forgets this value. */
                 if (Cvar_Flags(o->name)==CVAR_NONEXISTENT) Cvar_SetLatched(o->name,v);
                 else Cvar_Set(o->name,v);
-                Com_StartupVariable(o->name);
+                if (id==GFX_CUSTOM) Com_StartupVariable(o->name);
             } else {
                 Cvar_SetLatched(o->name,v);
             }
         }
     }
+    gfxApplying=qfalse;
     Cvar_Set(GFX_ID,va("%d",id));
     Cvar_Set(GFX_BACKEND,va("%d",path));
     Com_Printf("Graphics profile %d (renderer %d)\n",id,path);
@@ -263,7 +288,7 @@ static void Gfx_Startup(void) {
         !(migrate && !force && requested==GFX_CUSTOM)) {
         id=requested;
         Gfx_Apply(id,qtrue);
-    } else if (migrate || id==GFX_CINEMA || id==GFX_BALANCED || id==GFX_VISIBILITY || id==GFX_COMPETITIVE || backend->integer!=Gfx_Backend()) {
+    } else if (migrate || id!=GFX_CUSTOM || backend->integer!=Gfx_Backend()) {
         Gfx_Apply(id,qtrue);
     }
     if (requested>=0) Cvar_Set(GFX_LAST,va("%d",requested));
@@ -271,7 +296,7 @@ static void Gfx_Startup(void) {
     Cvar_Set(GFX_REQUEST,"");
     {
         cvar_t *pending = Cvar_Get("ova_pendingImportPicmip","-1",CVAR_ARCHIVE);
-        if (pending->integer >= 0 && pending->integer <= 16 && !(force && requested>GFX_CUSTOM)) {
+        if (pending->integer >= 0 && pending->integer <= 16 && (requested==GFX_CUSTOM || (requested<0 && id==GFX_CUSTOM))) {
             Cvar_Set("r_picmip",va("%d",pending->integer));
             Gfx_CheckCustom();
         }

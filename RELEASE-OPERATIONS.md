@@ -143,3 +143,11 @@ on clients and servers. Preserve operator configuration and generated content.
 ## 0.9.9.3
 
 Ship the local weapon mesh and material preparation scripts together. Never package generated local game content. Publish signed platform policies only after the immutable archives match their digests.
+
+## Cumulative launcher updates
+
+Ship a full installable Update archive for each platform on every stable release.
+The launcher chooses the highest stable matching version and downloads only
+that payload after checking the signed channel policy. Never require intermediate
+archives. Preserve migration support from the first signed client. Manual checks
+show progress, including downloaded bytes and verification and installation phases.
