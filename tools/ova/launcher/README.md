@@ -22,3 +22,9 @@ Pillow and the approved local OVA artwork package. This uses the existing
 `gfx/openvamparena/ui/final/header-logo.png` brand mark and the distributed
 Noto Sans Regular font. The included NotoSans-OFL.txt accompanies both
 bitmap font atlases.
+
+## HUD files and graphics preview
+
+Save both Match and Race layouts as a single `.ovahud` file. Loading and saving copies both layouts into the local game profile. Deleting the exported file leaves that profile intact.
+
+Graphics preview renders a fresh local scene with the selected renderer, preset, HUD and shotgun. The shotgun crosshair takes priority over the global one. Arbitrary scripts and network connections are excluded from the scene. In the server browser, enter multiple terms and press Enter or select Filter.

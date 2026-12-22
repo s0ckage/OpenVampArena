@@ -33,6 +33,7 @@ static const char *tr(const char *key) {
         {"All servers", "Alle Server", "Tous", "Tutti", "Todos"},
         {"Apply a gentle pulse to the name.", "Namen sanft pulsieren lassen.", "Pulsation douce du pseudo.", "Pulsazione delicata del nome.", "Pulso suave del nombre."},
         {"Apply a stronger pulse to the name.", "Namen stark pulsieren lassen.", "Pulsation intense du pseudo.", "Pulsazione intensa del nome.", "Pulso intenso del nombre."},
+        {"Apply all words together. Enter also filters the list.", "Alle Begriffe kombinieren. Enter filtert ebenfalls.", "Combinez les mots ou appuyez sur Entrée.", "Combina i termini o premi Invio.", "Combina las palabras o pulsa Intro."},
         {"Apply the next color to the background of your name.", "Nächste Farbe für den Hintergrund verwenden.", "Appliquer la couleur au fond.", "Applica il colore allo sfondo.", "Aplica el color al fondo."},
         {"Apply the next color to the shadow behind your name.", "Nächste Farbe für den Schatten verwenden.", "Appliquer la couleur à l'ombre.", "Applica il colore all'ombra.", "Aplica el color a la sombra."},
         {"Apply the next color to the text of your name.", "Nächste Farbe für den Namen verwenden.", "Appliquer la couleur au pseudo.", "Applica il colore al nome.", "Aplica el color al nombre."},
@@ -77,6 +78,7 @@ static const char *tr(const char *key) {
         {"Choose your base game installation folder.", "Installationsordner des Spiels wählen.", "Choisir le dossier du jeu.", "Scegli la cartella del gioco.", "Elige la carpeta del juego."},
         {"Clear BG", "Ohne HG", "Sans fond", "No sfondo", "Sin fondo"},
         {"Clear Style", "Zurücksetzen", "Réinitialiser", "Ripristina", "Restablecer"},
+        {"Clear the server search.", "Serversuche zurücksetzen.", "Effacer la recherche de serveurs.", "Cancella la ricerca server.", "Borra la búsqueda de servidores."},
         {"Combine simple textures with balanced effects.", "Einfache Texturen mit ausgewogenen Effekten.", "Textures simples et effets équilibrés.", "Texture semplici ed effetti bilanciati.", "Texturas simples y efectos equilibrados."},
         {"Compare your model, teammates and enemies. Set colours and outlines for each group.", "Vergleiche dich, dein Team und Gegner. Farben und Umrisse lassen sich pro Gruppe einstellen.", "Compare ton modèle, les alliés et les adversaires. Règle couleurs et contours par groupe.", "Confronta il tuo modello, gli alleati e i nemici. Regola colori e bordi per gruppo.", "Compara tu modelo, aliados y enemigos. Ajusta colores y contornos por grupo."},
         {"Compatibility mode for older GPUs. Some effects are unavailable.", "Für ältere Grafikkarten. Einige moderne Effekte stehen hier nicht zur Verfügung.", "Pour les anciennes cartes graphiques. Certains effets sont indisponibles.", "Per schede grafiche meno recenti. Alcuni effetti non sono disponibili.", "Para tarjetas antiguas. Algunos efectos no están disponibles."},
@@ -120,6 +122,7 @@ static const char *tr(const char *key) {
         {"Exit launcher", "Launcher beenden", "Quitter le lanceur", "Chiudi launcher", "Cerrar lanzador"},
         {"Favourite", "Favorit", "Favori", "Preferito", "Favorito"},
         {"Favourites", "Favoriten", "Favoris", "Preferiti", "Favoritos"},
+        {"Filter", "Filtern", "Filtrer", "Filtra", "Filtrar"},
         {"Filter by name, map, mode or provider", "Name, Karte, Modus oder Spieldaten", "Nom, carte, mode ou données", "Nome, mappa, modalità o dati", "Nombre, mapa, modo o datos"},
         {"Find Quake Live and prepare its assets locally.", "Quake Live suchen und Daten lokal vorbereiten.", "Détecter Quake Live et préparer les données locales.", "Rileva Quake Live e prepara i dati locali.", "Busca Quake Live y prepara los datos locales."},
         {"Find the latest Quake Live CFG and import compatible settings.", "Neueste Quake-Live-CFG suchen und passende Einstellungen importieren.", "Importez les réglages compatibles du dernier CFG Quake Live.", "Importa impostazioni compatibili dall'ultimo CFG Quake Live.", "Importa ajustes compatibles del último CFG de Quake Live."},
@@ -137,6 +140,7 @@ static const char *tr(const char *key) {
         {"GAME ASSETS", "SPIELDATEN", "DONNÉES DE JEU", "DATI DI GIOCO", "DATOS DEL JUEGO"},
         {"GRAPHICS PROFILE", "GRAFIKPROFIL", "PROFIL GRAPHIQUE", "PROFILO GRAFICO", "PERFIL GRÁFICO"},
         {"Game configuration (*.cfg)", "Spielkonfiguration (*.cfg)", "Configuration (*.cfg)", "Configurazione (*.cfg)", "Configuración (*.cfg)"},
+        {"Graphics preview", "Grafikvorschau", "Aperçu graphique", "Anteprima grafica", "Vista gráfica"},
         {"HUD Editor", "HUD-Editor", "Éditeur HUD", "Editor HUD", "Editor HUD"},
         {"Home", "Start", "Accueil", "Home", "Inicio"},
         {"Import CFG", "CFG importieren", "Importer CFG", "Importa CFG", "Importar CFG"},
@@ -162,7 +166,6 @@ static const char *tr(const char *key) {
         {"Loading players", "Lade Spieler", "Chargement", "Caricamento", "Cargando"},
         {"Looking for servers...", "Suche nach Servern...", "Recherche de serveurs...", "Ricerca server...", "Buscando servidores..."},
         {"Map", "Karte", "Carte", "Mappa", "Mapa"},
-        {"Map preview", "Kartenvorschau", "Aperçu carte", "Anteprima", "Ver mapa"},
         {"Masterserver did not respond.", "Masterserver antwortet nicht.", "Le serveur maître ne répond pas.", "Il server principale non risponde.", "El servidor maestro no responde."},
         {"Masterserver directory checked.", "Serverliste geprüft.", "Liste des serveurs vérifiée.", "Elenco server verificato.", "Lista de servidores verificada."},
         {"Match", "Spiel", "Match", "Partita", "Partida"},
@@ -307,7 +310,7 @@ static const char *tr(const char *key) {
         {"Weapons", "Waffen", "Armes", "Armi", "Armas"},
         {"Yes, prepare assets", "Ja, vorbereiten", "Oui, préparer", "Sì, prepara", "Sí, preparar"},
         {"base game installation missing. Use Detect or choose a folder.", "Quake Live fehlt. Suchen oder einen Ordner wählen.", "Quake Live absent. Lancez la détection ou choisissez un dossier.", "Quake Live assente. Avvia il rilevamento o scegli una cartella.", "Falta Quake Live. Usa Buscar o elige una carpeta."},
-        {"game settings imported.", "Spieleinstellungen importiert.", "Options de jeu importées.", "Impostazioni importate.", "Ajustes importados."}
+        {"game settings imported.", "Spieleinstellungen importiert.", "Options de jeu importées.", "Impostazioni importate.", "Ajustes importados."},
     };
     if(uiLanguage<=1 || !key || !*key)return key;
     int lo=0,hi=(int)SDL_arraysize(strings);

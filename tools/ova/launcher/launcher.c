@@ -838,7 +838,7 @@ static void drawHeader(headerArt_t *art) {
 }
 
 enum { SELECT_OA,SELECT_QL,SELECT_VK,SELECT_GL2,SELECT_GL1,
-    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_BALANCED,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,EDIT_PLAYER,EDIT_HUD,EDIT_WEAPONS,EDIT_AIM,EDIT_PREVIEW,EDIT_INPUT,EDIT_EXPORT,EDIT_RESTORE,EDIT_CONFIG,EDIT_AUTOEXEC,EDIT_DEMOS,EDIT_SYMBOLS,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
+    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_BALANCED,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,EDIT_PLAYER,EDIT_HUD,EDIT_WEAPONS,EDIT_AIM,EDIT_PREVIEW,EDIT_INPUT,EDIT_EXPORT,EDIT_RESTORE,EDIT_CONFIG,EDIT_AUTOEXEC,EDIT_DEMOS,EDIT_SYMBOLS,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,RUN_SEARCH,CLEAR_SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
     NAME_COLOR_0, NAME_COLOR_9=NAME_COLOR_0+9, NAME_RGB, NAME_FACE, NAME_SHADE, NAME_BACKGROUND,
     NAME_CLEAR_BG, NAME_CLEAR_STYLE, NAME_STEADY, NAME_FLASH_B=NAME_STEADY+4, CONTROL_COUNT };
 static const SDL_Rect boxes[CONTROL_COUNT]={
@@ -865,7 +865,7 @@ static const SDL_Rect boxes[CONTROL_COUNT]={
     [DIRECT_IP]={SERVER_COLUMN,PRIMARY_ACTION_Y,472,40},
     [FAVORITE]={SERVER_COLUMN,510,116,33}, [FILTER]={707,168,112,33}, [SORT]={824,168,100,33},
     [SAVE_NAME]={35,519,230,44}, [PREV_PAGE]={945,510,37,33}, [NEXT_PAGE]={986,510,37,33},
-    [SEARCH]={37,221,354,38}, [IMPORT_PROFILE]={276,519,254,44},
+    [SEARCH]={37,221,223,38}, [RUN_SEARCH]={264,221,88,38}, [CLEAR_SEARCH]={356,221,35,38}, [IMPORT_PROFILE]={276,519,254,44},
     [ROW_0]={SERVER_COLUMN,244,SERVER_WIDTH,42}, {SERVER_COLUMN,286,SERVER_WIDTH,42},
     {SERVER_COLUMN,328,SERVER_WIDTH,42}, {SERVER_COLUMN,370,SERVER_WIDTH,42},
     {SERVER_COLUMN,412,SERVER_WIDTH,42}, {SERVER_COLUMN,454,SERVER_WIDTH,42},
@@ -1176,6 +1176,34 @@ static int validEndpoint(const char *endpoint) {
 // Keep the user's active asset choice intact. Only this connection may
 // temporarily use OA when a QL user joins an OpenArena server.
 typedef enum { MATCH_ASSETS, USE_INCLUDED_OA, NEED_QL } joinPolicy_t;
+/* Match independent terms against the same data as the server rows.
+ * Provider and mode tokens have exact semantics, even in custom hostnames. */
+static int matchesServer(const OvaServerStatus *server, const char *query, const char *address) {
+    const char *mode=server->mode?server->mode:"";
+    while(*query) {
+        char word[80];
+        size_t n;
+        query+=strspn(query," \t,#");
+        if(!*query)break;
+        n=strcspn(query," \t,");
+        if(n>=sizeof(word))return 0;
+        memcpy(word,query,n);
+        word[n]=0;
+        query+=n;
+        if(!SDL_strcasecmp(word,"ql") || !SDL_strcasecmp(word,"quakelive")) {
+            if(strcmp(server->provider,"ql"))return 0;
+        } else if(!SDL_strcasecmp(word,"oa") || !SDL_strcasecmp(word,"openarena")) {
+            if(strcmp(server->provider,"oa"))return 0;
+        } else if(!SDL_strcasecmp(word,"race") || !SDL_strcasecmp(word,"vamp") ||
+                  !SDL_strcasecmp(word,"classic")) {
+            if(SDL_strcasecmp(mode,word))return 0;
+        } else if(!Q_stristr(server->hostname,word) && !Q_stristr(server->map,word) &&
+                  !Q_stristr(mode,word) && !Q_stristr(server->provider,word) &&
+                  (!address || !Q_stristr(address,word)))return 0;
+    }
+    return 1;
+}
+
 static joinPolicy_t joinPolicy(int provider,const OvaServerStatus *server) {
     if(!server || !server->provider || server->state!=OVA_SERVER_ONLINE)return MATCH_ASSETS;
     if(!strcmp(server->provider,"ql"))return provider==QL?MATCH_ASSETS:NEED_QL;
@@ -1244,7 +1272,7 @@ static int visibleControl(int control,int tab,int portable,setupStep_t setup,int
     if(tab==TAB_NAME)
         return control==FIELD_NAME||control==SAVE_NAME||(portable&&setup==SETUP_DONE&&control==IMPORT_PROFILE)||control>=NAME_COLOR_0;
     if(control==SAVE_NAME||control==IMPORT_PROFILE||control>=NAME_COLOR_0)return 0;
-    if(control==SEARCH)return tab==TAB_BROWSER;
+    if(control==SEARCH||control==RUN_SEARCH||control==CLEAR_SEARCH)return tab==TAB_BROWSER;
     if(control>=REFRESH)return 1;
     return tab==TAB_HOME&&control!=FIELD_NAME;
 }
@@ -1306,6 +1334,8 @@ static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint
         [SAVE_NAME]="Save your player name and its formatting.",
         [PREV_PAGE]="Show the previous page of servers.",
         [NEXT_PAGE]="Show the next page of servers.",
+        [RUN_SEARCH]="Apply all words together. Enter also filters the list.",
+        [CLEAR_SEARCH]="Clear the server search.",
         [SEARCH]="Type a name, map, mode or provider to narrow the list.",
         [IMPORT_PROFILE]="Copy and verify settings from a previous portable profile.",
         [NAME_RGB]="Enter six hexadecimal digits and press Enter to apply.",
@@ -1789,7 +1819,7 @@ int main(int argc,char **argv) {
     OvaServerRoster roster={.phase=-1,.seconds=-1};
     char rosterAddress[48]="";
     unsigned short rosterPort=0;
-    char direct[128]="",endpoint[128]="",search[80]="";
+    char direct[128]="",endpoint[128]="",search[80]="",queryDraft[80]="";
     enum { SERVER_CAPACITY=OVA_MASTER_SERVER_COUNT };
     OvaServerStatus servers[SERVER_CAPACITY]={0};
     const char *addresses[SERVER_CAPACITY];
@@ -1983,8 +2013,7 @@ int main(int argc,char **argv) {
             const OvaServerStatus *server=&servers[i];
             if(!server->provider)continue;
             if(filtered&&!isFavorite(&state,i,addresses[i],server->port))continue;
-            if(tab==TAB_BROWSER&&*search&&!Q_stristr(server->hostname,search)&&!Q_stristr(server->map,search)&&
-               !Q_stristr(server->mode,search)&&!Q_stristr(server->provider,search))continue;
+            if(tab==TAB_BROWSER && *search && !matchesServer(server,search,addresses[i]))continue;
             order[visibleCount++]=i;
         }
         if(sortPing)for(int i=1;i<visibleCount;++i)for(int j=i;j>0;--j) {
@@ -2116,7 +2145,10 @@ int main(int argc,char **argv) {
             if(ev.type==SDL_MOUSEBUTTONDOWN && ev.button.button==SDL_BUTTON_LEFT) {
                 for(int i=0;i<CONTROL_COUNT;++i)
                     if(visibleControl(i,tab,portable,setup,qlReady) && inside(boxes[i],ev.button.x,ev.button.y))activate=i;
-                if(activate==FIELD_NAME) {
+                if(activate==SEARCH) {
+                    focus=SEARCH;
+                    activate=-1;
+                } else if(activate==FIELD_NAME) {
                     // Text events can already be queued behind this click.
                     focus=FIELD_NAME;
                     activate=-1;
@@ -2129,7 +2161,7 @@ int main(int argc,char **argv) {
             }
             if(ev.type==SDL_KEYDOWN) {
                 const SDL_Keycode key=ev.key.keysym.sym;
-                char *field=focus==FIELD_STEAM?qlDraft:focus==DIRECT_IP?direct:focus==SEARCH?search:NULL;
+                char *field=focus==FIELD_STEAM?qlDraft:focus==DIRECT_IP?direct:focus==SEARCH?queryDraft:NULL;
                 size_t size=focus==FIELD_STEAM?sizeof(qlDraft):focus==DIRECT_IP?sizeof(direct):sizeof(search);
                 if(focus==FIELD_NAME || focus==NAME_RGB) {
                     const int ctrl=(ev.key.keysym.mod&KMOD_CTRL)!=0;
@@ -2165,15 +2197,15 @@ int main(int argc,char **argv) {
                     do{focus=(focus+CONTROL_COUNT+step)%CONTROL_COUNT;}while(!visibleControl(focus,tab,portable,setup,qlReady));
                 }
                 if(key==SDLK_ESCAPE)done=1;
-                if(!ev.key.repeat&&(key==SDLK_RETURN||key==SDLK_KP_ENTER))activate=focus==DIRECT_IP?JOIN:focus==FIELD_NAME&&setup==SETUP_NAME?SAVE_NAME:focus;
-                if(field && key==SDLK_BACKSPACE){eraseText(field);if(focus==FIELD_NAME)nameChanged=1;if(focus==SEARCH){page=0;selected=-1;}}
+                if(!ev.key.repeat&&(key==SDLK_RETURN||key==SDLK_KP_ENTER))activate=focus==SEARCH?RUN_SEARCH:focus==DIRECT_IP?JOIN:focus==FIELD_NAME&&setup==SETUP_NAME?SAVE_NAME:focus;
+                if(field && key==SDLK_BACKSPACE){eraseText(field);if(focus==FIELD_NAME)nameChanged=1;if(focus==SEARCH && !queryDraft[0])activate=CLEAR_SEARCH;}
                 if(field && key==SDLK_v && (ev.key.keysym.mod&KMOD_CTRL)) {
-                    char *clip=SDL_GetClipboardText();if(clip){if(focus==DIRECT_IP)selected=-1;appendText(field,size,clip);SDL_free(clip);if(focus==FIELD_NAME)nameChanged=1;if(focus==SEARCH){page=0;selected=-1;}}
+                    char *clip=SDL_GetClipboardText();if(clip){if(focus==DIRECT_IP)selected=-1;appendText(field,size,clip);SDL_free(clip);if(focus==FIELD_NAME)nameChanged=1;if(focus==SEARCH && !queryDraft[0])activate=CLEAR_SEARCH;}
                 }
             }
             if(ev.type==SDL_TEXTINPUT) {
                 if(focus==DIRECT_IP){selected=-1;appendText(direct,sizeof(direct),ev.text.text);}
-                if(focus==SEARCH){page=0;selected=-1;appendText(search,sizeof(search),ev.text.text);}
+                if(focus==SEARCH)appendText(queryDraft,sizeof(queryDraft),ev.text.text);
                 if(focus==FIELD_STEAM)appendText(qlDraft,sizeof(qlDraft),ev.text.text);
                 else if(focus==FIELD_NAME)nameChanged|=insertName(state.name,&nameCursor,&nameSelection,ev.text.text);
                 else if(focus==NAME_RGB)appendHex(nameHex,ev.text.text);
@@ -2226,6 +2258,12 @@ int main(int argc,char **argv) {
                 masterComplete=0;count=0;
                 selected=-1;
                 page=0;
+            }
+            if(activate==RUN_SEARCH || activate==CLEAR_SEARCH) {
+                if(activate==CLEAR_SEARCH)queryDraft[0]=0;
+                Q_strncpyz(search,queryDraft,sizeof(search));
+                page=0;selected=-1;focus=SEARCH;
+                continue; /* Recompute the visible rows before handling a join. */
             }
             if(activate==FILTER){filtered=!filtered;page=0;selected=-1;}
             if(activate==SORT){sortPing=!sortPing;page=0;}
@@ -2567,7 +2605,7 @@ int main(int argc,char **argv) {
         } else if(tab==TAB_HOME) {
             section(37,165,"GAME ASSETS");
             section(37,265,"GRAPHICS PROFILE");
-            button(boxes[EDIT_PREVIEW],"Map preview",0,!profileCopy.process,focus==EDIT_PREVIEW);
+            button(boxes[EDIT_PREVIEW],"Graphics preview",0,!profileCopy.process,focus==EDIT_PREVIEW);
             section(37,366,"RENDERER");
             section(37,470,"PERSONALISE");
             button(boxes[SELECT_OA],providerNames[OA],playProvider==OA,1,focus==SELECT_OA);
@@ -2599,8 +2637,13 @@ int main(int argc,char **argv) {
             text(font,SERVER_COLUMN,171,"Active Servers",260,244,244,246);
             if(tab==TAB_BROWSER) {
                 text(font,PAGE_MARGIN,172,"OpenVampArena servers",455,240,240,243);
-                inputBox(boxes[SEARCH],search,"Filter by name, map, mode or provider",focus==SEARCH);
-                text(smallFont,PAGE_MARGIN,277,masterComplete?(discovered.received_directory?
+                inputBox(boxes[SEARCH],queryDraft,"Filter by name, map, mode or provider",focus==SEARCH);
+                button(boxes[RUN_SEARCH],"Filter",strcmp(queryDraft,search)!=0,1,focus==RUN_SEARCH);
+                button(boxes[CLEAR_SEARCH],"X",0,*queryDraft||*search,focus==CLEAR_SEARCH);
+                char matches[112];
+                snprintf(matches,sizeof(matches),"%d / %d  %s",visibleCount,count,search);
+                rawText(smallFont,PAGE_MARGIN,266,matches,350,190,201,216);
+                text(smallFont,PAGE_MARGIN,296,masterComplete?(discovered.received_directory?
                     "Masterserver directory checked.":"Masterserver did not respond."):"Checking masterserver directory.",455,160,159,168);
                 text(smallFont,PAGE_MARGIN,333,"Select a server to check its required assets.",455,160,159,168);
                 text(smallFont,PAGE_MARGIN,361,"For a direct address, enter a host and port.",455,160,159,168);
@@ -2618,7 +2661,7 @@ int main(int argc,char **argv) {
             section(893,216,"Players");
             section(972,216,"Ping");
             if(!visibleCount) {
-                const char *empty=filtered?"No favourite servers":*search?"No matching servers":
+                const char *empty=tab==TAB_BROWSER&&*search?"No matching servers":filtered?"No favourite servers":
                     masterComplete?"No servers found":"Looking for servers...";
                 text(smallFont,449,252,empty,520,171,177,189);
             }

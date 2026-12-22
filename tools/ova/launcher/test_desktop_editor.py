@@ -66,5 +66,25 @@ class DesktopProfileTests(unittest.TestCase):
             self.assertRaises(ValueError,save_bindings,cfg,binds,{'F4':'say text;quit'})
 
 
+class HudFileTests(unittest.TestCase):
+    def test_match_and_race_survive_removing_export(self):
+        from desktop_editor import ova_layout, save_ova_hud, load_ova_hud
+        config=Config([])
+        layouts={m:ova_layout(config,m) for m in ('Match','Race')}
+        layouts['Race'][0][0]['y']-=18
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'test.ovahud'
+            save_ova_hud(path,config,{'cg_hudStatOrder':'3012'},layouts)
+            loaded,options=load_ova_hud(path)
+        self.assertEqual(options['cg_hudStatOrder'],'3012')
+        for key in layouts:self.assertEqual(layouts[key][1](),loaded[key][1]())
+
+    def test_hud_list_is_data(self):
+        from desktop_editor import oq_references
+        self.assertEqual(oq_references('{ loadMenu { "hud/main.menu" "hud/timer.menu" } }'),
+                         ['hud/main.menu','hud/timer.menu'])
+        for ref in ('../menu.menu','C:/autoexec.cfg','hud/../../bad.menu','hud/other.txt'):
+            with self.assertRaises(ValueError):oq_references('{ loadMenu { "'+ref+'" } }')
+
 if __name__ == '__main__':
     unittest.main()

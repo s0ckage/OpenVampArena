@@ -770,17 +770,154 @@ def ova_layout(cfg, mode):
         return {key+'Layout':'v4'+''.join(values[:16]),key+'Extra':'v4'+''.join(values[16:])}
     return rows,save
 
+# HUD presets are data only. OVA copies a validated snapshot to its native
+# Match/Race cvars. OQ follows the loadMenu list used by the game editor.
+HUD_STEM=r'[A-Za-z0-9_-]{1,46}'
+HUD_LOCAL=re.compile(r'hud/'+HUD_STEM+r'\.(?:txt|menu)',re.I)
+HUD_DEFAULT='ui/qz/oq_hud.txt'
+HUD_OPT={kind:{key:(lo/(100 if pct else 1),hi/(100 if pct else 1))
+                for _,key,lo,hi,_,pct in group} for kind,group in HUD_OPTIONS.items()}
+for key in ('cg_receivedDamage','cg_vampHeal'):
+    HUD_OPT[False].update({key:(0,2),key+'X':(0,640),key+'Y':(0,480),key+'Size':(8,40)})
+
+def hud_options(cfg,changes,ova):
+    result={}
+    for key,(lo,hi) in HUD_OPT[ova].items():
+        value=changes.get(key,cfg.get(key))
+        if re.fullmatch(r'[-+]?(?:\d+(?:\.\d*)?|\.\d+)',value) and lo<=float(value)<=hi:
+            result[key]=value
+    if ova:
+        for key in ('cg_hudMatchHealth','cg_hudRaceHealth','cg_hudStatOrder'):
+            val=changes.get(key,cfg.get(key))
+            if (key.endswith('Health') and re.fullmatch('[01][a-fA-F0-9]{22}',val)) or (
+                    key.endswith('Order') and sorted(val)==list('0123')):result[key]=val
+    return result
+
+def validate_options(raw,ova):
+    if not isinstance(raw,dict) or not all(isinstance(v,str) for v in raw.values()) or hud_options(Config([]),raw,ova)!=raw:
+        raise ValueError('Invalid HUD settings')
+    return raw
+
+def save_ova_hud(path,cfg,changes,layouts):
+    import json
+    if path.suffix.lower()!='.ovahud':raise ValueError('Use .ovahud')
+    data={'format':'OVA-HUD-1','options':hud_options(cfg,changes,True),
+          'layouts':{k:v for _,save in layouts.values() for k,v in save().items()}}
+    atomic(path,(json.dumps(data,indent=2)+'\n').encode())
+
+def load_ova_hud(path):
+    import json
+    obj=json.loads(read_hud(path,32768))
+    if not isinstance(obj,dict) or obj.get('format')!='OVA-HUD-1':raise ValueError('Invalid OVA HUD')
+    records=obj.get('layouts')
+    modes=('Match','Race')
+    if not isinstance(records,dict) or set(records)!={'cg_hud'+m+s for m in modes for s in ('Layout','Extra')}:
+        raise ValueError('Incomplete HUD')
+    for k,v in records.items():
+        count=16 if k.endswith('Layout') else len(PLACEMENT)-16
+        if not isinstance(v,str) or not re.fullmatch('v4[0-9a-fA-F]{%d}'%(count*15),v):raise ValueError('Invalid HUD layout')
+        for i in range(2,len(v),15):
+            a,b=int(v[i:i+3],16),int(v[i+3:i+6],16)
+            if (a&2047)>1280 or b>1984 or (b&1023)>960 or not 1<=int(v[i+6:i+8],16)<=200:
+                raise ValueError('Invalid HUD geometry')
+    return {m:ova_layout(records,m) for m in modes},validate_options(obj.get('options'),True)
+
+def read_hud(path,limit=512000):
+    if path.resolve()!=path.absolute() or not path.is_file() or not 0<path.stat().st_size<=limit:
+        raise ValueError('Missing or invalid HUD: '+path.name)
+    value=path.read_text(encoding='utf-8-sig')
+    if '\0' in value:raise ValueError('Invalid HUD')
+    return value
+
+def oq_references(text):
+    # Resolve only game-local data files. Never follow arbitrary paths in a HUD.
+    raw=re.sub(r'(?s)/\*.*?\*/|//[^\n]*',' ',text)
+    if not re.fullmatch(r'(?is)\s*\{?\s*loadMenu\s*\{[^{}]*\}\s*\}?\s*',raw) or raw.count('{')!=raw.count('}'):
+        raise ValueError('Invalid loadMenu list')
+    words=re.search(r'(?is)loadMenu\s*\{([^{}]*)\}',raw)[1].split()
+    names=[w.strip('"') for w in words]
+    if not 1<=len(names)<=16 or any(not re.fullmatch(r'(?i)(?:hud/|ui/(?:qz/)?)?'+HUD_STEM+r'\.menu',s) for s in names):
+        raise ValueError('Invalid HUD reference')
+    return names
+
+def oq_documents(source,game,assets):
+    import json
+    source=Path(source)
+    text=read_hud(source,32768) if source.suffix.lower()=='.txt' else None
+    options={}
+    if text is not None:
+        match=re.search(r'(?m)^// OQ-HUD-1 ([^\r\n]+)',text)
+        if match:options=validate_options(json.loads(match[1]),False)
+    files={source:text} if text is not None else {}
+    contents=[]
+    if text is None and source.suffix.lower()!='.menu':raise ValueError('Select .txt or .menu')
+    for ref in oq_references(text) if text is not None else [source.name]:
+        if ref.lower().startswith('ui/') and ref.lower() in assets.index:
+            doc=assets.data(ref.lower()).decode('utf-8-sig')
+        else:
+            child=source.parent/Path(ref).name
+            if source.parent.resolve()!=(game/'hud').resolve() and ref.lower().startswith('hud/') and (source.parent/ref).is_file():
+                child=source.parent/ref
+            if text is not None and source.parent.resolve()==(game/'hud').resolve() and '/' in ref:
+                child=game/ref
+            doc=read_hud(child)
+            files[child]=doc
+        if not re.search(r'(?i)\bmenuDef\s*\{',doc) or doc.count('{')!=doc.count('}'):
+            raise ValueError('Invalid HUD menu: '+ref)
+        if re.search(r'(?im)^\s*#\s*include\s+(?!["<]ui/menudef\.h[">])|\b(?:exec|execnow|openurl|playcinematic)\b',doc):
+            raise ValueError('Unsupported HUD script')
+        contents.append(doc)
+    if sum(map(len,contents))>512000:raise ValueError('HUD too large')
+    return contents,options,files
+
+def oq_write_hud(target,docs,options):
+    import json
+    if target.suffix!='.txt' or not re.fullmatch(HUD_STEM,target.stem) or (len(docs)>1 and len(target.stem)>43):
+        raise ValueError('HUD name: A-Z, 0-9, _ or -')
+    pairs=[]
+    for i,doc in enumerate(docs):
+        name=target.stem+('_'+str(i+1) if i else '')+'.menu'
+        pairs.append((target.with_name(name),doc.encode('utf8')))
+    listing='{\n    loadMenu {\n'+''.join('        "hud/'+p.name+'"\n' for p,_ in pairs)+'    }\n}\n'
+    listing+='// OQ-HUD-1 '+json.dumps(options,separators=(',',':'))+'\n'
+    pairs.append((target,listing.encode('utf8')))
+    # The list is the commit point. Never replace an unrelated sibling menu.
+    previous={p:read_local(p) for p,_ in pairs}
+    owned=set(oq_references(previous[target].decode('utf-8-sig'))) if previous[target] is not None else set()
+    for p,_ in pairs[:-1]:
+        if previous[p] is not None and 'hud/'+p.name not in owned:raise ValueError('Choose a new HUD name')
+    written=[]
+    try:
+        for p,data in pairs:
+            if read_local(p)!=previous[p]:raise ValueError('HUD changed on disk')
+            atomic(p,data)
+            written.append(p)
+    except Exception:
+        for p in reversed(written):
+            if previous[p] is not None:atomic(p,previous[p])
+            else:p.unlink(missing_ok=True)
+        raise
+
+def oq_missing_hud(game,cfg):
+    src=cfg.get('cg_hudFiles')
+    if not HUD_LOCAL.fullmatch(src) or not src.lower().endswith('.txt'):return False
+    try:
+        refs=oq_references(read_hud(game/src,32768))
+        return any(not (game/ref).is_file() for ref in refs if ref.lower().startswith('hud/'))
+    except (OSError,ValueError):
+        return not (game/src).is_file()
+
+
 ITEM=re.compile(r'(?is)\bitemDef\s*\{[^{}]*\}')
-def oq_layout(cfg,assets,game):
+def oq_layout(cfg,assets,game,source=None):
     src=cfg.get('cg_hudFiles','ui/hud.txt')
-    if re.fullmatch('hud/desktop_[0-9]+[.]txt',src):
-        path=(game/src).with_suffix('.menu')
-        if path.is_symlink() or path.stat().st_size>512000:raise ValueError('Invalid HUD')
-        content=path.read_text(encoding='utf8')
-    elif src.lower() in ('','ui/hud.txt','ui/qz/oq_hud.txt'):
-        content=assets.data('ui/qz/oq_hud.menu').decode()
+    if source is not None or HUD_LOCAL.fullmatch(src):
+        docs,options,watched=oq_documents(source or game/src,game,assets)
+    elif src.lower() in ('','ui/hud.txt',HUD_DEFAULT):
+        docs,options,watched=[assets.data('ui/qz/oq_hud.menu').decode()],{},{}
     else:
         raise ValueError('Custom HUD. Use the in-game editor to preserve its scripts.')
+    content='\n'.join(docs)
     rows=[]
     for item in ITEM.findall(content):
         def field(k,default=''):
@@ -790,25 +927,36 @@ def oq_layout(cfg,assets,game):
         rows.append(dict(name=field('name').strip('"'),x=x+w/2,y=y+h/2,w=w,h=h,
                          visible=field('visible','1')!='0',scale=100,font=float(field('textscale','1')),
                          anchor=int(field('widescreen','0')),color=field('forecolor','1 1 1 1'),style=int(field('textstyle','0'))))
-    if not rows:raise ValueError('No HUD elements')
+    if not rows or len(rows)>512:raise ValueError('Invalid HUD elements')
+    for r in rows:
+        rgba=r['color'].split()
+        if (len(rgba)!=4 or any(not math.isfinite(float(c)) for c in rgba)
+            or any(not -65536<=r[k]<=65536 for k in ('x','y','w','h','font'))):
+            raise ValueError('Invalid HUD geometry')
     # Popup positions live in cvars, outside the scripted HUD menu.
     original=[(r['x'],r['y'],r['visible'],r['scale'],r['w'],r['h'],r['font'],r['anchor'],r['color'],r['style']) for r in rows]
     for key,label,x in [('cg_receivedDamage','Damage popup',273),('cg_vampHeal','Heal popup',336)]:
         def coord(suffix,default,low,high):
-            try:return max(low,min(high,round(float(cfg.get(key+suffix,str(default))))))
+            try:return max(low,min(high,round(float(options.get(key+suffix,cfg.get(key+suffix,str(default))) if source else cfg.get(key+suffix,str(default))))))
             except (ValueError,OverflowError):return default
         rows.append(dict(name=label,x=coord('X',x,0,640),y=coord('Y',395,0,480),w=54,h=22,
                          visible=bool(coord('',1,0,1)),scale=coord('Size',20,8,40)*5,popup=key))
     popup_initial=[(r['x'],r['y'],r['scale'],r['visible']) for r in rows[-2:]]
-    def save():
+    def save(target=None,settings=None):
+        for path,original_text in watched.items():
+            if read_hud(path)!=original_text:raise ValueError('HUD changed on disk')
         edits={}
         for r,before in zip(rows[-2:],popup_initial):
-            if (r['x'],r['y'],r['scale'],r['visible'])!=before:
+            if target or (r['x'],r['y'],r['scale'],r['visible'])!=before:
                 key=r['popup']
                 edits.update({key:str(int(r['visible'])),key+'X':str(round(r['x'])),key+'Y':str(round(r['y'])),
                               key+'Size':str(max(8,min(40,round(r['scale']/5))))})
-        if original==[(r['x'],r['y'],r['visible'],r['scale'],r['w'],r['h'],r['font'],r['anchor'],r['color'],r['style']) for r in rows[:-2]]:
-            return edits
+        unchanged=original==[(r['x'],r['y'],r['visible'],r['scale'],r['w'],r['h'],r['font'],r['anchor'],r['color'],r['style']) for r in rows[:-2]]
+        if unchanged and target is None:
+            if source is None:return edits
+            if source.parent==game/'hud' and source.suffix.lower()=='.txt' and HUD_LOCAL.fullmatch('hud/'+source.name):
+                edits['cg_hudFiles']='hud/'+source.name
+                return edits
         it=iter(rows)
         def update(m):
             r=next(it)
@@ -819,18 +967,19 @@ def oq_layout(cfg,assets,game):
                     'forecolor':r['color'],'textstyle':str(r['style'])}
             text=m[0]
             for k,v in fields.items():
-                if k in ('widescreen','forecolor','textstyle') and not re.search(r'(?im)^\s*'+k+r'\s',text):
+                if k!='rect' and not re.search(r'(?im)^\s*'+k+r'\s',text):
                     text=text[:-1]+'    '+k+' '+v+'\n    }'
                     continue
                 text=re.sub(r'(?im)^([ \t]*'+k+r')[ \t]+[^\r\n]+',lambda match:match[1]+' '+v,text)
             return text
-        data=ITEM.sub(update,content)
-        stem='hud/desktop_'+str(time.time_ns())
-        if (game/'hud').is_symlink():raise ValueError('Linked HUD folder')
-        atomic(game/(stem+'.menu'),data.encode())
-        atomic(game/(stem+'.txt'),('{ loadMenu { "'+stem+'.menu" } }\n').encode())
-        edits['cg_hudFiles']=stem+'.txt'
+        # Preserve untouched menu documents and unsupported attributes verbatim.
+        modified=docs if unchanged else [ITEM.sub(update,doc) for doc in docs]
+        output=target or game/'hud'/('desktop_'+str(time.time_ns())+'.txt')
+        oq_write_hud(output,modified,hud_options(cfg,{**(settings or {}),**edits},False))
+        edits['cg_hudFiles']='hud/'+output.name
         return edits
+    save.files=watched
+    save.options=options if source is not None else {}
     return rows,save
 
 def number(raw,maximum):
@@ -861,6 +1010,13 @@ def read_rgb(raw,fallback):
 
 
 LOCAL_TEXT={
+    'Save HUD as...':['HUD speichern als…','Enregistrer le HUD…','Salva HUD come…','Guardar HUD como…'],
+    'Load HUD...':['HUD laden…','Charger un HUD…','Carica HUD…','Cargar HUD…'],
+    'HUD unavailable. Showing the default.':['HUD fehlt. Standardansicht aktiv.','HUD absent. Affichage par défaut.','HUD assente. Vista predefinita.','Falta el HUD. Vista predeterminada.'],
+    'Replace current HUD edits?':['Aktuelle HUD-Änderungen ersetzen?','Remplacer les modifications du HUD ?','Sostituire le modifiche HUD?','¿Reemplazar los cambios del HUD?'],
+    'Press Save to apply':['Mit Speichern übernehmen','Enregistrer pour appliquer','Salva per applicare','Guarda para aplicar'],
+    'Write a named HUD without changing the game.':['HUD als Datei speichern. Die aktive Ansicht bleibt erhalten.','Enregistrer le HUD sans modifier le jeu.','Salva un HUD senza modificare il gioco.','Guarda el HUD sin cambiar el juego.'],
+    'Preview a saved HUD. Save applies it in the game.':['HUD als Vorschau laden. Erst Speichern übernimmt es ins Spiel.','Prévisualiser un HUD. Enregistrer pour l’appliquer.','Mostra l’HUD. Salva per applicarlo.','Vista previa del HUD. Guarda para aplicarlo.'],
     "Global crosshair": ["Globales Fadenkreuz", "Viseur global", "Mirino globale", "Mira global"],
     "Read-only crosshair from the Crosshair editor. No script is needed.": ["Aus dem Fadenkreuz-Editor. Das Spiel wendet diesen Wert direkt an.", "Viseur de l\u2019\u00e9diteur, appliqu\u00e9 directement.", "Mirino applicato automaticamente.", "Mira aplicada directamente."],
 
@@ -1557,7 +1713,7 @@ def run_scene(args,env,ova):
             if signal!=b'R':
                 raise ValueError('The map did not finish loading. Check the renderer and local assets.')
         if proc.returncode:
-            raise ValueError('Map preview stopped. Check the renderer and try again.')
+            raise ValueError('Graphics preview stopped. Check the renderer and try again.')
 
 
 def scene_picture(root,game,ql,ova,preset,renderer,profile,receipt=None,pending=False):
@@ -1583,17 +1739,57 @@ def scene_picture(root,game,ql,ova,preset,renderer,profile,receipt=None,pending=
         home=Path(tmp)
         base=home/('openvamparena' if ova else 'baseqz')
         base.mkdir()
-        cfg=Config([game/profile] if ova else [game/'qzconfig.cfg',game/'repconfig.cfg'])
-        # Copy only real, bounded data values. No commands, binds, autoexec or paths.
+        paths=[game/profile] if ova else [game/'qzconfig.cfg',game/'repconfig.cfg']
+        paths.append(game/'autoexec.cfg')
+        if pending and not ova:paths.append(game/'oq-import.cfg')
+        cfg=Config(paths)
+        # Read the currently selected profile for each capture. Copy only numeric
+        # display state, including the renderer's archived Custom slot. No scripts.
         data={}
+        fields=r'(?:ova_graphicsPreset|oq_graphicsProfile)(?:_custom(?:VK|GL1|GL2))?|(?:ova|oq)_(?:graphicsSchema|lastQuality|lastBackend|pendingImportPicmip)|r_[a-z0-9_]+|cg_(?:muzzleflash|marks|wallsparks|fov|drawgun|gun[xyz]|gunskin|weaponmodel_sg|gunoffset|viewsize|gunfov|weaponeffects|trueLightning|shadows|simpleitems|brassTime|railTrailTime)'
         for key,value in cfg.values.items():
-            if re.fullmatch(r'(?:ova_graphicsPreset|oq_graphicsProfile)(?:_custom(?:VK|GL1|GL2))?|(?:ova|oq)_(?:graphicsSchema|lastBackend|pendingImportPicmip)|r_[a-z0-9_]+|cg_(?:muzzleflash|marks|wallsparks)',key,re.I):
-                if len(value)<=950 and re.fullmatch(r'[0-9+eE.,\-]+',value):data[key]=value
-        Config([base/('ova-profile.cfg' if ova else 'qzconfig.cfg')]).save(data)
+            if re.fullmatch(fields,key,re.I) and len(value)<960 and re.fullmatch(r'[0-9+eE.,\-]+',value):
+                data[key]=value
+        # Let cgame select the SG override or the global crosshair itself.
+        # The two PNG masks are encoded cvars, not paths.
+        for key,value in cfg.values.items():
+            if re.fullmatch(r'cg_(?:hud\w*|aim(?:profile|fill|frame)(?:0|3)|crosshair\w*|draw\w*|show\w*|teamOverlay\w*|weaponBar\w*|bar[xy]|receivedDamage\w*|vampHeal\w*|liveBar|speedometer\w*)',key,re.I):
+                if key!='cg_hudfiles' and re.fullmatch(r'[a-zA-Z0-9 .,_+/#=:-]{1,959}',value):data[key]=value
+        if not ova:
+            # Re-read the list and all of its dependencies on every capture.
+            # Copy into a private home, never execute the user's config.
+            src=cfg.get('cg_hudFiles')
+            if HUD_LOCAL.fullmatch(src) and src.lower().endswith('.txt'):
+                assets=Assets(root,None,False)
+                try:
+                    _,_,files=oq_documents(game/src,game,assets)
+                    for path,text in files.items():
+                        out=base/path.relative_to(game)
+                        out.parent.mkdir(parents=True,exist_ok=True)
+                        out.write_text(text,encoding='utf8')
+                    data['cg_hudfiles']=src
+                except (ValueError,OSError,KeyError,RecursionError):
+                    data['cg_hudfiles']='ui/hud.txt'
+                finally:assets.close()
+        data['cg_draw2d']='1'
+        for key in ('r_fullscreen','r_mode','r_customwidth','r_customheight','r_displayrefresh','r_customaspect'):
+            data.pop(key,None)
+        # The preview must always show a gun. Respect handedness and the SG
+        # override, but never request QL resources when running OpenArena.
+        if ova and (data.get('cg_weaponmodel_sg') not in ('0','1','2','3') or
+                    (not ql and data.get('cg_weaponmodel_sg')=='3')):
+            data['cg_weaponmodel_sg']='0'
+        for key in ('cg_weaponConfig','cg_weaponConfig_sg'):
+            for cmd in cfg.get(key).split(';'):
+                match=re.fullmatch(r'\s*(?:seta?\s+)?(cg_(?:gun[xyz]|fov|gunfov|drawgun|viewsize))\s+([-+.\d]{1,14})\s*',cmd,re.I)
+                if match:data[match[1].lower()]=match[2]
+        if not number(data.get('cg_drawgun','1'),9):data['cg_drawgun']='1'
+        (base/('ova-profile.cfg' if ova else 'qzconfig.cfg')).write_text(
+            ''.join(f'seta {k} "{v}"\n' for k,v in data.items()),encoding='ascii')
         settings=dict(fs_basepath=root,fs_homepath=home,cl_renderer=renderer,net_enabled=0,
                       s_initsound=0,r_fullscreen=0,r_mode=-1,r_customwidth=960,r_customheight=540,
                       in_mouse=0,com_maxfps=85,com_maxfpsUnfocused=85,com_maxfpsMinimized=85,
-                      cg_draw2D=0,name='Preview')
+                      cg_draw2D=1,name='Preview')
         settings[prefix+'_launcherQuality']='!'+preset.lower()
         if ova:
             settings.update(fs_game='openvamparena',ova_assetSetupDone=1,ova_assetMode='ql' if ql else 'oa',
@@ -1632,7 +1828,7 @@ def scene_picture(root,game,ql,ova,preset,renderer,profile,receipt=None,pending=
         args+=['+wait','95','+team','free','+wait','25']
         # Fixed angle and position for side-by-side comparisons of presets.
         args+=['+setviewpos']+(['-992','192','284','360'] if ql else ['-488','-880','440','75'])
-        args+=['+wait','70']
+        args+=['+give','weapons','+wait','12','+weapon','3','+wait','85']
         args+=['+screenshotJPEG','preset','+wait','12','+quit']
         env=dict(os.environ)
         if not ova:
@@ -1665,10 +1861,13 @@ def profile_bytes(game,ova,profile):
     files=profile_paths(game,ova,profile)
     if not ova:
         for name in ('config','repconfig','import'):
-            for stem in re.findall(rb'hud/(desktop_[0-9]{1,22})\.txt',read_local(files[name]) or b''):
-                for ext in ('.menu','.txt'):
-                    key='hud/'+stem.decode()+ext
-                    files[key]=game/key
+            key=Config([files[name]]).get('cg_hudFiles')
+            if not HUD_LOCAL.fullmatch(key) or not key.lower().endswith('.txt'):continue
+            try:refs=oq_references(read_hud(game/key,32768))
+            except (OSError,ValueError):continue
+            files[key]=game/key
+            for ref in refs:
+                if HUD_LOCAL.fullmatch(ref):files[ref]=game/ref
     parts={}
     for k,f in files.items():
         b=read_local(f)
@@ -1684,7 +1883,7 @@ def restore_profile(path,game,ova,profile):
     files=profile_paths(game,ova,profile)
     data={}
     for k,encoded in obj['files'].items():
-        if not ova and re.fullmatch(r'hud/desktop_[0-9]{1,22}\.(txt|menu)',k):files[k]=game/k
+        if not ova and HUD_LOCAL.fullmatch(k):files[k]=game/k
         if k not in files:raise ValueError('Unknown profile component')
         buf=base64.b64decode(encoded,validate=True)
         if len(buf)>8000000 or b'\x00' in buf:raise ValueError('Invalid profile component')
@@ -2971,7 +3170,19 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 return edits
             tick()
         elif page=='hud':
-            layouts={mode:ova_layout(cfg,mode) for mode in ('Match','Race')} if ova else {'HUD':oq_layout(cfg,assets,game)}
+            from tkinter import filedialog
+            folder=game/'hud'
+            if folder.resolve()!=folder.absolute():raise ValueError('Linked HUD folder')
+            folder.mkdir(exist_ok=True,parents=True)
+            replacement={}
+            if ova:
+                layouts={mode:ova_layout(cfg,mode) for mode in ('Match','Race')}
+            else:
+                try:layouts={'HUD':oq_layout(cfg,assets,game)}
+                except (ValueError,OSError,KeyError,OverflowError):
+                    layouts={'HUD':oq_layout(Config([]),assets,game)}
+                    replacement={'cg_hudFiles':'ui/hud.txt'}
+                    saved.configure(text=tr('HUD unavailable. Showing the default.'))
             canvas=tk.Canvas(body,width=640,height=480,bg='#11141a',bd=0,highlightthickness=0)
             canvas.pack(side='left')
             controls=frame(body)
@@ -3088,7 +3299,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
             statnames=('Health','Armor','Ammo','Portrait')
             lock=tk.BooleanVar(value=False)
             snap=tk.BooleanVar(value=True)
-            adjustments={}
+            adjustments=replacement.copy()
             def move(x,y,dragged=False):
                 r=current()
                 if dragged and snap.get():
@@ -3263,8 +3474,55 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 tk.Checkbutton(controls,text=tr(title),variable=var,bg=bg,fg=fg,selectcolor='#262933').pack(anchor='w')
             for title,action in [('HUD options',options)]+([('Default',lambda:preset(0)),('Compact',lambda:preset(1)),('Minimal',lambda:preset(2))] if ova else [('Reset all',restore_all)]):
                 tk.Button(controls,text=tr(title),font=face,command=action,fg=fg,bg='#303640',bd=0,pady=4).pack(fill='x',pady=2)
+            def hud_file(load):
+                nonlocal layouts,initial
+                ext='.ovahud' if ova else '.txt'
+                types=[('OVA HUD','*.ovahud')] if ova else [('Quake Live HUD','*.txt *.menu' if load else '*.txt')]
+                prompt=filedialog.askopenfilename if load else filedialog.asksaveasfilename
+                path=prompt(parent=win,initialdir=folder,defaultextension=ext,filetypes=types)
+                if not path:return
+                path=Path(path)
+                try:
+                    if load:
+                        if ova:
+                            new,changes=load_ova_hud(path)
+                        else:
+                            pair=oq_layout(cfg,assets,game,path)
+                            new,changes={'HUD':pair},pair[1].options
+                        if (dirty or adjustments) and not messagebox.askyesno('HUD',tr('Replace current HUD edits?'),parent=win):return
+                        layouts=new
+                        initial={key:deepcopy(pair[0]) for key,pair in layouts.items()}
+                        adjustments.clear()
+                        adjustments.update(changes)
+                        dirty.update(layouts)
+                        history.clear()
+                        group()
+                        saved.configure(text=path.name[:28]+'   /   '+tr('Press Save to apply'))
+                    else:
+                        if ova:save_ova_hud(path,cfg,adjustments,layouts)
+                        else:
+                            save=layouts['HUD'][1]
+                            save(path,adjustments)
+                            if path in getattr(save,'files',{}):
+                                # Rebase the editor after saving over its own list.
+                                pair=oq_layout(cfg,assets,game,path)
+                                layouts={'HUD':pair}
+                                initial={'HUD':deepcopy(pair[0])}
+                                history.clear()
+                                dirty.add('HUD')
+                                group()
+                        saved.configure(text=tr('Saved')+'   /   '+path.name[:36])
+                except (OSError,ValueError,OverflowError,KeyError,TypeError,RecursionError,IndexError) as exc:
+                    messagebox.showerror('HUD',str(exc)[:180],parent=win)
+            for caption,loading,helptext in [('Save HUD as...',False,'Write a named HUD without changing the game.'),
+                                             ('Load HUD...',True,'Preview a saved HUD. Save applies it in the game.')]:
+                button=tk.Button(footer,text=tr(caption),command=lambda b=loading:hud_file(b),bg='#303640',
+                                 activebackground='#414957',fg='white',relief='flat',font=face,pady=4,padx=8,bd=0)
+                button.pack(side='left',padx=3)
+                tip(button,helptext)
             group()
             def values():
+                if not ova:return dict(adjustments,**(layouts['HUD'][1](settings=adjustments) if dirty else {}))
                 return dict(adjustments,**{k:v for m in dirty for k,v in layouts[m][1]().items()})
         else:raise ValueError('Unknown page')
         footer.pack(fill='x',pady=(0,18),padx=18)
