@@ -614,6 +614,7 @@ void	Cvar_Update( vmCvar_t *vmCvar, int privateFlag );
 void 	Cvar_Set( const char *var_name, const char *value );
 // will create the variable with no flags if it doesn't exist
 
+void Cvar_ClearWeaponSettings(void);
 cvar_t	*Cvar_Set2(const char *var_name, const char *value, qboolean force);
 // same as Cvar_Set, but allows more control over setting of cvar
 

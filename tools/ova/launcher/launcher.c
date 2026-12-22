@@ -838,7 +838,7 @@ static void drawHeader(headerArt_t *art) {
 }
 
 enum { SELECT_OA,SELECT_QL,SELECT_VK,SELECT_GL2,SELECT_GL1,
-    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_BALANCED,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,EDIT_PLAYER,EDIT_HUD,EDIT_WEAPONS,EDIT_AIM,EDIT_PREVIEW,EDIT_INPUT,EDIT_EXPORT,EDIT_RESTORE,EDIT_CONFIG,EDIT_AUTOEXEC,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
+    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_BALANCED,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,EDIT_PLAYER,EDIT_HUD,EDIT_WEAPONS,EDIT_AIM,EDIT_PREVIEW,EDIT_INPUT,EDIT_EXPORT,EDIT_RESTORE,EDIT_CONFIG,EDIT_AUTOEXEC,EDIT_DEMOS,EDIT_SYMBOLS,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
     NAME_COLOR_0, NAME_COLOR_9=NAME_COLOR_0+9, NAME_RGB, NAME_FACE, NAME_SHADE, NAME_BACKGROUND,
     NAME_CLEAR_BG, NAME_CLEAR_STYLE, NAME_STEADY, NAME_FLASH_B=NAME_STEADY+4, CONTROL_COUNT };
 static const SDL_Rect boxes[CONTROL_COUNT]={
@@ -848,17 +848,19 @@ static const SDL_Rect boxes[CONTROL_COUNT]={
     [QUALITY]={37,292,115,33},[QUALITY_BALANCED]={156,292,116,33},[QUALITY_VISIBILITY]={276,292,115,33},
     [QUALITY_NORMAL]={37,329,115,33},[QUALITY_CINEMA]={156,329,116,33},[QUALITY_CUSTOM]={276,329,115,33},
     [SELECT_VK]={37,393,115,33},[SELECT_GL2]={156,393,116,33},[SELECT_GL1]={276,393,115,33},
-    [EDIT_INPUT]={561,107,95,33},
-    [EDIT_EXPORT]={661,107,96,33},
-    [EDIT_RESTORE]={762,107,87,33},
-    [EDIT_CONFIG]={854,107,67,33},
-    [EDIT_AUTOEXEC]={926,107,96,33},
+    [EDIT_SYMBOLS]={658,431,145,40},
+    [EDIT_DEMOS]={291,107,72,33},
+    [EDIT_INPUT]={598,107,88,33},
+    [EDIT_EXPORT]={691,107,94,33},
+    [EDIT_RESTORE]={790,107,84,33},
+    [EDIT_CONFIG]={879,107,58,33},
+    [EDIT_AUTOEXEC]={942,107,98,33},
     [EDIT_PREVIEW]={37,433,143,33}, [IMPORT_QL_CONFIG]={184,433,166,33}, [BROWSE_QL_CONFIG]={354,433,37,33},
     [EDIT_PLAYER]={37,495,175,33}, [EDIT_WEAPONS]={216,495,175,33},
     [EDIT_HUD]={37,532,175,33}, [EDIT_AIM]={216,532,175,33},
-    [OPEN_CONFIG]={311,107,130,33},[OPEN_SITE]={446,107,110,33},[UPDATE_CLIENT]={910,648,130,33},
+    [OPEN_CONFIG]={368,107,116,33},[OPEN_SITE]={489,107,104,33},[UPDATE_CLIENT]={910,648,130,33},
     [PLAY]={37,PRIMARY_ACTION_Y,354,40},
-    [TAB_HOME]={20,107,87,33}, [TAB_NAME]={112,107,112,33}, [TAB_BROWSER]={229,107,77,33},
+    [TAB_HOME]={20,107,76,33}, [TAB_NAME]={101,107,108,33}, [TAB_BROWSER]={214,107,72,33},
     [REFRESH]={929,168,94,33}, [JOIN]={915,PRIMARY_ACTION_Y,108,40},
     [DIRECT_IP]={SERVER_COLUMN,PRIMARY_ACTION_Y,472,40},
     [FAVORITE]={SERVER_COLUMN,510,116,33}, [FILTER]={707,168,112,33}, [SORT]={824,168,100,33},
@@ -966,8 +968,43 @@ static void packagePath(const char *base,const char *leaf,char *output,size_t ca
     snprintf(output,cap,"%.*s%s",(int)length,base,leaf);
 }
 
+/* The editor hands back a relative demo filename, never command text. */
+static int readChoice(const char *profile,char *name,size_t size,int symbols) {
+    char path[MAX_OSPATH];
+#ifdef _WIN32
+    const long pid=(long)GetCurrentProcessId();
+#else
+    const long pid=(long)getpid();
+#endif
+    if(snprintf(path,sizeof(path),"%s/.ova-choice-%ld",profile,pid)>=(int)sizeof(path))return 0;
+    SDL_RWops *file=SDL_RWFromFile(path,"rb");
+    if(!file)return 0;
+    size_t n=SDL_RWread(file,name,1,size);
+    SDL_RWclose(file);
+#ifdef _WIN32
+    wchar_t *w=wide(path);
+    if(w){DeleteFileW(w);SDL_free(w);}
+#else
+    unlink(path);
+#endif
+    if(symbols) {
+        if(!n||n>=size||memchr(name,0,n))return 0;
+        name[n]=0;
+        return OVA_TextValidate(name,OVA_NAME_RAW_CAPACITY-1,OVA_NAME_VISIBLE_LIMIT,0);
+    }
+    if(n<=6||n>=size||name[0]=='.'||name[0]=='/'||name[0]=='-')return 0;
+    name[n]=0;
+    for(size_t i=0;i<n;i++) {
+        char ch=name[i];
+        if(!((ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||
+             ch=='-'||ch=='_'||ch=='.'||ch=='/'))return 0;
+    }
+    return !strstr(name,"..")&&!strstr(name,"//")&&!strstr(name,"/.")&&
+           (!SDL_strcasecmp(name+n-6,".dm_68")||!SDL_strcasecmp(name+n-6,".dm_71"));
+}
+
 static int launch(const char *base, char **extra, int extraCount, const settings_t *state,
-                  const char *qlInstall,int explicitName,const char *endpoint,const char *qlReceipt,child_t *child) {
+                  const char *qlInstall,int explicitName,const char *endpoint,const char *qlReceipt,char *demo,child_t *child) {
     char exe[MAX_OSPATH],binaryDir[MAX_OSPATH],package[MAX_OSPATH];
     char *arguments[256];
     char quoted[16][MAX_OSPATH+2], forwarded[8][MAX_OSPATH+2];
@@ -1027,6 +1064,7 @@ static int launch(const char *base, char **extra, int extraCount, const settings
         SET("fs_homedatapath",userDir);
         SET("fs_homestatepath",userDir);
     }
+    if(demo[0]){arguments[n++]="+demo";arguments[n++]=demo;}
     arguments[n]=NULL;
 #undef SET
     return startProcess(arguments,binaryDir,child);
@@ -1199,8 +1237,9 @@ static void folderButton(int id,int enabled,int focus) {
 typedef enum { SETUP_DONE, SETUP_ASSETS, SETUP_CONFIG, SETUP_IMPORTING, SETUP_NAME } setupStep_t;
 
 static int visibleControl(int control,int tab,int portable,setupStep_t setup,int qlReady) {
+    if(control==EDIT_SYMBOLS)return tab==TAB_NAME;
     if(control==SELECT_QL&&!qlReady)return 0;
-    if((control>=EDIT_INPUT&&control<=EDIT_AUTOEXEC)||(control>=TAB_HOME&&control<=TAB_BROWSER)||control==OPEN_CONFIG||control==OPEN_SITE||control==UPDATE_CLIENT)
+    if((control>=EDIT_INPUT&&control<=EDIT_DEMOS)||(control>=TAB_HOME&&control<=TAB_BROWSER)||control==OPEN_CONFIG||control==OPEN_SITE||control==UPDATE_CLIENT)
         return setup==SETUP_DONE;
     if(tab==TAB_NAME)
         return control==FIELD_NAME||control==SAVE_NAME||(portable&&setup==SETUP_DONE&&control==IMPORT_PROFILE)||control>=NAME_COLOR_0;
@@ -1245,6 +1284,8 @@ static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint
         [EDIT_EXPORT]="Save launcher settings, binds, HUD, graphics and autoexec to a profile file.",
         [EDIT_RESTORE]="Restore a trusted profile after backing up your current settings.",
         [EDIT_CONFIG]="Open the active game configuration in a text editor.",
+        [EDIT_SYMBOLS]="Insert a supported character at the cursor.",
+        [EDIT_DEMOS]="Browse, import and play recorded matches with the selected game assets.",
         [EDIT_AUTOEXEC]="Open autoexec.cfg for commands run at startup. Create it if missing.",
         [EDIT_PREVIEW]="Render a local map with this profile. Your settings stay unchanged.",
         [PLAY]="Open the main menu with this renderer and profile. Use Join to enter a server directly.",
@@ -1553,12 +1594,28 @@ static int finishLayout(const char *base) {
 #endif
 }
 
+/* Both the updater and Play atomically claim this empty directory.
+ * A missing ticket after consent means installation has already started. */
+static char checkTicket[MAX_OSPATH];
+static int checkCancelled;
+static int removeTicket(void) {
+    if(!checkTicket[0])return 0;
+#ifdef _WIN32
+    wchar_t *path=wide(checkTicket);
+    int ok=path && RemoveDirectoryW(path);
+    SDL_free(path);
+    return ok;
+#else
+    return !rmdir(checkTicket);
+#endif
+}
 #ifdef _WIN32
 static HANDLE updateProcess;
 static int updateActive(void) {
     if(!updateProcess)return 0;
     if(WaitForSingleObject(updateProcess,0)==WAIT_TIMEOUT)return 1;
     CloseHandle(updateProcess);updateProcess=NULL;
+    removeTicket();
     return 0;
 }
 #else
@@ -1567,17 +1624,33 @@ static int updateActive(void) {
     if(updateProcess<=0)return 0;
     if(waitpid(updateProcess,NULL,WNOHANG)==0)return 1;
     updateProcess=0;
+    removeTicket();
     return 0;
 }
 #endif
+static int allowPlay(void) {
+    if(!updateActive()||checkCancelled)return 1;
+    checkCancelled=removeTicket();
+    return checkCancelled||!updateActive();
+}
 static int checkClientUpdates(const char *base,int startup,int portable) {
     char path[MAX_OSPATH];
     if(updateActive())return 1;
+    char leaf[80];
+#ifdef _WIN32
+    const long pid=(long)GetCurrentProcessId();
+#else
+    const long pid=(long)getpid();
+#endif
+    snprintf(leaf,sizeof(leaf),"runtime/check-%ld.pending",pid);
+    packagePath(base,leaf,checkTicket,sizeof(checkTicket));
+    if(strlen(checkTicket)>=sizeof(checkTicket)-1||!ensureDirectory(checkTicket))return 0;
+    checkCancelled=0;
     packagePath(base,"runtime/update_client.py",path,sizeof(path));
 #ifdef _WIN32
     char py[MAX_OSPATH],opts[MAX_OSPATH+96];
     packagePath(base,"runtime/python/python.exe",py,sizeof(py));
-    snprintf(opts,sizeof(opts),"-I -B \"%s\" --launcher-pid %lu%s%s",path,(unsigned long)GetCurrentProcessId(),
+    snprintf(opts,sizeof(opts),"-I -B \"%s\" --cancellable --launcher-pid %lu%s%s",path,(unsigned long)GetCurrentProcessId(),
              startup?" --startup":"",portable?" --portable":"");
     wchar_t *program=wide(py),*args=wide(opts);
     SHELLEXECUTEINFOW info={0};
@@ -1585,6 +1658,7 @@ static int checkClientUpdates(const char *base,int startup,int portable) {
     info.lpVerb=L"open";info.lpFile=program;info.lpParameters=args;info.nShow=SW_HIDE;
     int ok=program && args && ShellExecuteExW(&info);
     if(ok)updateProcess=info.hProcess;
+    else removeTicket();
     SDL_free(program);SDL_free(args);
     return ok;
 #else
@@ -1592,13 +1666,14 @@ static int checkClientUpdates(const char *base,int startup,int portable) {
     snprintf(id,sizeof(id),"%ld",(long)getpid());
     pid_t action=fork();
     if(action==0){
-        char *args[]={"python3","-I","-B",path,"--launcher-pid",id,NULL,NULL,NULL};
-        int n=6;
+        char *args[]={"python3","-I","-B",path,"--launcher-pid",id,"--cancellable",NULL,NULL,NULL};
+        int n=7;
         if(startup)args[n++]="--startup";
         if(portable)args[n++]="--portable";
         execvp(args[0],args);
         _exit(1);
     }
+    if(action<0)removeTicket();
     updateProcess=action;
     return action>0;
 #endif
@@ -1705,6 +1780,7 @@ int main(int argc,char **argv) {
     settings_t state={0};
     state.quality=3;
     child_t child={0};
+    int editorPage=0;
     int restoring=0,running=0,done=0,result=0,focus=PLAY,tab=TAB_HOME;
     int filtered=0,sortPing=0,selected=-1,page=0;
     int rosterResult=0,rosterScroll=0;
@@ -1792,6 +1868,7 @@ int main(int argc,char **argv) {
     if(state.startSmall && setup==SETUP_DONE)SDL_MinimizeWindow(window);
     SDL_StartTextInput();
     while(!done) {
+        char demo[96]="";
         if(editor.process) {
             const ovaQLWorkerResult_t code=OVA_QLWorkerPoll(&editor);
             if(code==OVA_QL_WORKER_RUNNING) {
@@ -1800,7 +1877,17 @@ int main(int argc,char **argv) {
                 SDL_Delay(35);
                 continue;
             }
-            if(code!=OVA_QL_WORKER_READY)
+            if(editorPage==EDIT_SYMBOLS && code==OVA_QL_WORKER_BASE_READY) {
+                char symbols[OVA_NAME_RAW_CAPACITY];
+                if(readChoice(profileDirectory,symbols,sizeof(symbols),1))
+                    nameChanged|=insertName(state.name,&nameCursor,&nameSelection,symbols);
+                focus=FIELD_NAME;
+            } else if(editorPage==EDIT_DEMOS && code==OVA_QL_WORKER_BASE_READY) {
+                if(!readChoice(profileDirectory,demo,sizeof(demo),0)) {
+                    demo[0]=0;
+                    Q_strncpyz(status,"Invalid demo selection.",sizeof(status));
+                }
+            } else if(code!=OVA_QL_WORKER_READY)
                 Q_strncpyz(status,"Editor unavailable. Check the desktop runtime and profile.",sizeof(status));
             if(restoring && code==OVA_QL_WORKER_READY) {
                 loadSettings(config,&state);
@@ -1815,7 +1902,7 @@ int main(int argc,char **argv) {
                     qlAssets=ASSETS_CHECK;
                 }
             }
-            restoring=0;
+            editorPage=restoring=0;
             SDL_RaiseWindow(window);
         }
 #ifdef _WIN32
@@ -2122,10 +2209,11 @@ int main(int argc,char **argv) {
                 }
             }
         }
+        if(demo[0])activate=PLAY;
         if(activate>=0) {
             if(activate!=SAVE_NAME)statusKind=0;
             focus=activate;
-            if(activate>=EDIT_PLAYER && activate<=EDIT_AUTOEXEC) {
+            if(activate>=EDIT_PLAYER && activate<=EDIT_SYMBOLS) {
                 /* Present focus and remove hover overlays before starting a modal child. */
                 editRequest=activate;
                 activate=-1;
@@ -2333,7 +2421,9 @@ int main(int argc,char **argv) {
                     Q_strncpyz(status,"Check the player name, formatting and length.",sizeof(status));
                     tab=TAB_NAME;
                     focus=FIELD_NAME;
-                } else if(launch(base,argv+1,argc-1,&gameSettings,install,nameChanged,endpoint,assetReceipt(qlAssets),&child)) {
+                } else if(!allowPlay()) {
+                    Q_strncpyz(status,"Installation in progress.",sizeof(status));
+                } else if(launch(base,argv+1,argc-1,&gameSettings,install,nameChanged,endpoint,assetReceipt(qlAssets),demo,&child)) {
                     if(gameSettings.provider==OA)OVA_QLWorkerCancel(&qlWorker);
                     running=1;
                     SDL_HideWindow(window);
@@ -2429,6 +2519,7 @@ int main(int argc,char **argv) {
             button(boxes[TAB_NAME],"Player Name",tab==TAB_NAME,1,focus==TAB_NAME);
             button(boxes[TAB_BROWSER],"Servers",tab==TAB_BROWSER,1,focus==TAB_BROWSER);
             button(boxes[OPEN_CONFIG],"Config folder",0,1,focus==OPEN_CONFIG);
+            button(boxes[EDIT_DEMOS],"Demos",0,!profileCopy.process,focus==EDIT_DEMOS);
             button(boxes[EDIT_INPUT],"Input",0,!profileCopy.process,focus==EDIT_INPUT);
             button(boxes[EDIT_EXPORT],"Save as...",0,!profileCopy.process,focus==EDIT_EXPORT);
             button(boxes[EDIT_RESTORE],"Load...",0,!profileCopy.process,focus==EDIT_RESTORE);
@@ -2468,6 +2559,7 @@ int main(int argc,char **argv) {
             button(boxes[NAME_BACKGROUND],"Background",nameInkTarget==NAME_BACKGROUND,1,focus==NAME_BACKGROUND);
             button(boxes[NAME_CLEAR_BG],"Clear BG",0,1,focus==NAME_CLEAR_BG);
             button(boxes[NAME_CLEAR_STYLE],"Clear Style",0,1,focus==NAME_CLEAR_STYLE);
+            button(boxes[EDIT_SYMBOLS],"Unicode",0,1,focus==EDIT_SYMBOLS);
             for(int i=0;i<5;i++)button(boxes[NAME_STEADY+i],nameEffects[i],0,1,focus==NAME_STEADY+i);
             text(smallFont,PAGE_MARGIN,483,valid?"Choose Text, Shadow or Background, then a colour. Styles start at the cursor.":"Use up to 40 visible characters. Style codes count only towards the byte limit.",880,160,159,168);
             button(boxes[SAVE_NAME],setup==SETUP_NAME?"Confirm Player Name":"Save Player Name",2,!profileCopy.process&&(nameChanged||setup==SETUP_NAME)&&valid,focus==SAVE_NAME);
@@ -2599,7 +2691,8 @@ int main(int argc,char **argv) {
         label=tr(label);
         if(percent)snprintf(phase,sizeof(phase),"%s   %d%%",label,percent);
         else Q_strncpyz(phase,label,sizeof(phase));
-        const int checking=updateActive();
+        const int checking=updateActive()&&!checkCancelled;
+        if(!checking && !strcmp(status,"Checking GitHub releases..."))status[0]=0;
         if(pending || checking) {
             fill((SDL_Rect){20,633,1020,3},40,43,50);
             const int length=pending&&percent?1020*percent/100:128;
@@ -2618,7 +2711,7 @@ int main(int argc,char **argv) {
         languageMenu(langOpen,langRow,state.language);
         SDL_RenderPresent(screen);
         if(editRequest>=0) {
-            const char *pages[]={"player","hud","weapons","crosshair","preview","input","export","restore","config","autoexec"};
+            const char *pages[]={"player","hud","weapons","crosshair","preview","input","export","restore","config","autoexec","demos","symbols"};
             const char *preset="Custom";
             for(int k=0;k<6;k++)if(qualityId[k]==state.quality)preset=qualityLabels[k];
             const char *provider=state.provider==QL && qlReady && Sys_QLPathReadable(install) ? install : NULL;
@@ -2626,6 +2719,7 @@ int main(int argc,char **argv) {
                 Q_strncpyz(status,"Could not save launcher settings.",sizeof(status));
                 continue;
             }
+            editorPage=editRequest;
             restoring=editRequest==EDIT_RESTORE;
             if(!profileCopy.process && !OVA_EditorStart(&editor,package,profileDirectory,
                 gameProfileName(profileDirectory),pages[editRequest-EDIT_PLAYER],preset,rendererCvars[state.renderer],provider,provider?assetReceipt(qlAssets):NULL,languageCodes[uiLanguage]))
@@ -2635,6 +2729,7 @@ int main(int argc,char **argv) {
         SDL_Delay((SDL_GetWindowFlags(window)&SDL_WINDOW_MINIMIZED)?120:16);
     }
     OVA_RosterStop(rosterQuery);
+    allowPlay();
     if(running)closeChild(&child);
     OVA_QLWorkerCancel(&qlWorker);
     OVA_QLWorkerPoll(&qlWorker);

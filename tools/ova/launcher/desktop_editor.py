@@ -34,12 +34,14 @@ class Config:
                 self.values[m[1].decode().lower()]=(m[2] or m[3] or b'').decode('utf8','replace')
     def get(self,name,default=''):
         return self.values.get(name.lower(),default)
-    def save(self, edits):
+    def save(self, edits, refresh=False):
         # Prefer the existing file. Imported CFGs execute last. Preserve comments,
         # binds and unrelated values, including non-UTF8 bytes.
         pending={}
         for k,v in edits.items():
-            if not re.fullmatch(r'\w+',k) or re.search(r'["\\;\x00-\x1f\x7f]',v) or len(v.encode())>900:
+            script=re.fullmatch(r'cg_weaponConfig(?:_(?:g|mg|sg|gl|rl|lg|rg|pg|bfg|gh|ng|pl|cg|hmg))?',k)
+            if (not re.fullmatch(r'\w+',k) or re.search(r'["\\\x00-\x1f\x7f]',v)
+                    or (';' in v and not script) or len(v.encode())>(255 if script else 900)):
                 raise ValueError('Invalid '+k)
             key=k.lower().encode()
             target=next(iter(self.files))
@@ -61,7 +63,9 @@ class Config:
                 if key not in present:
                     if updated and not updated.endswith(b'\n'):updated+=b'\n'
                     updated+=line+b'\n'
-            if updated!=original:atomic(path,updated)
+            if updated!=original:
+                atomic(path,updated)
+                if refresh:self.files[path]=updated
 
 class Assets:
     def __init__(self,root,ql,ova):
@@ -325,6 +329,9 @@ def diffuse(assets,key):
                 if image.width*image.height>16777216:raise ValueError('Model texture dimensions')
                 image.thumbnail((1024,1024))
                 result=image.convert('RGB')
+                if stem=='ql/models/weapons2/plasma/plasma' and 'A' in image.getbands():
+                    glow=diffuse(assets,stem+'_glo')
+                    if glow:result=Image.composite(result,glow.resize(image.size),image.getchannel('A'))
                 result.info['source']=name
                 return result
     return None
@@ -488,6 +495,7 @@ void main(){
         self.ids=[]
         self.surfaces=[]
         self.details={}
+        self.plasma={}
         self.missing=set()
         mid,r,h=shape(body or gun)
         # Fit the largest model at all angles, including the inclined view.
@@ -531,7 +539,9 @@ void main(){
                         self.BindTexture(3553,ident.value)
                         for mode in [10240,10241]:self.TexParameteri(3553,mode,9729)
                         self.TexImage2D(3553,0,6407,tex.width,tex.height,0,6407,5121,tex.tobytes())
-                        if kind and self.material:
+                        if kind and key in ('ql/models/weapons2/plasma/plasma_glass.tga','ql/models/weapons2/plasma/plasma_glo.tga'):
+                            self.plasma[ident.value]='glass' if '_glass.' in key else 'glow'
+                        elif kind and self.material:
                             self.Mipmap(3553)
                             self.TexParameteri(3553,10241,9987)
                             extra=ct.c_uint()
@@ -546,6 +556,36 @@ void main(){
                     else:self.missing.add(key)
                     textures[key]=ident.value
                 self.surfaces.append((kind,section[0] if section else 0,textures[key],(ct.c_float*(8*len(verts)))(*sum_flat(verts)),(ct.c_uint*len(faces))(*faces)))
+
+        # Add the glass only after the plasma core and all opaque parts.
+        if self.plasma:self.surfaces.sort(key=lambda s:self.plasma.get(s[2])=='glass')
+
+    def draw_plasma(self,stage,faces):
+        self.Disable(0xB50)
+        self.MatrixMode(0x1702)
+        self.LoadIdentity()
+        phase=time.monotonic()%1200
+        if stage=='glass':
+            self.Enable(3042)
+            self.BlendFunc(1,1)
+            self.Color3f(.52,.60,.66)
+            self.Translatef(.5+.01*phase,.5+.02*phase,0)
+            self.Scalef(.5,-.5,1)
+            for i in (0,1):
+                self.TexGeni(0x2000+i,0x2500,0x8512)
+                self.Enable(0xC60+i)
+        else:
+            self.Color3f(1,1,1)
+            self.Translatef(.5+.7*phase,.5+phase,0)
+            self.Rotatef(-33*phase,0,0,1)
+            self.Translatef(-.5,-.5,0)
+        self.DrawElements(4,len(faces),5125,faces)
+        self.LoadIdentity()
+        self.MatrixMode(0x1700)
+        if stage=='glass':
+            for flag in (0xC60,0xC61,3042):self.Disable(flag)
+        self.Color3f(1,1,1)
+        self.Enable(0xB50)
 
     def draw_tone(self,style,rgb,faces):
         # Match the game's reflection-vector lookup of the local two-tone mask.
@@ -618,6 +658,9 @@ void main(){
                 if effect:
                     rgb=effect[1][section]
                     self.Color3f(*rgb)
+                if kind and tex in self.plasma:
+                    self.draw_plasma(self.plasma[tex],faces)
+                    continue
                 material=kind and tex in self.details
                 if material:
                     self.ActiveTexture(33985)
@@ -818,6 +861,60 @@ def read_rgb(raw,fallback):
 
 
 LOCAL_TEXT={
+    "Global crosshair": ["Globales Fadenkreuz", "Viseur global", "Mirino globale", "Mira global"],
+    "Read-only crosshair from the Crosshair editor. No script is needed.": ["Aus dem Fadenkreuz-Editor. Das Spiel wendet diesen Wert direkt an.", "Viseur de l\u2019\u00e9diteur, appliqu\u00e9 directement.", "Mirino applicato automaticamente.", "Mira aplicada directamente."],
+
+    "Mouse": ["Maus", "Souris", "Mouse", "Rat\u00f3n"],
+    "Select a row, insert a command and type its value.": ["Zeile anklicken, Befehl ausw\u00e4hlen und markierten Wert eingeben.", "Choisis une ligne, une commande et sa valeur.", "Scegli riga, comando e valore.", "Elige la fila, el comando y el valor."],
+
+    "Only your in-game name changes.": ["Nur der Name im Spiel wird angepasst.", "Seul le nom dans le jeu change.", "Cambia solo il nome nel gioco.", "Solo cambia tu nombre en el juego."],
+    "Use Steam name": ["Steam-Namen verwenden", "Nom Steam", "Usa nome Steam", "Usar nombre de Steam"],
+    "Chat binds": ["Chat-Tasten", "Raccourcis de chat", "Tasti chat", "Teclas de chat"],
+    "Select text to colour it.": ["Text markieren und Farbe w\u00e4hlen.", "S\u00e9lectionne le texte et une couleur.", "Seleziona il testo e un colore.", "Selecciona texto y color."],
+    "Choose key": ["Taste w\u00e4hlen", "Choisir la touche", "Scegli tasto", "Elegir tecla"],
+    "Team only": ["Nur Team", "\u00c9quipe", "Solo squadra", "Solo equipo"],
+    "New": ["Neu", "Nouveau", "Nuovo", "Nuevo"],
+    "Insert": ["Einf\u00fcgen", "Ins\u00e9rer", "Inserisci", "Insertar"],
+    "Clear style": ["Farben entfernen", "Sans couleur", "Togli colori", "Quitar colores"],
+    "Search": ["Suche", "Recherche", "Cerca", "Buscar"],
+    "Check message and length.": ["Text und L\u00e4nge pr\u00fcfen.", "V\u00e9rifie le texte et la longueur.", "Controlla il testo e la lunghezza.", "Revisa el texto y la longitud."],
+    "Apply each message, then save in Input.": ["Jeden Spruch \u00fcbernehmen und danach in Eingabe speichern.", "Applique puis enregistre dans les commandes.", "Applica e poi salva nei comandi.", "Aplica y guarda en los controles."],
+
+    "Weapon CFG": ["Waffen-CFG", "CFG par arme", "CFG armi", "CFG por arma"],
+    "Common": ["Alle Waffen", "Commun", "Comune", "Com\u00fan"],
+    "Default": ["Standard", "Par d\u00e9faut", "Predefinito", "Predeterminado"],
+    "Run your console settings on each weapon change.": ["Befehle beim Waffenwechsel ausf\u00fchren. Leeren zum Entfernen.", "Commandes au changement d\u2019arme.", "Comandi al cambio arma.", "Comandos al cambiar de arma."],
+    "Common runs first, then the weapon command.": ["Zuerst gilt die Zeile f\u00fcr alle Waffen, danach die der gew\u00e4hlten Waffe.", "La commande commune passe avant celle de l\u2019arme.", "Prima il comando comune, poi quello dell\u2019arma.", "Primero el comando com\u00fan, luego el del arma."],
+    "Example   sensitivity 3; cg_fov 105     /     exec rail.cfg": ["Beispiel   sensitivity 3; cg_fov 105     /     exec rail.cfg", "Exemple   sensitivity 3; cg_fov 105     /     exec rail.cfg", "Esempio   sensitivity 3; cg_fov 105     /     exec rail.cfg", "Ejemplo   sensitivity 3; cg_fov 105     /     exec rail.cfg"],
+
+    "Mouse acceleration": ["Mausbeschleunigung", "Acc\u00e9l\u00e9ration souris", "Accelerazione mouse", "Aceleraci\u00f3n del rat\u00f3n"],
+    "Accel power": ["Accel Power", "Puissance", "Potenza", "Potencia"],
+    "Accel offset": ["Accel Offset", "Seuil", "Soglia", "Umbral"],
+    "Accel stop": ["Accel Stop (Limit)", "Limite", "Limite", "L\u00edmite"],
+    "Mouse CPI": ["Maus-CPI", "CPI souris", "CPI mouse", "CPI del rat\u00f3n"],
+    "Legacy axis mode": ["Alter Achsenmodus", "Ancien mode par axe", "Modalit\u00e0 per asse", "Modo por eje"],
+    "Legacy mode uses acceleration as the exponent. Power and cap apply to the default mode.": ["Der alte Modus nutzt die Beschleunigung als Exponent. Power und Limit gelten im Standardmodus.", "Ancien mode par axe. Puissance et limite en mode standard.", "Potenza e limite solo in modalit\u00e0 normale.", "Potencia y l\u00edmite solo en modo normal."],
+    "Off sets cl_mouseAccel to zero. Power, offset and cap are kept.": ["Aus setzt cl_mouseAccel auf 0. Power, Offset und Limit bleiben gespeichert.", "D\u00e9sactiver conserve puissance, seuil et limite.", "Disattivando restano potenza, soglia e limite.", "Al desactivar se conservan potencia, umbral y l\u00edmite."],
+    "2 gives a linear increase in sensitivity.": ["Mit 2 steigt die Empfindlichkeit linear.", "2 donne une hausse lin\u00e9aire.", "2 aumenta la sensibilit\u00e0 in modo lineare.", "2 da un aumento lineal."],
+    "Mouse speed where acceleration starts.": ["Ab dieser Mausgeschwindigkeit setzt die Beschleunigung ein.", "Vitesse de d\u00e9but de l\u2019acc\u00e9l\u00e9ration.", "Velocit\u00e0 iniziale di accelerazione.", "Velocidad a la que empieza la aceleraci\u00f3n."],
+    "Maximum sensitivity after acceleration. 0 removes the limit.": ["Maximale Empfindlichkeit mit Beschleunigung. 0 hebt das Limit auf.", "Sensibilit\u00e9 maximale. 0 sans limite.", "Sensibilit\u00e0 massima. 0 senza limite.", "Sensibilidad m\u00e1xima. 0 sin l\u00edmite."],
+
+    "Demos": ["Demos", "D\u00e9mos", "Demo", "Demos"],
+    "Recording": ["Aufnahme", "Enregistrement", "Registrazione", "Grabaci\u00f3n"],
+    "Recordings": ["Aufnahmen", "Enregistrements", "Registrazioni", "Grabaciones"],
+    "Date": ["Datum", "Date", "Data", "Fecha"],
+    "Refresh": ["Neu laden", "Actualiser", "Aggiorna", "Actualizar"],
+    "Refresh recordings": ["Liste der Aufnahmen neu laden", "Actualiser les enregistrements", "Aggiorna registrazioni", "Actualizar grabaciones"],
+    "Demo folder": ["Demo-Ordner", "Dossier des d\u00e9mos", "Cartella demo", "Carpeta de demos"],
+    "Open the demo folder": ["Aufnahmeordner \u00f6ffnen", "Ouvrir le dossier des d\u00e9mos", "Apri cartella demo", "Abrir carpeta de demos"],
+    "Import and play": ["Importieren und abspielen", "Importer et lire", "Importa e riproduci", "Importar y reproducir"],
+    "Copy a recording into your profile and play it": ["Aufnahme ins Profil kopieren und abspielen", "Copier et lire dans le profil", "Copia nel profilo e riproduci", "Copiar al perfil y reproducir"],
+    "Play demo": ["Aufnahme abspielen", "Lire la d\u00e9mo", "Riproduci demo", "Reproducir demo"],
+    "Play the selected recording": ["Gew\u00e4hlte Aufnahme abspielen", "Lire la s\u00e9lection", "Riproduci selezione", "Reproducir selecci\u00f3n"],
+    "Return to launcher": ["Zur\u00fcck zum Launcher", "Retour au lanceur", "Torna al launcher", "Volver al lanzador"],
+    "No recordings found": ["Keine Aufnahmen gefunden", "Aucun enregistrement", "Nessuna registrazione", "No hay grabaciones"],
+    "Cannot open recording": ["Aufnahme kann nicht ge\u00f6ffnet werden", "Lecture impossible", "Impossibile aprire", "No se puede abrir"],
+
     "Undo": ["Zur\u00fcck", "Annuler", "Annulla", "Deshacer"],
     "Reset all": ["Alles zur\u00fcck", "Tout annuler", "Ripristina", "Restablecer todo"],
     "Height": ["H\u00f6he", "Hauteur", "Altezza", "Alto"],
@@ -1173,6 +1270,18 @@ def aim_picture(v, masks, zoom, bg, size=384):
     return scene
 
 
+def aim_profiles(cfg,ova,count):
+    models={0:aim_profile(cfg,ova)}
+    masks={}
+    for i in range(count):
+        if i:
+            value=aim_decode(cfg.get('cg_aimProfile%d'%i))
+            if value:models[i]=value
+        art=tuple(cfg.get('cg_aim%s%d'%(lane,i)) for lane in ('Fill','Frame'))
+        if all(re.fullmatch('[0-9a-fA-F]{196}',s) for s in art) and int(art[0],16):masks[i]=art
+    return models,masks
+
+
 def aim_editor(body,cfg,assets,ova,win,width,height):
     import tkinter as tk
     from tkinter import colorchooser,ttk,filedialog,messagebox
@@ -1185,15 +1294,8 @@ def aim_editor(body,cfg,assets,ova,win,width,height):
     weapons=['Global']+NAMES+([] if ova else ['Heavy Machine Gun'])
     target=tk.StringVar(value='Global')
     section=tk.StringVar(value='Design')
-    models={0:aim_profile(cfg,ova)}
-    masks={}
+    models,masks=aim_profiles(cfg,ova,len(weapons))
     changed=set()
-    for i in range(len(weapons)):
-        if i:
-            value=aim_decode(cfg.get('cg_aimProfile%d'%i))
-            if value:models[i]=value
-        art=tuple(cfg.get('cg_aim%s%d'%(lane,i)) for lane in ('Fill','Frame'))
-        if all(re.fullmatch('[0-9a-fA-F]{196}',s) for s in art) and int(art[0],16):masks[i]=art
     def slot():return weapons.index(target.get())
     def active():return slot() if slot() in models else 0
     def current():return models[active()]
@@ -1671,7 +1773,398 @@ def save_bindings(cfg,before,after):
     for path,data in pending.items():atomic(path,data)
     cfg.files.update(pending)
 
-def input_menu(body,cfg,ova,win,language):
+def capture_key(win,name,put,tr):
+    import tkinter as tk
+    bg,fg="#191b21","#ecedf2"
+    popup=tk.Toplevel(win,bg=bg);popup.title(tr(name));popup.transient(win)
+    tk.Label(popup,text=tr('Press a key or mouse button. Esc cancels.'),bg=bg,fg=fg,font=('Segoe UI',12),padx=24,pady=36).pack()
+    def capture(e):
+        if e.type==tk.EventType.KeyPress:
+            name=e.keysym.upper()
+            if name=='ESCAPE':popup.destroy();return 'break'
+            key={'SPACE':'SPACE','RETURN':'ENTER','CONTROL_L':'CTRL','CONTROL_R':'CTRL','SHIFT_L':'SHIFT','SHIFT_R':'SHIFT','ALT_L':'ALT','ALT_R':'ALT','UP':'UPARROW','DOWN':'DOWNARROW','LEFT':'LEFTARROW','RIGHT':'RIGHTARROW','PRIOR':'PGUP','NEXT':'PGDN','SEMICOLON':'SEMICOLON','PERIOD':'.','COMMA':',','MINUS':'-','EQUAL':'=','SLASH':'/','KP_ENTER':'KP_ENTER'}.get(name,name)
+            if not re.fullmatch(r'[A-Z0-9.,=/\-]|F(?:[1-9]|1[0-5])|(?:UP|DOWN|LEFT|RIGHT)ARROW|SPACE|ENTER|ALT|CTRL|SHIFT|TAB|BACKSPACE|HOME|END|PGUP|PGDN|PAUSE|CAPSLOCK|SEMICOLON|KP_ENTER|INS|DEL',key):
+                key={'INSERT':'INS','DELETE':'DEL'}.get(name)
+        elif e.type==tk.EventType.MouseWheel:key='MWHEELUP' if e.delta>0 else 'MWHEELDOWN'
+        else:key={1:'MOUSE1',2:'MOUSE3',3:'MOUSE2',4:'MWHEELUP',5:'MWHEELDOWN',8:'MOUSE4',9:'MOUSE5'}.get(e.num)
+        if key:popup.destroy();put(key)
+        return 'break'
+    for evt in ('<KeyPress>','<ButtonPress>','<MouseWheel>'):popup.bind(evt,capture)
+    popup.grab_set();popup.focus_set();popup.wait_window();win.grab_set()
+
+
+BASE_RANGES=[(32, 126), (160, 591), (880, 887), (890, 895), (900, 906), (908, 908), (910, 929), (931, 993), (1008, 1327), (7680, 7935), (8192, 8292), (8294, 8303), (8352, 8384), (8448, 8527), (8722, 8722), (9749, 9749), (9785, 9785), (9888, 9888), (9989, 9989), (10024, 10024), (10060, 10060), (10084, 10084), (127866, 127867), (127881, 127881), (127918, 127918), (127942, 127942), (128077, 128079), (128123, 128123), (128125, 128125), (128128, 128128), (128148, 128148), (128169, 128170), (128175, 128175), (128293, 128293), (128512, 128519), (128521, 128567), (128577, 128580), (128588, 128588), (128591, 128591), (128640, 128640), (129296, 129303), (129312, 129317), (129319, 129327), (129392, 129393), (129395, 129395), (129397, 129398), (129402, 129402), (129488, 129488)]
+
+def font_codes(data):
+    """Read the Unicode coverage of local SFNT fonts (cmap formats 4 and 12)."""
+    def u16(i):return struct.unpack_from('>H',data,i)[0]
+    def u32(i):return struct.unpack_from('>I',data,i)[0]
+    base=next((u32(i+8) for i in range(12,12+16*u16(4),16) if data[i:i+4]==b'cmap'),None)
+    if base is None:return
+    seen=set()
+    for i in range(base+4,base+4+8*u16(base+2),8):
+        if u16(i)!=0 and not (u16(i)==3 and u16(i+2) in (1,10)):continue
+        table=base+u32(i+4)
+        if table in seen:continue
+        seen.add(table)
+        if u16(table)==12:
+            last=-1
+            for pos in range(table+16,table+16+12*u32(table+12),12):
+                lo,hi,start=struct.unpack_from('>III',data,pos)
+                if not last<lo<=hi<=0x10ffff:break
+                yield from range(lo+int(not start),hi+1)
+                last=hi
+        elif u16(table)==4:
+            n=u16(table+6)//2
+            last=-1
+            for j in range(n):
+                p=table+14+2*j
+                hi=u16(p)
+                lo=u16(p+2+2*n)
+                if lo<=last or lo>hi:break
+                last=hi
+                delta=u16(p+2+4*n)
+                ref=p+2+6*n
+                off=u16(ref)
+                for c in range(lo,hi+1):
+                    glyph=u16(ref+off+2*(c-lo)) if off else c
+                    if glyph and (glyph+delta)&65535:yield c
+
+
+def symbol_codes(root,ql,ova):
+    import unicodedata
+    if ova:
+        # Base ranges generated from ova_rx097_unicode_atlas.h.
+        codes={c for lo,hi in BASE_RANGES for c in range(lo,hi+1)}
+        with zipfile.ZipFile(root/'openvamparena/ova10.pk3') as z:
+            data=z.read('fonts/ova_unicode_supplement.dat')
+            codes.update(x[0] for x in struct.iter_unpack('<I32x',data))
+    else:
+        codes=set(range(32,127))
+        if ql and (ql/'baseq3/pak00.pk3').is_file():
+            with zipfile.ZipFile(ql/'baseq3/pak00.pk3') as z:
+                for font in ('fonts/notosans-regular.ttf','fonts/droidsansfallbackfull.ttf'):
+                    if font in z.namelist() and z.getinfo(font).file_size<32*1024*1024:
+                        codes.update(font_codes(z.read(font)))
+    return ''.join(chr(c) for c in sorted(codes) if 32<c<=0x10ffff and chr(c).isprintable()
+                   and chr(c) not in '"\\;^' and unicodedata.category(chr(c))[0] not in 'CZ')
+
+
+def symbol_picker(parent,root,ql,ova,language):
+    import tkinter as tk
+    import unicodedata
+    tr=lambda key:local_text(key,language)
+    chars=symbol_codes(root,ql,ova)
+    bg='#191b21'
+    win=tk.Toplevel(parent,bg=bg)
+    win.title('Unicode')
+    win.help_language=language
+    search=tk.StringVar()
+    value=tk.StringVar()
+    status=tk.StringVar()
+    pos=0
+    items=chars
+    result=''
+    top=tk.Frame(win,bg=bg)
+    top.pack(fill='x',padx=12,pady=10)
+    tk.Label(top,text=tr('Search')+'   /   U+2605',bg=bg,fg='white').pack(side='left')
+    entry=tk.Entry(top,textvariable=search,width=29)
+    entry.pack(side='left',padx=8)
+    tk.Label(top,textvariable=status,bg=bg,fg='#9ce2ce').pack(side='left')
+    grid=tk.Frame(win,bg=bg)
+    grid.pack(padx=12)
+    buttons=[]
+    face='Segoe UI Symbol' if os.name=='nt' else 'DejaVu Sans'
+    def add(i):value.set(value.get()+items[pos+i])
+    for i in range(160):
+        button=tk.Button(grid,font=(face,-17),bg='#303640',fg='white',relief='flat',width=2,
+                         padx=3,pady=3,command=lambda i=i:add(i),takefocus=False)
+        button.grid(row=i//20,column=i%20,padx=1,pady=1)
+        buttons.append(button)
+    def redraw(offset=0):
+        nonlocal pos
+        pos=max(0,min(pos+offset,max(0,(len(items)-1)//160)*160))
+        status.set(f'{pos+1 if items else 0} - {min(len(items),pos+160)} / {len(items)}')
+        for i,b in enumerate(buttons):
+            ch=items[pos+i:pos+i+1]
+            b.configure(text=ch,state='normal' if ch else 'disabled')
+    def find(*_):
+        nonlocal pos,items
+        query=search.get().strip().upper()
+        if not query:items=chars
+        elif query.startswith('U+'):items=''.join(ch for ch in chars if f'U+{ord(ch):04X}'.startswith(query))
+        else:items=''.join(ch for ch in chars if query in unicodedata.name(ch,'') or ch.upper()==query)
+        pos=0
+        redraw()
+    search.trace_add('write',find)
+    line=tk.Frame(win,bg=bg)
+    line.pack(fill='x',padx=12,pady=12)
+    for name,n in [('<',-160),('>',160)]:
+        tk.Button(line,text=name,width=4,command=lambda n=n:redraw(n)).pack(side='left')
+    tk.Entry(line,textvariable=value,font=(face,-19),state='readonly').pack(side='left',fill='x',expand=True,padx=8)
+    def confirm():
+        nonlocal result
+        result=value.get()
+        win.destroy()
+    tk.Button(line,text=tr('Clear'),command=lambda:value.set('')).pack(side='left',padx=4)
+    tk.Button(line,text=tr('Insert'),command=confirm,bg='#df4734',fg='white').pack(side='right')
+    win.bind('<Escape>',lambda e:win.destroy())
+    win.bind('<Return>',lambda e:confirm())
+    for key,step in [('Prior',-160),('Next',160),('Button-4',-160),('Button-5',160)]:
+        win.bind('<'+key+'>',lambda e,n=step:redraw(n))
+    win.bind('<MouseWheel>',lambda e:redraw(-160 if e.delta>0 else 160))
+    redraw()
+    win.grab_set()
+    entry.focus_set()
+    win.wait_window()
+    if parent.winfo_viewable():parent.grab_set()
+    return result
+
+
+def styled_text(box,root,ql,ova,language,initial,limit):
+    import tkinter as tk
+    tr=lambda key:local_text(key,language)
+    bg='#191b21'
+    value=tk.StringVar(value=initial)
+    entry=tk.Entry(box,textvariable=value,width=56,font=('Segoe UI',-18),relief='flat',
+                   bg='#101115',fg='white',insertbackground='white',exportselection=False)
+    entry.pack(fill='x',ipady=7,pady=8)
+    preview=tk.Text(box,height=2,width=52,font=('Segoe UI',-21),relief='flat',wrap='char',
+                    bg='#343944',fg='white',padx=10,pady=8,takefocus=False)
+    preview.pack(fill='x')
+    colors=['#000000','#ff4444','#43ef51','#ffed28','#466bff','#23ebff','#ff37ff','#ffffff','#ff8818','#a0a0a0']
+    line=tk.Frame(box,bg=bg)
+    line.pack(fill='x',pady=10)
+    def insert(token):
+        if not token:return
+        if entry.selection_present():
+            a,b=entry.index('sel.first'),entry.index('sel.last')
+            # Entry indices count UTF-16 units on Tk 8.6.
+            part=entry.get()
+            a_text=entry.tk.call('string','range',part,0,a-1)
+            selected=entry.tk.call('string','range',part,a,b-1)
+            previous=re.findall(r'\^[0-9]',a_text)
+            if re.fullmatch(r'\^\d',token):
+                token+=re.sub(r'\^[0-9]','',selected)+(previous[-1] if previous else '^7')
+            entry.delete(a,b)
+            entry.icursor(a)
+        entry.insert('insert',token)
+        entry.focus_set()
+    for j,col in enumerate(colors):
+        preview.tag_configure(str(j),foreground=col)
+        tk.Button(line,text=str(j),width=3,bg=col,fg='white' if j in (0,4) else 'black',relief='flat',
+                  command=lambda j=j:insert('^'+str(j))).pack(side='left',padx=2)
+    tk.Button(line,text='Unicode',command=lambda:insert(symbol_picker(box.winfo_toplevel(),root,ql,ova,language))).pack(side='left',padx=6)
+    tk.Button(line,text=tr('Clear style'),command=lambda:value.set(re.sub(r'\^[0-9]','',value.get()))).pack(side='left',padx=4)
+    hint=tk.Label(box,bg=bg,fg='#b7c2cf',anchor='w')
+    hint.pack(fill='x')
+    def refresh(*_):
+        preview.configure(state='normal')
+        preview.delete('1.0','end')
+        ink='7'
+        for s in re.split(r'(\^[0-9])',value.get()):
+            if re.fullmatch(r'\^[0-9]',s):ink=s[1]
+            else:preview.insert('end',s,ink)
+        preview.configure(state='disabled')
+        size=len(value.get().encode())
+        hint.configure(text=tr('Select text to colour it.')+f'    {size} / {limit} bytes',fg='#ff9183' if size>limit else '#b7c2cf')
+    value.trace_add('write',refresh)
+    entry.focus_set()
+    refresh()
+    return value
+
+
+def say_editor(parent,root,ql,ova,language,binds):
+    import tkinter as tk
+    from tkinter import messagebox
+    tr=lambda key:local_text(key,language)
+    bg='#191b21'
+    win=tk.Toplevel(parent,bg=bg)
+    win.title(tr('Chat binds'))
+    win.help_language=language
+    win.transient(parent)
+    win.grab_set()
+    box=tk.Frame(win,bg=bg)
+    box.pack(fill='both',expand=True,padx=18,pady=14)
+    items=tk.Listbox(box,height=5,bg='#101115',fg='white',exportselection=False,font=('Segoe UI',-14))
+    items.pack(fill='x',pady=6)
+    line=tk.Frame(box,bg=bg)
+    line.pack(fill='x')
+    key=tk.StringVar(value=tr('Choose key'))
+    team=tk.BooleanVar()
+    original=None
+    mapped=[]
+    def refresh():
+        items.delete(0,'end')
+        mapped.clear()
+        for k,cmd in sorted(binds.items()):
+            if re.fullmatch(r'(?i)say(?:_team)? [^";\\\r\n]+',cmd):
+                mapped.append(k)
+                items.insert('end',k+'     '+cmd)
+    def load(event):
+        nonlocal original
+        if not items.curselection():return
+        original=mapped[items.curselection()[0]]
+        key.set(original)
+        cmd,text=binds[original].split(' ',1)
+        team.set(cmd.lower()=='say_team')
+        value.set(text)
+    def pick():capture_key(win,tr('Choose key'),key.set,tr)
+    tk.Button(line,textvariable=key,command=pick,width=18).pack(side='left')
+    tk.Checkbutton(line,text=tr('Team only'),variable=team,bg=bg,fg='white',selectcolor='#303640').pack(side='left',padx=8)
+    value=styled_text(box,root,ql,ova,language,'',140)
+    def clear():
+        nonlocal original
+        original=None
+        items.selection_clear(0,'end')
+        key.set(tr('Choose key'))
+        value.set('')
+    def apply(remove=False):
+        k=key.get()
+        msg=value.get().strip()
+        if remove:
+            if original:binds.pop(original,None)
+        else:
+            if k==tr('Choose key'):
+                pick()
+                k=key.get()
+                if k==tr('Choose key'):return
+            if not msg or len(msg.encode())>140 or re.search(r'[";\\\x00-\x1f]|//',msg):
+                messagebox.showerror(tr('Chat binds'),tr('Check message and length.'),parent=win)
+                return
+            if k!=original and k in binds and not messagebox.askyesno(tr('Replace binding'),k+'   '+binds[k],parent=win):return
+            if original and original!=k:binds.pop(original,None)
+            binds[k]=('say_team ' if team.get() else 'say ')+msg
+        refresh()
+        clear()
+    items.bind('<<ListboxSelect>>',load)
+    bar=tk.Frame(box,bg=bg)
+    bar.pack(fill='x',pady=12)
+    for title,cmd in [('New',clear),('Clear',lambda:apply(True)),('Apply',apply),('Close',win.destroy)]:
+        tk.Button(bar,text=tr(title),command=cmd,bg='#df4734' if title=='Apply' else '#303640',
+                  fg='white',width=12,pady=5,relief='flat').pack(side='left',padx=3)
+    tk.Label(box,text=tr('Apply each message, then save in Input.'),bg=bg,fg='#9ce2ce').pack(anchor='w')
+    refresh()
+    win.wait_window()
+    parent.grab_set()
+
+
+def weapon_config(parent,cfg,ova,current,language):
+    import tkinter as tk
+    from tkinter import messagebox
+    tr=lambda key:local_text(key,language)
+    win=tk.Toplevel(parent,bg='#191b21')
+    win.help_language=language
+    win.title(tr('Weapon CFG'))
+    win.transient(parent)
+    win.grab_set()
+    win.columnconfigure(1,weight=1)
+    def caption(key,row,color='#e8ecf2'):
+        tk.Label(win,text=tr(key),bg='#191b21',fg=color,anchor='w',justify='left',wraplength=755).grid(
+            row=row,column=0,columnspan=2,sticky='ew',padx=14,pady=5)
+    caption('Common runs first, then the weapon command.',0)
+    caption('Example   sensitivity 3; cg_fov 105     /     exec rail.cfg',1,'#a2e6db')
+    fields={}
+    names=[tr('Common')]+NAMES+([] if ova else ['Heavy Machine Gun'])
+    keys=['cg_weaponConfig']+['cg_weaponConfig_'+k for k in IDS+([] if ova else ['hmg'])]
+    for row,(key,name) in enumerate(zip(keys,names),3):
+        tk.Label(win,text=name,bg='#191b21',fg='#ff9682' if name==current else '#e8ecf2').grid(row=row,column=0,sticky='w',padx=14)
+        field=tk.Entry(win,bg='#101216',fg='white',insertbackground='white',relief='flat',width=70)
+        field.insert(0,cfg.get(key))
+        field.grid(row=row,column=1,sticky='ew',padx=14,pady=2,ipady=3)
+        fields[key]=field
+        if name==current:field.focus_set()
+        tip(field,key)
+    from PIL import ImageTk
+    profiles,masks=aim_profiles(cfg,ova,len(keys))
+    link=tk.StringVar()
+    images={}
+    for index in range(1,len(keys)):
+        if index not in profiles:continue
+        pic=aim_picture(profiles[index],masks.get(index),1,'#394350',32)
+        images[index]=ImageTk.PhotoImage(pic,master=win)
+        badge=tk.Label(win,image=images[index],bg='#394350',bd=0)
+        badge.grid(row=index+3,column=2,padx=(0,8))
+        badge.bind('<Button-1>',lambda e,key=keys[index]:fields[key].focus_set())
+        tip(badge,'cg_aimProfile%d'%index)
+    readout=tk.Entry(win,textvariable=link,state='readonly',readonlybackground='#101216',fg='#9ce2ce',
+                     relief='flat',font=('Consolas',-12),width=82)
+    readout.grid(row=len(keys)+3,column=0,columnspan=3,sticky='ew',padx=14,pady=3,ipady=4)
+    tip(readout,'Read-only crosshair from the Crosshair editor. No script is needed.')
+    active=fields[keys[names.index(current) if current in names else 0]]
+    def focus(widget):
+        nonlocal active
+        active=widget
+        index=list(fields.values()).index(widget)
+        if index and index in profiles:
+            link.set('seta cg_aimProfile%d "%s"'%(index,cfg.get('cg_aimProfile%d'%index)))
+        else:link.set(tr('Global crosshair'))
+        for field in fields.values():field.configure(bg='#49282f' if field is widget else '#101216')
+    for field in fields.values():
+        field.bind('<FocusIn>',lambda e:focus(e.widget))
+    focus(active)
+    active.focus_set()
+    def insert(command,default):
+        text=active.get()
+        found=re.search(r'(?:^|;)\s*(?:seta?\s+)?'+re.escape(command)+r'\s+([^;]+)',text,re.I)
+        if found:
+            start,end=found.span(1)
+        else:
+            append=('; ' if text.strip() and not text.rstrip().endswith(';') else '')+command+' '
+            val=cfg.get(command,str(default)) or str(default)
+            active.insert('end',append+val)
+            end=len(active.get())
+            start=end-len(val)
+        active.focus_set()
+        active.icursor(end)
+        active.selection_range(start,end)
+        active.xview(start)
+    mouse={'sensitivity':5 if ova else 4,'cl_mouseAccel':0,'cl_mouseAccelPower':2,
+           'cl_mouseAccelOffset':0,'cl_mouseSensCap':0,'m_cpi':0,'m_yaw':0.022,'m_pitch':0.022,
+           'm_filter':0,'m_forward':0.25,'m_side':0.25}
+    view={'cg_fov':100,'cg_zoomfov':30}
+    if ova:
+        mouse['cl_mouseAccelStyle']=0
+        view.update(cg_zoomAnim=1,cg_zoomAnimScale=2,cg_zoomScopeSize=1)
+    else:
+        view.update(cg_zoomSensitivity=1,cg_zoomToggle=0,cg_zoomScaling=1,cg_zoomAnimationTime=150)
+    bar=tk.Frame(win,bg='#191b21')
+    bar.grid(row=2,column=0,columnspan=2,sticky='ew',padx=12,pady=6)
+    options={'Mouse':mouse,'FOV / Zoom':view,
+             'Weapon':{'cg_drawGun':1,'cg_gunX':0,'cg_gunY':0,'cg_gunZ':0,'cg_trueLightning':1,'cg_autoswitch':int(ova)},
+             'CFG':{'exec':'weapon.cfg','vstr':'mySettings'}}
+    for title,items in options.items():
+        b=tk.Menubutton(bar,text=tr(title)+'  +',bg='#303640',fg='white',padx=10,pady=5,relief='flat')
+        menu=tk.Menu(b,tearoff=False,bg='#242833',fg='white',activebackground='#df4734')
+        b.configure(menu=menu)
+        for command,default in items.items():
+            menu.add_command(label=command,command=lambda k=command,v=default:insert(k,v))
+        b.pack(side='left',padx=2)
+        tip(b,'Select a row, insert a command and type its value.')
+    actions=tk.Frame(win,bg='#191b21')
+    actions.grid(row=len(keys)+4,column=0,columnspan=2,sticky='ew',pady=10,padx=10)
+    def save():
+        edits={}
+        for key,widget in fields.items():
+            value=widget.get().strip()
+            if value==cfg.get(key):continue
+            if re.fullmatch(r'[a-zA-Z0-9_/.-]+[.]cfg',value,re.I) and not value.startswith('/') and '..' not in value:
+                value='exec '+value
+            edits[key]=value
+        try:cfg.save(edits,refresh=True)
+        except (OSError,ValueError) as exc:
+            messagebox.showerror(tr('Weapon CFG'),str(exc),parent=win)
+            return
+        cfg.values.update({k.lower():v for k,v in edits.items()})
+        win.destroy()
+    for key,fn,bg in [('Save',save,'#df4734'),('Cancel',win.destroy,'#303640')]:
+        tk.Button(actions,text=tr(key),command=fn,bg=bg,fg='white',relief='flat',width=12).pack(side='right',padx=4)
+    win.bind('<Escape>',lambda e:win.destroy())
+    win.wait_window()
+    if parent.winfo_exists():parent.grab_set()
+
+
+def input_menu(body,cfg,ova,win,language,root=None,ql=None):
     import tkinter as tk
     from tkinter import ttk,messagebox
     tr=lambda s:local_text(s,language)
@@ -1714,30 +2207,63 @@ def input_menu(body,cfg,ova,win,language):
             display(tab.get(),sel)
             text.set(tr('Unsaved changes'))
         if clear:put('');return
-        popup=tk.Toplevel(win,bg=bg);popup.title(tr(name));popup.transient(win)
-        tk.Label(popup,text=tr('Press a key or mouse button. Esc cancels.'),bg=bg,fg=fg,font=('Segoe UI',12),padx=24,pady=36).pack()
-        def capture(e):
-            if e.type==tk.EventType.KeyPress:
-                name=e.keysym.upper()
-                if name=='ESCAPE':popup.destroy();return 'break'
-                key={'SPACE':'SPACE','RETURN':'ENTER','CONTROL_L':'CTRL','CONTROL_R':'CTRL','SHIFT_L':'SHIFT','SHIFT_R':'SHIFT','ALT_L':'ALT','ALT_R':'ALT','UP':'UPARROW','DOWN':'DOWNARROW','LEFT':'LEFTARROW','RIGHT':'RIGHTARROW','PRIOR':'PGUP','NEXT':'PGDN','SEMICOLON':'SEMICOLON','PERIOD':'.','COMMA':',','MINUS':'-','EQUAL':'=','SLASH':'/','KP_ENTER':'KP_ENTER'}.get(name,name)
-                if not re.fullmatch(r'[A-Z0-9.,=/\-]|F(?:[1-9]|1[0-5])|(?:UP|DOWN|LEFT|RIGHT)ARROW|SPACE|ENTER|ALT|CTRL|SHIFT|TAB|BACKSPACE|HOME|END|PGUP|PGDN|PAUSE|CAPSLOCK|SEMICOLON|KP_ENTER|INS|DEL',key):
-                    key={'INSERT':'INS','DELETE':'DEL'}.get(name)
-            elif e.type==tk.EventType.MouseWheel:key='MWHEELUP' if e.delta>0 else 'MWHEELDOWN'
-            else:key={1:'MOUSE1',2:'MOUSE3',3:'MOUSE2',4:'MWHEELUP',5:'MWHEELDOWN',8:'MOUSE4',9:'MOUSE5'}.get(e.num)
-            if key:popup.destroy();put(key)
-            return 'break'
-        for evt in ('<KeyPress>','<ButtonPress>','<MouseWheel>'):popup.bind(evt,capture)
-        popup.grab_set();popup.focus_set();popup.wait_window();win.grab_set()
+        capture_key(win,name,put,tr)
     def button(parent,name,cmd):
         return tk.Button(parent,text=tr(name),command=cmd,bg='#303640',fg=fg,relief='flat',padx=10,pady=7,bd=0)
     for k in groups:
         tabs[k]=button(left,k,lambda k=k:display(k));tabs[k].pack(fill='x',pady=2)
+    def chat():
+        say_editor(win,root,ql,ova,language,binds)
+        display(tab.get())
+        if binds!=before:text.set(tr('Unsaved changes'))
+    button(left,'Chat binds',chat).pack(fill='x',pady=2)
     fields={}
-    for key,label,default in [('sensitivity','Sensitivity','5'),('cl_mouseAccel','Acceleration','0'),('m_yaw','Yaw','0.022'),('m_pitch','Pitch','0.022')]:
-        tk.Label(left,text=tr(label),bg=bg,fg=fg).pack(anchor='w',pady=(6,0))
-        v=tk.StringVar(value=cfg.get(key,default));fields[key]=(v,v.get())
-        tk.Entry(left,textvariable=v,width=20).pack(fill='x')
+    limits={}
+    mouse=tk.Frame(left,bg=bg)
+    mouse.pack(fill='x',pady=(10,0))
+    def magnitude(raw,default=0):
+        try:return float(raw)
+        except (ValueError,TypeError):return default
+    active=tk.BooleanVar(value=magnitude(cfg.get('cl_mouseAccel'),0)!=0)
+    def toggle_accel():
+        raw=fields['cl_mouseAccel'][0]
+        if active.get() and not magnitude(raw.get().replace(',','.'),0):raw.set('0.1')
+        refresh()
+    enabled=tk.Checkbutton(mouse,text=tr('Mouse acceleration'),variable=active,command=toggle_accel,
+                           bg=bg,fg=fg,selectcolor='#22272e',activebackground=bg,activeforeground=fg)
+    enabled.grid(row=0,column=0,columnspan=2,sticky='w',pady=(0,5))
+    tip(enabled,'Off sets cl_mouseAccel to zero. Power, offset and cap are kept.')
+    curve=[]
+    def field(key,title,default,lo,hi,hint,accel=False):
+        row=len(fields)+1
+        tk.Label(mouse,text=tr(title),bg=bg,fg=fg).grid(row=row,column=0,sticky='w',padx=(0,10),pady=5)
+        var=tk.StringVar(value=cfg.get(key,default))
+        fields[key]=(var,var.get())
+        limits[key]=(lo,hi)
+        entry=tk.Entry(mouse,textvariable=var,width=11)
+        entry.grid(row=row,column=1,sticky='ew')
+        tip(entry,hint)
+        if accel:curve.append(entry)
+    field('sensitivity','Sensitivity','5' if ova else '4',0,50000,'sensitivity')
+    field('cl_mouseAccel','Acceleration','0',-50000,50000,'cl_mouseAccel',True)
+    field('cl_mouseAccelPower','Accel power','2',1,10,'2 gives a linear increase in sensitivity.',True)
+    field('cl_mouseAccelOffset','Accel offset','0',-50000,50000,'Mouse speed where acceleration starts.',True)
+    field('cl_mouseSensCap','Accel stop','0',0,50000,'Maximum sensitivity after acceleration. 0 removes the limit.',True)
+    field('m_cpi','Mouse CPI','0',0,100000,'m_cpi')
+    field('m_yaw','Yaw','0.022',-50000,50000,'m_yaw')
+    field('m_pitch','Pitch','0.022',-50000,50000,'m_pitch')
+    if ova:
+        legacy=tk.BooleanVar(value=magnitude(cfg.get('cl_mouseAccelStyle'),0)!=0)
+        style=tk.Checkbutton(mouse,text=tr('Legacy axis mode'),variable=legacy,bg=bg,fg=fg,selectcolor='#22272e',
+                             activebackground=bg,activeforeground=fg)
+        style.grid(row=len(fields)+1,column=0,columnspan=2,sticky='w',pady=4)
+        tip(style,'Legacy mode uses acceleration as the exponent. Power and cap apply to the default mode.')
+    def refresh(*_):
+        for widget in curve:widget.configure(state='normal' if active.get() else 'disabled')
+        if ova and legacy.get():
+            for index in (1,3):curve[index].configure(state='disabled')
+    if ova:legacy.trace_add('write',refresh)
+    refresh()
     tk.Label(right,textvariable=text,bg=bg,fg=fg).pack(side='top',anchor='w',pady=8)
     bar=tk.Frame(right,bg=bg);bar.pack(side='bottom',fill='x',pady=8)
     for j in (0,1):
@@ -1748,19 +2274,168 @@ def input_menu(body,cfg,ova,win,language):
     display('Movement')
     def values():
         edits={}
+        if ova and legacy.get()!=(magnitude(cfg.get('cl_mouseAccelStyle'),0)!=0):
+            edits['cl_mouseAccelStyle']=str(int(legacy.get()))
         for k,(var,old) in fields.items():
-            if var.get()==old:continue
             value=var.get().strip().replace(',','.')
-            if not math.isfinite(float(value)):raise ValueError(k)
+            if k=='cl_mouseAccel' and not active.get():value='0'
+            if value==old or (k=='cl_mouseAccel' and not active.get() and not magnitude(old,0)):continue
+            lo,hi=limits[k]
+            if not re.fullmatch(r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?',value) or not lo<=float(value)<=hi:
+                raise ValueError(f'{k} ({lo} - {hi})')
+            if k=='cl_mouseAccel' and active.get() and not float(value):raise ValueError('cl_mouseAccel = 0')
+            if ova and legacy.get() and k in ('cl_mouseAccel','cl_mouseAccelOffset') and float(value)<0:raise ValueError(k)
             edits[k]=value
         save_bindings(cfg,before,binds)
         return edits
     return values
 
+def prepare_demo(source,game):
+    """Only pass a simple VFS name to the engine, never a console command."""
+    import hashlib
+    import shutil
+    source=source.resolve(strict=True)
+    ext=source.suffix.lower()
+    if ext not in ('.dm_68','.dm_71') or not source.is_file() or source.stat().st_size<8:
+        raise ValueError('Invalid demo')
+    folder=game/'demos'
+    folder.mkdir(exist_ok=True)
+    folder=folder.resolve()
+    if source.is_relative_to(folder):
+        name=source.relative_to(folder).as_posix()
+        if (re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_./-]{0,93}',name)
+                and '..' not in name and '/.' not in name):
+            return name
+    # Import outside files and names unsuitable for the console without
+    # replacing any existing recording. Keep the source unchanged.
+    with source.open('rb') as stream:
+        name='import-'+hashlib.file_digest(stream,'sha256').hexdigest()[:24]+ext
+        target=folder/name
+        if target.is_symlink():raise ValueError('Invalid demo')
+        if target.is_file():
+            with target.open('rb') as existing:
+                if hashlib.file_digest(existing,'sha256').hexdigest()[:24]!=name[7:31]:
+                    raise FileExistsError(name)
+        else:
+            stream.seek(0)
+            with target.open('xb') as out:
+                try:shutil.copyfileobj(stream,out,1024*1024)
+                except Exception:
+                    out.close()
+                    target.unlink(missing_ok=True)
+                    raise
+    return name
+
+
+def show_demos(parent,game,language):
+    import tkinter as tk
+    from tkinter import ttk, filedialog, messagebox
+    import subprocess
+    def tr(key):return local_text(key,language)
+    bg='#191b21'
+    win=tk.Toplevel(parent,bg=bg)
+    win.help_language=language
+    win.title('OpenVampArena   /   '+tr('Demos'))
+    win.geometry('%dx%d'%(min(1060,win.winfo_screenwidth()-16),min(696,win.winfo_screenheight()-70)))
+    win.minsize(560,340)
+    face=('Segoe UI' if os.name=='nt' else 'DejaVu Sans',-14)
+    folder=game/'demos'
+    folder.mkdir(exist_ok=True)
+    request=game/('.ova-choice-'+str(os.getppid()))
+    result=None
+    head=tk.Frame(win,bg=bg)
+    head.pack(fill='x',padx=22,pady=18)
+    tk.Label(head,text=tr('Recordings'),font=(*face[:1],-20,'bold'),fg='white',bg=bg).pack(side='left')
+    footer=tk.Frame(win,bg=bg)
+    footer.pack(fill='x',side='bottom',padx=22,pady=18)
+    info=tk.StringVar()
+    tk.Label(footer,textvariable=info,font=face,bg=bg,fg='#c8cdd5').pack(side='left')
+    def button(row,key,cmd,help_text,primary=False):
+        b=tk.Button(row,text=tr(key),command=cmd,bg='#df4734' if primary else '#303640',
+                    activebackground='#84372f',activeforeground='white',fg='white',
+                    relief='flat',font=face,padx=14,pady=6)
+        b.pack(side='right',padx=3)
+        tip(b,help_text)
+        return b
+    panel=tk.Frame(win,bg=bg)
+    panel.pack(fill='both',expand=True,padx=22)
+    style=ttk.Style(win)
+    style.theme_use('clam')
+    style.configure('Demo.Treeview',font=face,background=bg,fieldbackground=bg,foreground='white',rowheight=32,borderwidth=0)
+    style.configure('Demo.Treeview.Heading',font=face,background='#303640',foreground='#f4f5f7',relief='flat')
+    style.map('Demo.Treeview',background=[('selected','#8a332c')])
+    table=ttk.Treeview(panel,columns=('file','date','size'),style='Demo.Treeview',show='headings',selectmode='browse')
+    scroll=ttk.Scrollbar(panel,command=table.yview)
+    table.configure(yscrollcommand=scroll.set)
+    scroll.pack(side='right',fill='y')
+    table.pack(fill='both',expand=True)
+    for key,title,width in [('file','Recording',335),('date','Date',180),('size','MiB',86)]:
+        table.heading(key,text=tr(title),anchor='w')
+        table.column(key,width=width,stretch=key=='file',anchor='w')
+    files={}
+    def refresh():
+        files.clear()
+        table.delete(*table.get_children())
+        rows=[]
+        for f in folder.rglob('*'):
+            if f.suffix.lower() not in ('.dm_68','.dm_71') or f.is_symlink() or not f.is_file():continue
+            try:stat=f.stat()
+            except OSError:continue
+            rows.append((stat.st_mtime,f,stat.st_size))
+        for stamp,f,size in sorted(rows,reverse=True):
+            item=table.insert('','end',values=(str(f.relative_to(folder)),time.strftime('%Y-%m-%d   %H:%M',time.localtime(stamp)),f'{size/1048576:.2f}'))
+            files[item]=f
+        info.set(str(len(rows))+'   /   .dm_68, .dm_71' if rows else tr('No recordings found'))
+        play.configure(state='normal' if rows else 'disabled')
+        if rows:
+            first=next(iter(files))
+            table.selection_set(first)
+            table.focus(first)
+    def choose(path):
+        nonlocal result
+        try:
+            name=prepare_demo(path,game)
+            atomic(request,name.encode('ascii'))
+        except (OSError,ValueError) as exc:
+            messagebox.showerror(tr('Demos'),tr('Cannot open recording')+'\n'+str(exc),parent=win)
+            return
+        result=4
+        win.destroy()
+    def selected(event=None):
+        if table.selection():choose(files[table.selection()[0]])
+    def browse():
+        path=filedialog.askopenfilename(parent=win,initialdir=folder,filetypes=[(tr('Demos'),'*.dm_68 *.dm_71')])
+        if path:choose(Path(path))
+    def open_folder():
+        if os.name=='nt':os.startfile(folder)
+        else:subprocess.Popen(['xdg-open',str(folder)])
+    button(head,'Refresh',refresh,'Refresh recordings')
+    button(head,'Demo folder',open_folder,'Open the demo folder')
+    button(head,'Import and play',browse,'Copy a recording into your profile and play it')
+    play=button(footer,'Play demo',selected,'Play the selected recording',True)
+    button(footer,'Close',win.destroy,'Return to launcher')
+    table.bind('<Double-Button-1>',lambda e:selected() if table.identify_row(e.y) else None)
+    win.bind('<Return>',selected)
+    win.bind('<Escape>',lambda e:win.destroy())
+    refresh()
+    win.grab_set()
+    table.focus_set()
+    win.wait_window()
+    return result
+
+
 def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg',
-         preset='Normal',renderer='vulkan',extent=None,receipt=None,language='en'):
+         preset='Normal',renderer='vulkan',extent=None,receipt=None,language='en',steam_name=''):
     import tkinter as tk
     from tkinter import ttk, messagebox
+    if ova and page=='symbols':
+        symbols=symbol_picker(parent,root,ql,True,language)
+        if symbols:
+            game.mkdir(parents=True,exist_ok=True)
+            atomic(game/('.ova-choice-'+str(os.getppid())),symbols.encode())
+            return 4
+        return
+    if ova and page=='demos':return show_demos(parent,game,language)
     paths=[game/profile] if ova else [game/'qzconfig.cfg',game/'repconfig.cfg']
     if use and not ova: paths.append(game/'oq-import.cfg')
     cfg=Config(paths)
@@ -1807,7 +2482,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
         body=frame(win)
         body.pack(padx=22,pady=(21,12),expand=True)
         if page=='input':
-            values=input_menu(body,cfg,ova,win,language)
+            values=input_menu(body,cfg,ova,win,language,root,ql)
         elif page=='crosshair':
             values=aim_editor(body,cfg,assets,ova,win,width,height)
         elif page=='preview':
@@ -1831,15 +2506,19 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
             label(body,preset+'  /  '+renderer,dim).pack(pady=(10,0))
             timer['job']=win.after(100,collect)
         elif page=='name':
-            label(body,'Player name').pack(anchor='w',pady=6)
-            entry=tk.Entry(body,width=31,bg='#101115',fg=fg,font=face,insertbackground=fg,relief='flat')
-            entry.insert(0,cfg.get('name'))
-            entry.pack(ipady=7)
-            entry.focus_set()
+            base=steam_name or cfg.get('name')
+            current=cfg.get('oq_nameStyle') if base==cfg.get('oq_nameBase') else ''
+            label(body,'Steam   /   '+base).pack(anchor='w',pady=5)
+            label(body,'Only your in-game name changes.').pack(anchor='w')
+            entry=styled_text(body,root,ql,False,language,current or base,39)
+            tk.Button(body,text=tr('Use Steam name'),command=lambda:entry.set(base),
+                      bg='#303640',fg=fg,relief='flat',pady=5).pack(anchor='w',pady=8)
             def values():
                 value=entry.get().strip()
-                if not value or len(value.encode())>31:raise ValueError('Enter 1 to 31 bytes.')
-                return {'name':value}
+                if value==base:return {'oq_nameBase':'','oq_nameStyle':''}
+                if not re.sub(r'\^[a-zA-Z0-9]','',value).strip() or len(value.encode())>39 or re.search(r'[";\\\x00-\x1f]',value):
+                    raise ValueError('1 - 39 bytes')
+                return {'oq_nameBase':base,'oq_nameStyle':value}
         elif page in ('player','weapons'):
             from PIL import ImageTk
             from tkinter import colorchooser
@@ -2279,6 +2958,11 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 table.bind('<<TreeviewSelect>>',from_row)
                 for widget in (select,model,sound):widget.bind('<<ComboboxSelected>>',choose)
                 choose()
+            if page=='weapons':
+                scripts=tk.Button(footer,text=tr('Weapon CFG'),font=face,command=lambda:weapon_config(win,cfg,ova,select.get(),language),
+                                  bg='#303640',fg='white',relief='flat',pady=4,bd=0,padx=14)
+                scripts.pack(side='left',padx=10)
+                tip(scripts,'Run your console settings on each weapon change.')
             spin=tk.Checkbutton(controls,text=tr('Rotate'),variable=spinning,bg=bg,fg=fg,font=face,selectcolor='#22272e')
             spin.pack(anchor='w',pady=(12,0))
             tip(spin,'Slow rotation. Drag in the preview for manual control.')
@@ -2646,9 +3330,10 @@ if __name__=='__main__':
     from tkinter import messagebox
     app=tk.Tk()
     app.withdraw()
-    try:show(app,page,Path(base),Path(folder),Path(provider[0]) if provider else None,True,profile=profile,preset=preset,renderer=renderer,
+    try:result=show(app,page,Path(base),Path(folder),Path(provider[0]) if provider else None,True,profile=profile,preset=preset,renderer=renderer,
              receipt=provider[1] if len(provider)==2 else None,language=language)
     except Exception as error:
         messagebox.showerror('OpenVampArena',str(error),parent=app)
         raise SystemExit(2)
     finally:app.destroy()
+    if result==4:raise SystemExit(4)

@@ -511,6 +511,7 @@ CL_ShutdonwCGame
 ====================
 */
 void CL_ShutdownCGame( void ) {
+    Cvar_ClearWeaponSettings();
 	CL_LiveReplayStop();
 	CL_StopReplayCGame( qfalse );
 	liveVoiceUntil = 0;

@@ -1,10 +1,16 @@
-# OpenVampArena 0.9.9.1 credits and distribution
+# OpenVampArena credits and distribution
 
 The engine derives from id Software Quake III Arena and community engine work.
 See LICENSE and COPYING.txt in source and LICENSES/COPYING.txt in each package for the
 GNU GPL v2 text. Retain individual file headers and any later-version options.
 Game code includes OpenArena and related contributors. See gamecode/LICENSE
 (in packages, LICENSES/OVA/Gamecode.txt) and the original file notices.
+
+The [Quake Zero project](https://github.com/foressssst/quakezero) (GPL v2)
+is a technical reference for player outline widths and distance scaling.
+OpenVampArena uses its own player and weapon settings, colour handling and
+outline passes in gamecode/code/cgame/cg_players.c. Quake Live data is not
+covered by the game code license and is not included.
 
 Media has separate terms. Consult ASSET-PROVENANCE.json and LICENSES in the
 binary packages, and tools/ova/release_asset_origins.json in source. The owner

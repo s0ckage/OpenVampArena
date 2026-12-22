@@ -654,8 +654,13 @@ extern void Com_GraphicsEdited(const cvar_t *var);
 #endif
 static cvar_t *Cvar_SetInternal(const char *var_name, const char *value, qboolean force);
 
+#include "weapon_settings.inc"
 cvar_t *Cvar_Set2(const char *var_name, const char *value, qboolean force) {
-    cvar_t *result=Cvar_SetInternal(var_name,value,force);
+    cvar_t *result;
+#ifndef DEDICATED
+    if(weaponDepth && !force && var_name && (result=WeaponQueue(var_name,value))!=NULL)return result;
+#endif
+    result=Cvar_SetInternal(var_name,value,force);
 #ifndef DEDICATED
     if (!force) Com_GraphicsEdited(result);
 #endif
@@ -1396,7 +1401,7 @@ void Cvar_WriteVariables( fileHandle_t f )
 			!( (var->flags & CVAR_PROTECTED) && (var->flags & (CVAR_ROM | CVAR_INIT)) ) ) {
 			int len;
 			// write the latched value, even if it hasn't taken effect yet
-			value = var->latchedString ? var->latchedString : var->string;
+			value = var->latchedString ? var->latchedString : WeaponStored(var,var->string);
 			if ( strlen( var->name ) + strlen( value ) + 10 > sizeof( buffer ) ) {
 				Com_Printf( S_COLOR_YELLOW "WARNING: %svalue of variable \"%s\" too long to write to file\n", 
 					value == var->latchedString ? "latched " : "", var->name );
@@ -2176,7 +2181,11 @@ void Cvar_Init (void)
 	cvar_developer = Cvar_Get( "developer", "0", CVAR_TEMP );
 	Cvar_SetDescription( cvar_developer, "Toggles developer mode. Prints more info to console and provides more commands." );
 
-	Cmd_AddCommand ("print", Cvar_Print_f);
+	#ifndef DEDICATED
+    Cmd_AddCommand("wpScopeBegin",WeaponBegin);
+    Cmd_AddCommand("wpScopeEnd",WeaponEnd);
+#endif
+    Cmd_AddCommand ("print", Cvar_Print_f);
 	Cmd_AddCommand ("toggle", Cvar_Toggle_f);
 	Cmd_SetCommandCompletionFunc( "toggle", Cvar_CompleteCvarName );
 	Cmd_AddCommand ("set", Cvar_Set_f);

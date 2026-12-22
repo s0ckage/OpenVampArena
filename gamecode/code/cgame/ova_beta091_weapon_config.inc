@@ -1,11 +1,13 @@
 #include "ova_beta091_weapon_config.h"
 static vmCvar_t ovaWeaponConfigs[OVA_WEAPON_CONFIG_COUNT];
+static int ovaScoped;
 static int ovaConfigWeapon=-1,ovaConfigSpawn=-1;
 static int ovaConfigModification=-1,ovaConfigCommonModification=-1;
 void CG_OVARegisterWeaponConfigs(void) {
     int i;
     for(i=0;i<OVA_WEAPON_CONFIG_COUNT;i++)
         trap_Cvar_Register(&ovaWeaponConfigs[i],ovaWeaponConfigNames[i],"",CVAR_ARCHIVE);
+    ovaScoped=0;
     ovaConfigWeapon=ovaConfigSpawn=ovaConfigModification=ovaConfigCommonModification=-1;
 }
 static void OVA_ExecuteWeaponConfig(const char *value) {
@@ -21,6 +23,8 @@ void CG_OVAApplyWeaponConfig(void) {
     if(cg.demoPlayback || ps->clientNum!=cg.clientNum ||
        (ps->pm_flags&PMF_FOLLOW) || ps->pm_type==PM_SPECTATOR ||
        ps->pm_type==PM_INTERMISSION || ps->stats[STAT_HEALTH]<=0) {
+        if(ovaScoped)trap_SendConsoleCommand("wpScopeBegin\nwpScopeEnd\n");
+        ovaScoped=0;
         ovaConfigWeapon=-1;return;
     }
     if(weapon<=WP_NONE || weapon>=OVA_WEAPON_CONFIG_COUNT)return;
@@ -33,6 +37,10 @@ void CG_OVAApplyWeaponConfig(void) {
     ovaConfigModification=ovaWeaponConfigs[weapon].modificationCount;
     ovaConfigCommonModification=ovaWeaponConfigs[0].modificationCount;
     /* Queue common first, weapon-specific last. No per-frame command spam. */
+    if(!ovaScoped && !ovaWeaponConfigs[0].string[0] && !ovaWeaponConfigs[weapon].string[0])return;
+    ovaScoped=ovaWeaponConfigs[0].string[0] || ovaWeaponConfigs[weapon].string[0];
+    trap_SendConsoleCommand("wpScopeBegin\n");
     OVA_ExecuteWeaponConfig(ovaWeaponConfigs[0].string);
     OVA_ExecuteWeaponConfig(ovaWeaponConfigs[weapon].string);
+    trap_SendConsoleCommand("wpScopeEnd\n");
 }

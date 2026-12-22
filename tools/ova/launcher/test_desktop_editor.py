@@ -33,5 +33,38 @@ class DesktopProfileTests(unittest.TestCase):
                 self.assertEqual(2 in sounds, selected)
 
 
+    def test_scripts_and_crosshair_have_separate_storage(self):
+        from desktop_editor import aim_profiles, aim_encode
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'ova-profile.cfg'
+            cfg = Config([path])
+            script = 'cg_gunX 1; sensitivity 3'
+            cfg.save({'cg_weaponConfig_rl':script, 'cg_aimProfile5':aim_encode({'Gap':5})})
+            cfg = Config([path])
+            values, _ = aim_profiles(cfg, True, 14)
+            self.assertEqual(set(values), {0,5})
+            self.assertEqual(values[5]['Gap'],5)
+            self.assertEqual(cfg.get('cg_weaponConfig_rl'),script)
+            self.assertFalse(cfg.get('cg_weaponConfig_mg'))
+            for bad in ('x\nquit', 'vstr x"'):
+                self.assertRaises(ValueError, cfg.save, {'cg_weaponConfig_rl':bad})
+
+    def test_import_demo_and_chat(self):
+        from desktop_editor import prepare_demo, save_bindings, keymap
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / 'one + two;quit.dm_68'
+            source.write_bytes(b'example recording')
+            dest = prepare_demo(source,root)
+            self.assertRegex(dest,r'^import-[a-f0-9]{24}\.dm_68$')
+            self.assertEqual(dest,prepare_demo(source,root))
+            self.assertEqual((root/'demos'/dest).read_bytes(),source.read_bytes())
+            cfg = Config([root/'ova-profile.cfg'])
+            binds = {'F4':'say_team ^1Go ^7\u2605'}
+            save_bindings(cfg,{},binds)
+            self.assertEqual(keymap(cfg),binds)
+            self.assertRaises(ValueError,save_bindings,cfg,binds,{'F4':'say text;quit'})
+
+
 if __name__ == '__main__':
     unittest.main()

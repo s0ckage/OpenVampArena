@@ -90,3 +90,12 @@ Use **Input** to bind movement, weapons and mouse buttons. Choose **CFG** to ope
 **Save as...** exports launcher preferences, local configuration, bindings, HUD settings and autoexec to a private `.ovaprofile` file. **Load...** backs up your current settings before restoring. Only load your own trusted files. They can contain personal paths, commands and passwords from your CFG. Keep them private.
 
 Project author and maintainer — **s0cke**
+
+## Launcher controls
+
+- In **Input**, switch acceleration on or off and adjust strength, power, offset and the sensitivity cap. A cap of zero removes the limit. **Chat binds** adds coloured messages for public or team chat. Apply each message, then save Input.
+- Open **Weapons** > **Weapon CFG**. Select a row and insert commands using the mouse, zoom or weapon menus. For example, put `cg_fov 105; sensitivity 3` in the Railgun row. The common row runs first. The weapon row overrides it. Mouse, FOV and weapon position settings return to their previous values when no longer specified. Other console commands can have lasting effects. Only run scripts you trust.
+- **Crosshair** stores per-weapon designs independently. Weapon CFG shows the saved design. No extra script is needed.
+- Playing, joining or opening a recording can cancel the update check. Installations you approved must finish before you play.
+
+**Demos** shows recordings from your active profile. Double-click a recording to play it or import a local `.dm_68` or `.dm_71` file. Select the matching game assets first. Playback needs the original map. The Unicode picker in **Player Name** works with the existing colour and animation controls.
