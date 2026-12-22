@@ -89,16 +89,15 @@ static int OVA_WeaponKnockback(float damage,int mod,qboolean self) {
 static float OVA_RocketFloorLift(gentity_t *target, const gentity_t *missile,
                                 const vec3_t point, const vec3_t direction) {
     vec3_t drift, offset, separation;
-    float width, distance;
+    float distance;
     int axis;
     if (!missile || !missile->rocketLiftFloor || !point || missile->splashRadius<=0 ||
         (Q_stricmp(g_gameplayProfile.string,"OVA_COMPETITIVE") &&
-         Q_stricmp(g_gameplayProfile.string,"QL_VANILLA") &&
          Q_stricmp(g_gameplayProfile.string,"RACE"))) return 0;
+    /* Classic uses the live blast vector. Vamp and Race share the same
+     * steep floor launch reference even below one hull width of drift. */
     VectorSubtract(target->r.currentOrigin,missile->rocketLiftLaunchOrigin,drift);
-    width=target->r.maxs[0]-target->r.mins[0];
-    if (drift[0]*drift[0]+drift[1]*drift[1]<=width*width ||
-        drift[0]*direction[0]+drift[1]*direction[1]<=0) return 0;
+    if (drift[0]*direction[0]+drift[1]*direction[1]<=0) return 0;
     VectorSubtract(missile->rocketLiftLaunchOrigin,point,offset);
     if (fabs(offset[2]+target->r.mins[2])>20) return 0;
     for (axis=0;axis<3;axis++)

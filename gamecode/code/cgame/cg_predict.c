@@ -228,6 +228,7 @@ static void CG_PredictionBrushPose( const entityState_t *brush, vec3_t origin, v
 	BG_EvaluateTrajectory( &brush->apos, cg.physicsTime, angles );
 }
 
+#include "../game/bg_ova_hit.h"
 static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const vec3_t maxs, const vec3_t end,
 							int skipNumber, int mask, qboolean predict, trace_t *tr ) {
 	int			i, x, zd, zu;
@@ -274,7 +275,18 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 			bmins[2] = -zd;
 			bmaxs[2] = zu;
 
-			cmodel = trap_CM_TempBoxModel( bmins, bmaxs );
+            if (!predict && mask==MASK_SHOT && cgs.ovaQlPhysics && ent->eType==ET_PLAYER &&
+                !(ent->eFlags & EF_DEAD) && (!mins || VectorCompare(mins,vec3_origin)) &&
+                (!maxs || VectorCompare(maxs,vec3_origin))) {
+                OVA_PlayerShot(&trace,start,end,cent->lerpOrigin,bmins,bmaxs);
+                if(trace.fraction<tr->fraction) {
+                    trace.entityNum=ent->number;
+                    *tr=trace;
+                }
+                if(tr->allsolid)return;
+                continue;
+            }
+            cmodel = trap_CM_TempBoxModel( bmins, bmaxs );
 			VectorCopy( vec3_origin, angles );
 			VectorCopy( cent->lerpOrigin, origin );
 		}
@@ -1087,7 +1099,7 @@ void CG_PredictPlayerState( void ) {
         cg_pmove.ovaClanArenaLanding = BG_UsesArenaLanding(cgs.gametype, cgs.ovaQlPhysics);
         OVA_MoveApply(&cg_pmove,&cgs.ovaMovement);
         cg_pmove.ovaCurveBoost=OVA_UseVampMovementBoost(cgs.gametype,&cgs.ovaMovement);
-    cg_pmove.ovaRaceDownhill = (cgs.gametype == GT_RACE);
+    cg_pmove.ovaRaceDownhill = cgs.gametype==GT_RACE && !cgs.ovaMovement.official;
 
 //unlagged - optimized prediction
 	// Like the comments described above, a player's state is entirely

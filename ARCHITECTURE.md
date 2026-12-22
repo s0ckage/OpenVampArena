@@ -130,3 +130,17 @@ The SDL launcher starts desktop_editor.py as a separate process. Player, name, H
 Mouse acceleration style zero uses radial input speed and the QL-compatible curve. Keep command generation and rendering separate. Held movement must survive repeated samples with the same millisecond timestamp. The client input tests cover short command intervals and accelerated input.
 
 The title scene uses Gargoyle with OpenArena and Keel with the local Quake Live provider. Keel uses 80% of the original approach speed, with matching leg and footstep timing. The turn, taunt, impact and player profile are independent of this change.
+
+### Factory and prediction contract
+
+Both VMs share the 500 ms decaying jump window. Classic re-arms after 100 ms. Vamp and Race use 50 ms and the same PQL steering, ramp and floor rocket rules. Keep the measured time-scaled air acceleration, server rewind, client prediction and command timing independent. Reject a vertical-wall deflection unless a real upward detour has walkable support at the intended step. Crouch also requires an unsupported inset hull. A ledge replaces the vertical takeoff once and cannot stack a second ramp impulse. Preserve existing records under their prior rule fingerprints.
+
+Only official point weapon traces select the cylindrical body with a separate head volume. Both use existing player dimensions and crouch height. The server uses the pose already chosen by lag compensation. World collisions, movement hulls and radial exposure retain their own rules. Client presentation uses the same geometry. The QVM and native server must be upgraded together.
+
+The community Vamp rules use 300 initial health including the 50 bonus, 0 armor, 75% healing up to 500, unlimited primary ammunition except 10 grenades, LG 7, gauntlet 100, GL 800, rail 1250 ms and shotgun 950 ms. The PG, RL and LG knockback factors are 1.25, 1.10 and 1.50. Vertical splash bias is 40 for opponents and 24 for self. Keep the cap of 160. Classic uses 200/100, finite ammo, regular reloads and CA knockback. Both modes retain the OVA weapon roster, 135 second round and 8.1 second active countdown. Race has no vampiric healing.
+
+Style zero evaluates the radial curve described by injx on [ESReality](https://www.esreality.com/post/1370847/high-accel-low-accel-and-real-accel/). The independent implementation uses native counts per millisecond by default. With CPI enabled it uses centimetres per second and sensitivity in degrees per centimetre at default yaw and pitch. Axis style remains available for older configs.
+
+Shared audio is the default. A legacy automatic selection maps to Shared. Exclusive output requires an explicit request and device support. The launcher consumes native OVA preset IDs. Explicit choices survive closing before launch.
+
+The UI indexes arena numbers at catalogue creation and on late provider append. Cache small local shots per renderer lifetime and connection state. Preload one entry per menu frame. Resolve visible cards immediately. No polling for unavailable remote images. Keep provider and Pure checks in the filesystem. A third-party server map still needs a local levelshot to display a photo. The loose startup UI must be byte-identical to the packaged UI module.

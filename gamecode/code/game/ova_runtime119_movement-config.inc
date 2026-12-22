@@ -91,19 +91,9 @@ static int OVA_ResolveMovementFlags(int flags) {
      * overrides must not inherit records from the old diagonal physics. */
     if(ovaMovement.official && ovaMovement.style==3)OVA_ShaString(&hash,"pql-diagonal-projection.1");
     if(ovaMovement.official && ovaMovement.style==3)OVA_ShaString(&hash,"pql-bunnyhop-time-scaled.1");
-    /* Changed Vamp jump rearm owns a new Race PB bank; Classic keys stay exact. */
-    if(ovaMovement.official && ovaMovement.style==3)OVA_ShaString(&hash,"pql-ramp-rearm50.4-chain110-bound700");
-    /* Preserve every unchanged Classic key. Changed Vamp/custom Duck must
-     * not inherit PBs from the previous, twice-as-high platform response. */
-    if(ovaMovement.edgeMask&2)OVA_ShaString(&hash,ovaMovement.classic?
-        "edge-duck-classic-height-925pct.2":"phasea-vamp-duck-halfheight.1");
-    /* Only the enabled stronger Jump has changed height. Keep Classic and
-     * Duck-only record banks intact; Vamp and Race share this same signature. */
-    if(!ovaMovement.classic && (ovaMovement.edgeMask&1))OVA_ShaString(&hash,"beta095-vamp-jump-height-135252permille100.1");
-    if(ovaMovement.classic && (ovaMovement.edgeMask&1) && !(ovaMovement.edgeMask&2))
-        OVA_ShaString(&hash,"edge-classic-jump-height-925pct.2");
-    /* Same shared contact gate for every enabled input/profile. Old records
-     * remain stored under their original rule key, never silently reassigned. */
+    /* Never merge records from the old fixed boost and jump timers. */
+    if(ovaMovement.official)OVA_ShaString(&hash,"ca-chain500-supported-step.1");
+    if(g_gametype.integer==GT_RACE)OVA_ShaString(&hash,"race-floor-launch.2");
     if(ovaMovement.edgeMask)OVA_ShaString(&hash,"edge-minimum-contact-rise9.1");
     /* Official contact/step correction owns a new record bank. Legacy custom
      * physics and disabled-Edge banks retain their previous identity. */
@@ -161,7 +151,7 @@ static int OVA_ResolveMovementFlags(int flags) {
      * hash. Preserve all old PB files in their old bank, never reassign them to
      * the corrected common physics. Classic keys remain byte-identical. */
     if(!ovaMovement.classic)OVA_ShaString(&hash,"vamp-race-curve-additional-gain110pct.1");
-    if(g_gametype.integer==GT_RACE)OVA_ShaString(&hash,"race-downhill-takeoff-18.1");
+    if(g_gametype.integer==GT_RACE)OVA_ShaString(&hash,"shared-vamp-takeoff.1");
     OVA_ShaFinish(&hash,ovaMovementHash);
     Q_strncpyz(profile,standard?(base?"VAMP":"CLASSIC"):"CUSTOM",sizeof(profile));
     trap_Cvar_Set("ova_move",ovaMovementWire);
@@ -174,5 +164,5 @@ static int OVA_ResolveMovementFlags(int flags) {
 void OVA_ApplyServerMovement(pmove_t *movement) {
     OVA_MoveApply(movement,&ovaMovement);
     movement->ovaCurveBoost=OVA_UseVampMovementBoost(g_gametype.integer,&ovaMovement);
-    movement->ovaRaceDownhill = (g_gametype.integer == GT_RACE);
+    movement->ovaRaceDownhill = g_gametype.integer==GT_RACE && !ovaMovement.official;
 }

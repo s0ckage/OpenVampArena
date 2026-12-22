@@ -24,6 +24,22 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "g_local.h"
 #include "ova_runtime119_weapon_knockback.inc"
+qboolean OVA_FactoryWeapons(void) {
+    return !Q_stricmp(g_gameplayProfile.string,"OVA_COMPETITIVE") ||
+           !Q_stricmp(g_gameplayProfile.string,"QL_VANILLA") ||
+           !Q_stricmp(g_gameplayProfile.string,"RACE");
+}
+
+/* Only point weapons opt in. Keep movement, splash checks, triggers and
+ * nonzero collision hulls on the ordinary box-trace path. */
+void OVA_TraceWeapon(trace_t *hit, const vec3_t start, const vec3_t mins,
+                     const vec3_t maxs, const vec3_t end, int skip, int mask) {
+    if (OVA_FactoryWeapons() && (!mins || VectorCompare(mins,vec3_origin)) &&
+        (!maxs || VectorCompare(maxs,vec3_origin)))
+        trap_TraceCapsule(hit,start,mins,maxs,end,skip,mask);
+    else trap_Trace(hit,start,mins,maxs,end,skip,mask);
+}
+
 int OVA_GameplayShotMask(void) { return MASK_SHOT & ~CONTENTS_CORPSE; }
 #include "challenges.h"
 

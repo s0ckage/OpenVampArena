@@ -36,6 +36,8 @@ static const struct { const char *name, *ova, *vanilla; } ovaGameplayPresetRules
         {"g_mgDamage","5","5"},{"g_mgTeamDamage","5","5"},
         {"g_railgunDamage","80","80"},{"g_rocketSpeed","1000","1000"},
         {"g_lgKnockback","1","1"},{"g_knockback","1000","1000"},
+        {"g_lgKnockbackPercent","100","100"},{"g_rocketKnockbackPercent","100","100"},
+        {"g_grenadeKnockbackPercent","100","100"},{"g_newShotgun","1","1"},
         {"g_footsteps","0","1"},{"g_regularFootsteps","0","1"},
         {"g_instantgib","0","0"},{"g_rockets","0","0"},
         {"g_regen","0","0"},{"g_damageModifier","0","0"},
@@ -67,6 +69,6 @@ static void OVA_ApplyGameplayPreset(void) {
     if(race) {
         trap_Cvar_Set("g_vampire","0");
     }
-    G_Printf("OVA_GAMEPLAY_PRESET: %s; reference parity acceptance pending\n",
+    G_Printf("OVA_GAMEPLAY_PRESET: %s\n",
         race?"RACE":(vanilla?"QL_VANILLA":"OVA_COMPETITIVE"));
 }

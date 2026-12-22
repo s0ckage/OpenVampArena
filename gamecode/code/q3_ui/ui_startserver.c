@@ -223,18 +223,14 @@ static void OVA_MapLabelDraw(void *pointer) {
     else if(Menu_ItemAtCursor(item->generic.parent)==item)UI_FillRect(item->generic.x,item->generic.y,130,118,listbar_color);
     /* Same 4:3 card and caption as the existing ingame map picker. */
     {
-        int index=s_startserver.page*MAX_MAPSPERPAGE+slot;char path[MAX_QPATH+16];
+        int index=s_startserver.page*MAX_MAPSPERPAGE+slot;
         if(index<s_startserver.nummaps && s_startserver.maplist[index]<0) {
             UI_DrawGeneratorCard(item->generic.x,item->generic.y,130,118,item->string);
             UI_DrawMapCardState(item->generic.x, item->generic.y, 130, 118, &item->generic,
                         (item->generic.flags & QMF_HIGHLIGHT) != 0);
             return;
         }
-        if(index<s_startserver.nummaps) {
-            const char *arena=UI_GetArenaInfoByNumber(s_startserver.maplist[index]);
-            Com_sprintf(path,sizeof(path),"levelshots/%s",Info_ValueForKey(arena,"map"));
-            s_startserver.mapshots[slot]=UI_MapPreview(path);
-        }
+
     }
     UI_DrawHandlePic(item->generic.x+1,item->generic.y+1,128,96,s_startserver.mapshots[slot]);
     UI_OVADrawSizedLabel(item->generic.x+4,item->generic.y+101,item->string,122,10,item->color);

@@ -271,7 +271,7 @@ qboolean PM_OpenVampArenaEdgeStepReady(void) {
     if(pm->ovaMovementValid){jump=jump&&(pm->ovaEdgeMask&1);duck=duck&&(pm->ovaEdgeMask&2);}
     /* Takeoff eligibility is determined before SlideMove can clip the
      * incoming velocity upward against geometry. */
-    if(jump)return recovery<=OVA_QL_EDGE_RECOVERY-50 &&
+    if(jump)return PM_OVAJumpReady(recovery,pm->ovaClassicMovement) &&
         (!(pm->ps->pm_flags&PMF_JUMP_HELD) || (pm->pmove_ratflags&RAT_AUTOHOP));
     return duck && (pm->ps->pm_flags&PMF_DUCKED) && recovery==0;
 }
@@ -298,8 +298,13 @@ qboolean PM_OpenVampArenaEdgeStepComplete(float incomingZ) {
     if(jump)pm->ps->pm_flags|=PMF_JUMP_HELD;
     PM_AddEvent(EV_JUMP);
     PM_ForceLegsAnim(LEGS_JUMP);
-    /* Existing Owner mode-specific output heights remain unchanged. */
-    pm->ps->velocity[2]=PM_OpenVampArenaEdgeVertical(incomingZ,jump,0.0f);
+    /* A step replaces vertical takeoff. Neither the lip height nor
+     * horizontal speed supplies a second ramp impulse. Preserve stronger
+     * incoming momentum, including a rocket already in flight. */
+    if (incomingZ < PM_OVAJumpSpeed(pm->ps->stats[STAT_JUMPTIME]))
+        pm->ps->velocity[2]=PM_OVAJumpSpeed(pm->ps->stats[STAT_JUMPTIME]);
+    else pm->ps->velocity[2]=incomingZ;
+    pm->ps->stats[STAT_JUMPTIME]=OVA_QL_EDGE_RECOVERY;
     if(pm->debugLevel>=2)Com_Printf("EDGE_TRIGGER action=%s step_supported=1 pre_vz=%.3f post_vz=%.3f\n",
         jump?"JUMP":"DUCK",incomingZ,pm->ps->velocity[2]);
     return qtrue;

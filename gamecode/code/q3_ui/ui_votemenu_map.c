@@ -412,7 +412,7 @@ static void VoteMapMenu_LevelshotDraw(void *self) {
                         (pic->generic.flags & QMF_HIGHLIGHT) != 0);
         return;
     }
-    pic->shader=UI_MapPreview(pic->generic.name); /* Cache hit or deferred request. */
+    if(!pic->shader)pic->shader=UI_MapPreview(pic->generic.name);
     if(pic->generic.flags&QMF_HIGHLIGHT){plate[0]=.298f;plate[1]=.0275f;plate[2]=.0824f;}
     if(Menu_ItemAtCursor(&s_votemenu_map.menu)==&s_votemenu_map.mapbuttons[pic->generic.id-ID_PICTURES]){plate[0]+=.08f;plate[1]+=.03f;plate[2]+=.04f;}
     UI_FillRect(pic->generic.x,pic->generic.y,pic->width,pic->height,plate);

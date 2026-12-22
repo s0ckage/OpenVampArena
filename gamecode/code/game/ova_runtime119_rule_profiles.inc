@@ -1,7 +1,7 @@
 /* Match admission, rule identity and rule locks. Classic uses the shipped
  * QL_VANILLA gameplay preset with its canonical movement settings. */
 #include "ova_runtime119_rule_sha256.inc"
-#define OVA_RULE_REVISION "0.9.0-factory-rules.5-floor-rocket-lift"
+#define OVA_RULE_REVISION "0.9.9.5-factory-rules.6-cylinder"
 #define OVA_RULE_VALUE_SIZE 64
 static struct {
     const char *name,*ova;

@@ -41,6 +41,14 @@ int main(void){
  assert(OVA_AccelSensitivity(3,5,.5,1,3,0)==7);
  assert(OVA_AccelSensitivity(3,5,.5,1,3,4)==4);
  assert(OVA_AccelSensitivity(3,5,-.5,1,2,0)==1);
+ assert(OVA_AccelSensitivity(2,3,1,3,2,0)==2);
+ assert(OVA_AccelSensitivity(2,6,.25,2,1,0)==3);
+ assert(OVA_AccelSensitivity(5,1,1,3,2,4)==4);
+ /* One inch in 100ms, same physical speed at two different DPIs. */
+ for(i=400;i<=1600;i*=4){
+    float rate=(float)i/(i/2.54f)*10.0f;
+    assert(fabs(OVA_AccelSensitivity(2,rate,.5f,1.4f,2,0)-14)<.001);
+ }
  return 0;
 }
 '''

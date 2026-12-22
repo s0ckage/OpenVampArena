@@ -75,7 +75,7 @@ static void OVA_SoundEvent(void *ptr,int event) {
         trap_Cvar_Set("s_ovaOutputRequest",selected?ovaSound.deviceText[selected]:"");
         trap_Cvar_Set("s_ovaOutputModeRequest",
             ovaSound.outputModeSelectable && ovaSound.outputMode.curvalue!=ovaSound.initialOutputMode ?
-                va("%d",ovaSound.outputMode.curvalue-1) : "");
+                va("%d",ovaSound.outputMode.curvalue) : "");
         trap_Cvar_Set("s_ovaOutputStatus","0");
         ovaSound.outputPending=qtrue;OVA_SoundPending();
         trap_Cmd_ExecuteText(EXEC_APPEND,"snd_ova_output\n");
@@ -128,10 +128,10 @@ static void OVA_SoundDraw(void) {
         {26,"Choose the tone played when you deal damage.","cg_hitsound / cg_hitBeep","0 to 3 / -1 to 3"},
         {27,"Choose the tone played after a kill.","cg_killBeep",NULL},
         {23,"Choose the output device.","s_alDevice","Default / detected devices"},
-        {32,"Choose shared or exclusive Windows audio.","s_alOutputMode","-1 / 0 / 1"},
-        {34,"Use headphone spatial audio.","s_alHrtf","0 or 1"},
+        {42,"Shared mixes with other apps. Exclusive requests this device.","s_alOutputMode","0 / 1"},
+        {32,"Use headphone spatial audio.","s_alHrtf","0 or 1"},
         {41,"Use room reflections and environmental audio.","s_alEFX","0 or 1"},
-        {42,"Change the pitch of sounds moving past you.","s_doppler",NULL}
+        {34,"Change the pitch of sounds moving past you.","s_doppler",NULL}
     };
     char backend[32],part[67],activeDevice[256];const char *device;int at=0,line=0,length;
     const int outputStatus=(int)trap_Cvar_VariableValue("s_ovaOutputStatus");
@@ -180,7 +180,7 @@ static void OVA_SoundDraw(void) {
     UI_DrawSmallText(OVA_UI_CONTENT_LEFT+280,at+12,va("EFX: %s",trap_Cvar_VariableValue("s_ovaEFXActive")?"Active":ovaSound.initialEfx?"Unavailable":"OFF"),color_white);
     UI_DrawSmallText(OVA_UI_CONTENT_LEFT+10,at+24,
         outputStatus<0?"Output change failed. Check the device and output mode.":
-        ovaSound.outputModeSelectable && ovaSound.initialOutputMode==2 && !exclusive ?
+        ovaSound.outputModeSelectable && ovaSound.initialOutputMode==1 && !exclusive ?
             "Exclusive unavailable. WASAPI Shared is active." :
         trap_Cvar_VariableValue("s_ovaAudioFallback")?"Audio is using a fallback device or settings.":
         outputStatus==2?"Audio output recovered. See console for details.":
@@ -195,7 +195,7 @@ void UI_SoundOptionsMenu(void) {
     static const char *nav[]={"GRAPHICS","DISPLAY","SOUND","NETWORK"};
     static const char *hitNames[]={"Off","OVA damage tones","Single tone","Quake Live","QL Ascending","QL Descending","QL Single",NULL};
     static const char *killNames[]={"Off","1","2","3","4","5","6",NULL};
-    static const char *outputModeNames[]={"Auto","Shared","Exclusive",NULL};
+    static const char *outputModeNames[]={"Shared","Exclusive",NULL};
     static const char *hrtfNames[]={"OFF","ON",NULL};
     /* Same defaults as CGAME; registration retains saved user values. */
     trap_Cvar_Register(NULL,"cg_hitsound","3",CVAR_ARCHIVE);
@@ -246,7 +246,7 @@ void UI_SoundOptionsMenu(void) {
     ovaSound.output.generic.callback=OVA_SoundEvent;ovaSound.output.itemnames=ovaSound.deviceNames;
     ovaSound.output.curvalue=ovaSound.initialDevice;Menu_AddItem(&ovaSound.menu,&ovaSound.output);
     if (ovaSound.outputModeSelectable) {
-        ovaSound.initialOutputMode = 1+(int)Com_Clamp(-1,1,trap_Cvar_VariableValue("s_alOutputMode"));
+        ovaSound.initialOutputMode = trap_Cvar_VariableValue("s_alOutputMode")==1 ? 1 : 0;
         ovaSound.outputMode.generic.type = MTYPE_SPINCONTROL;
         ovaSound.outputMode.generic.name = "WASAPI Mode:";
         ovaSound.outputMode.generic.flags = QMF_PULSEIFFOCUS | QMF_SMALLFONT;

@@ -429,8 +429,7 @@ static void ArenaServers_UpdatePicture( void ) {
 	
 	}
 
-	// force shader update during draw
-	g_arenaservers.mappic.shader = 0;
+	g_arenaservers.mappic.shader = UI_MapPreview(g_arenaservers.mappic.generic.name);
 }
 
 /*

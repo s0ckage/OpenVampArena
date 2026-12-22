@@ -44,6 +44,22 @@ static char		*ui_botInfos[MAX_BOTS];
 
 static int		ui_numArenas;
 static char		*ui_arenaInfos[MAX_ARENAS];
+static const char *ovaArenaByNumber[MAX_ARENAS];
+/* Build once after assigning arena numbers. Late mounted maps append. */
+
+static void OVA_IndexArenas(void) {
+    int i, index;
+    const char *value;
+    memset(ovaArenaByNumber,0,sizeof(ovaArenaByNumber));
+    for(i=0;i<ui_numArenas;i++) {
+        value=Info_ValueForKey(ui_arenaInfos[i],"num");
+        if(!*value)continue;
+        index=atoi(value);
+        if(index>=0 && index<ui_numArenas && !ovaArenaByNumber[index])
+            ovaArenaByNumber[index]=ui_arenaInfos[i];
+    }
+}
+
 
 static int		ui_numSinglePlayerArenas;
 static int		ui_numSpecialSinglePlayerArenas;
@@ -377,6 +393,7 @@ static void UI_LoadArenas( void ) {
 
 		Info_SetValueForKey( ui_arenaInfos[n], "num", va( "%i", otherNum++ ) );
 	}
+    OVA_IndexArenas();
 }
 
 /*
@@ -385,22 +402,7 @@ UI_GetArenaInfoByNumber
 ===============
 */
 const char *UI_GetArenaInfoByNumber( int num ) {
-	int		n;
-	char	*value;
-
-	if( num < 0 || num >= ui_numArenas ) {
-		trap_Print( va( S_COLOR_RED "Invalid arena number: %i\n", num ) );
-		return NULL;
-	}
-
-	for( n = 0; n < ui_numArenas; n++ ) {
-		value = Info_ValueForKey( ui_arenaInfos[n], "num" );
-		if( *value && atoi(value) == num ) {
-			return ui_arenaInfos[n];
-		}
-	}
-
-	return NULL;
+    return num>=0 && num<ui_numArenas ? ovaArenaByNumber[num] : NULL;
 }
 
 
@@ -601,6 +603,7 @@ int UI_GetNumArenas( void ) {
             OVA_AddBspFallbackArenas("ova/ql/maps", qtrue);
             for ( ; n < ui_numArenas; ++n )
                 Info_SetValueForKey(ui_arenaInfos[n], "num", va("%i", n));
+            OVA_IndexArenas();
             ovaLocalQLCatalogLoaded = qtrue;
         }
     }

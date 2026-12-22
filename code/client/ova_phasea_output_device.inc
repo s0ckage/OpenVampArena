@@ -35,7 +35,7 @@ static int OVA_AL_OutputAttributes(ALCint *attributes, qboolean custom, qboolean
     }
     if (custom) {
         attributes[n++] = ALC_OVA_OUTPUT_MODE;
-        attributes[n++] = requestedRate ? (int)Com_Clamp(-1, 1, mode) : 0;
+        attributes[n++] = requestedRate && mode == 1 ? 1 : 0;
         attributes[n++] = ALC_OVA_REQUEST_PERIOD;
         attributes[n++] = requestedRate && (frames == 32 || frames == 64 || frames == 128 ||
             frames == 256 || frames == 512 || frames == 1024) ? frames : 0;
@@ -166,7 +166,7 @@ static void OVA_AL_OutputDevice_f(void) {
     ALCint attributes[9],hrtf=0;
     const char *modeRequest = Cvar_VariableString("s_ovaOutputModeRequest");
     const qboolean changeMode = modeRequest[0] != '\0';
-    const int mode = changeMode ? (int)Com_Clamp(-1, 1, atoi(modeRequest)) :
+    const int mode = changeMode ? (!strcmp(modeRequest,"1") ? 1 : 0) :
         Cvar_VariableIntegerValue("s_alOutputMode");
     const int rate = Cvar_VariableIntegerValue("s_alOutputRate");
     const int period = Cvar_VariableIntegerValue("s_alOutputPeriod");

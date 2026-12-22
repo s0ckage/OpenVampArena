@@ -434,6 +434,17 @@ static qboolean PM_OvaQlJumpPhysics(void) {
         !pm->ovaClassicMovement && pm->pmove_movement == MOVEMENT_CPM_CPMA;
 }
 
+/* CA chain mode 1. The replicated countdown belongs to the same
+ * movement step on the server and in prediction, including replay. */
+static qboolean PM_OVAJumpReady(int remaining, qboolean classic) {
+    return remaining <= OVA_QL_EDGE_RECOVERY - (classic ? 100 : 50);
+}
+
+static float PM_OVAJumpSpeed(int remaining) {
+    if (remaining <= 0 || remaining >= OVA_QL_EDGE_RECOVERY) return 275.0f;
+    return 275.0f * (1.0f + 0.4f * ((float)remaining / OVA_QL_EDGE_RECOVERY));
+}
+
 static qboolean PM_CheckJump( void ) {
     /* Real QL playerstate demo normal jumps resolve to275; custom Ratmod270 stays. */
     float ovaJumpVelocity=pm->ovaQlPhysics?275.0f:JUMP_VELOCITY;
@@ -449,12 +460,11 @@ static qboolean PM_CheckJump( void ) {
 	}
 
 
-    /* The active QL-PQL factory requires50ms between genuine jumps. A tiny
-     * ramp can regain ground within the held input interval; rearming there
-     * stacked additive/chain impulses. Reuse the existing400ms jump timer.
-     * Only the resolved official Vamp/PQL basis is affected; Classic, custom
-     * legacy physics, Edge assist and airborne Rocket momentum are unchanged. */
-    if (PM_OvaQlJumpPhysics() && pm->ps->stats[STAT_JUMPTIME] > (400 - 50)) return qfalse;
+    if (pm->ovaQlPhysics) {
+        int remaining = pm->ps->stats[STAT_JUMPTIME];
+        if (!PM_OVAJumpReady(remaining, pm->ovaClassicMovement)) return qfalse;
+        ovaJumpVelocity = PM_OVAJumpSpeed(remaining);
+    }
 
 	// Holding jump automatically arms the next grounded jump when enabled.
 	if ( pm->ps->pm_flags & PMF_JUMP_HELD ) {
@@ -493,23 +503,15 @@ static qboolean PM_CheckJump( void ) {
 		pm->ps->velocity[2] = ovaJumpVelocity;
 	}
 
-	if (pm->ps->stats[STAT_JUMPTIME] > 0 && (pm->pmove_ratflags & RAT_RAMPJUMP)) {
-		//float speed = sqrt(pml.forward[0]*pml.forward[0] + pml.forward[1]*pml.forward[1]);
-		//pm->ps->velocity[0] += (pml.forward[0]/speed)*80;
-		//pm->ps->velocity[1] += (pml.forward[1]/speed)*80;
-		/* Retail QL vca factory: ChainJumpVelocity110 and JumpVelocityScaleAdd0.4.
-         * Keep the legacy/custom/Classic branch and50ms rearm unchanged. */
-        pm->ps->velocity[2] += pm->ovaMovementValid && pm->ovaQlPhysics &&
-            !pm->ovaClassicMovement && pm->pmove_movement==MOVEMENT_CPM_CPMA ?
-            ovaJumpVelocity*0.4f : 100.0f;
-	}
+    if (!pm->ovaQlPhysics && pm->ps->stats[STAT_JUMPTIME] > 0 &&
+        (pm->pmove_ratflags & RAT_RAMPJUMP)) pm->ps->velocity[2] += 100.0f;
     /* QL-PQL factory reports JumpVelocityMax700. Bound only the resolved
      * Vamp jump assignment, never ongoing flight, collision or Rocket impulse.
      * Plane clipping after takeoff can still produce a larger vertical value. */
     if (pm->ovaMovementValid && pm->ovaQlPhysics && !pm->ovaClassicMovement &&
         pm->pmove_movement == MOVEMENT_CPM_CPMA && pm->ps->velocity[2] > 700.0f)
         pm->ps->velocity[2] = 700.0f;
-	pm->ps->stats[STAT_JUMPTIME] = 400;
+	pm->ps->stats[STAT_JUMPTIME] = pm->ovaQlPhysics ? OVA_QL_EDGE_RECOVERY : 400;
     if(pm->ovaQlPhysics && (pm->pmove_ratflags&RAT_EDGEASSIST))
         pm->ps->stats[STAT_EDGEJUMPTIME]=OVA_QL_EDGE_RECOVERY;
 

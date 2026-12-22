@@ -260,7 +260,7 @@ void PM_StepSlideMove( qboolean gravity ) {
 	vec3_t		up, down;
 	float		stepSize;
 	float ovaStepHeight;
-    qboolean edgeStep,officialEdgeReady, supportedBelow;
+    qboolean edgeStep,officialEdgeReady, supportedBelow,detour=qfalse;
     float supportZ, edgeTime, edgeIncomingZ;
     vec3_t approach;
 
@@ -295,7 +295,7 @@ void PM_StepSlideMove( qboolean gravity ) {
     supportZ = trace.endpos[2];
 	VectorSet(up, 0, 0, 1);
 	// almost never step up when you still have up velocity
-	if ( !officialEdgeReady && pm->ps->velocity[2] > PM_GetUpStepVelocityCap(pm) && (trace.fraction == 1.0 ||
+	if ( !pm->ovaQlPhysics && !officialEdgeReady && pm->ps->velocity[2] > PM_GetUpStepVelocityCap(pm) && (trace.fraction == 1.0 ||
 										DotProduct(trace.plane.normal, up) < 0.7)) {
 		return;
 	}
@@ -330,7 +330,10 @@ void PM_StepSlideMove( qboolean gravity ) {
 		VectorCopy (trace.endpos, pm->ps->origin);
 	}
 	if ( trace.fraction < 1.0 ) {
-		if (pm->pmove_ratflags & RAT_SMOOTHSTAIRS) {
+		if (pm->ovaQlPhysics) {
+            if (DotProduct(pm->ps->velocity,trace.plane.normal)<0.001f)
+                PM_ClipVelocity(pm->ps->velocity,trace.plane.normal,pm->ps->velocity,OVERCLIP);
+        } else if (pm->pmove_ratflags & RAT_SMOOTHSTAIRS) {
 			/*
 			Only clip double sided when...
 			    Rampjump is enabled.
@@ -363,15 +366,28 @@ void PM_StepSlideMove( qboolean gravity ) {
         pm->trace(&direct,start_o,pm->mins,pm->maxs,pm->ps->origin,
             pm->ps->clientNum,pm->tracemask);
         if(!direct.allsolid && !direct.startsolid && direct.fraction<1.0f){
+            detour=qtrue;
             pm->ps->velocity[0]*=0.97f;pm->ps->velocity[1]*=0.97f;
         }
     }
     PM_ConsumeEdgeAfterFallingClip(edgeIncomingZ);
-    if(officialEdgeReady && pm->ps->origin[2]>start_o[2] &&
+    if(officialEdgeReady && detour && edgeContact.fraction < 1.0f &&
        !(supportedBelow && trace.endpos[2]-supportZ <= ovaStepHeight + 0.125f) &&
        !trace.allsolid && !trace.startsolid && trace.fraction<1.0f &&
-       trace.entityNum>=MAX_CLIENTS && trace.plane.normal[2]>=MIN_WALK_NORMAL)
-        edgeStep=PM_OpenVampArenaEdgeStepComplete(start_v[2]);
+       trace.entityNum>=MAX_CLIENTS && trace.plane.normal[2]>=MIN_WALK_NORMAL) {
+        /* At speed a wall can deflect the hull sideways onto a different
+         * floor. Require a real top under the intended, unclipped step too. */
+        trace_t top;
+        VectorMA(start_o,pml.frametime,start_v,up);
+        VectorCopy(up,down);
+        up[2]+=ovaStepHeight;
+        down[2]-=ovaStepHeight;
+        pm->trace(&top,up,pm->mins,pm->maxs,down,pm->ps->clientNum,pm->tracemask);
+        if(!top.startsolid && !top.allsolid && top.fraction<1.0f &&
+           top.entityNum>=MAX_CLIENTS && top.plane.normal[2]>=MIN_WALK_NORMAL &&
+           top.endpos[2]>start_o[2] && top.endpos[2]<=start_o[2]+ovaStepHeight+0.125f)
+            edgeStep=PM_OpenVampArenaEdgeStepComplete(start_v[2]);
+    }
 
 #if 0
 	// if the down trace can trace back to the original position directly, don't step

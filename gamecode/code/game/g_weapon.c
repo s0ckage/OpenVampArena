@@ -77,7 +77,7 @@ qboolean CheckGauntletAttack( gentity_t *ent ) {
 
 	CalcMuzzlePoint ( ent, forward, right, up, muzzle );
 
-	VectorMA (muzzle, 32, forward, end);
+	VectorMA (muzzle, OVA_FactoryWeapons() ? 43 : 32, forward, end);
 
 	G_DoTimeShiftFor( ent );
 		trap_Trace (&tr, muzzle, NULL, NULL, end, ent->s.number, OVA_GameplayShotMask());
@@ -256,7 +256,7 @@ void Bullet_Fire (gentity_t *ent, float spread, int damage ) {
 		G_DoTimeShiftFor( ent );
 //unlagged - backward reconciliation #2
 
-		trap_Trace (&tr, muzzle, NULL, NULL, end, passent, OVA_GameplayShotMask());
+		OVA_TraceWeapon(&tr, muzzle, NULL, NULL, end, passent, OVA_GameplayShotMask());
 
                 
 //unlagged - backward reconciliation #2
@@ -424,7 +424,7 @@ static qboolean ShotgunPellet( vec3_t start, vec3_t end, gentity_t *ent, int dam
 	VectorCopy( start, tr_start );
 	VectorCopy( end, tr_end );
 	for (i = 0; i < 10; i++) {
-		trap_Trace (&tr, tr_start, NULL, NULL, tr_end, passent, OVA_GameplayShotMask());
+		OVA_TraceWeapon(&tr, tr_start, NULL, NULL, tr_end, passent, OVA_GameplayShotMask());
 
 		traceEnt = &g_entities[ tr.entityNum ];
 
@@ -714,7 +714,7 @@ void weapon_railgun_fire (gentity_t *ent) {
 	hits = 0;
 	passent = ent->s.number;
 	do {
-		trap_Trace (&trace, muzzle, NULL, NULL, end, passent, OVA_GameplayShotMask() );
+		OVA_TraceWeapon(&trace, muzzle, NULL, NULL, end, passent, OVA_GameplayShotMask() );
 		if ( trace.entityNum >= ENTITYNUM_MAX_NORMAL ) {
 			if (g_railJump.integer) {
 				G_RailJump( trace.endpos, ent );
@@ -907,7 +907,7 @@ void Weapon_LightningFire( gentity_t *ent ) {
 	G_DoTimeShiftFor( ent );
 //unlagged - backward reconciliation #2
 
-		trap_Trace( &tr, muzzle, NULL, NULL, end, passent, OVA_GameplayShotMask() );
+		OVA_TraceWeapon(&tr, muzzle, NULL, NULL, end, passent, OVA_GameplayShotMask() );
 
 
 //unlagged - backward reconciliation #2

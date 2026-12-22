@@ -1,109 +1,70 @@
-/* UI-lifetime cache, invalidated with the VM on renderer/provider restart.
- * Page callbacks only request handles. Registration is bounded to one requested
- * thumbnail after menu drawing, so one page never decodes eight HD images. */
+/* One bounded, local-only cache per renderer VM. A card resolves on first
+ * use. Preload one compact thumbnail per menu frame, never during play. */
+#define OVA_SHOT_BUCKETS (2*MAX_ARENAS)
 static struct {
-    char path[MAX_QPATH+16];qhandle_t shader;int requested, remoteAt;qboolean ready, remote;
-} ovaMapPreviews[MAX_ARENAS];
-static int ovaMapPreviewCount,ovaMapPreviewNext,ovaMapUnknown,ovaMapPending;
-static qboolean ovaMapUnknownPrepared;
-static qboolean ovaMapPreviewOnline;
-qhandle_t UI_MapPreview(const char *path) {
-    int i;
-    uiClientState_t client;
-    qboolean online;
-    trap_GetClientState(&client);
-    online=client.connState==CA_ACTIVE;
-    if (online!=ovaMapPreviewOnline) {
-        ovaMapPreviewOnline=online;
-        ovaMapPreviewCount=ovaMapPreviewNext=ovaMapPending=0;
-    }
-    for(i=0;i<ovaMapPreviewCount;i++)if(!Q_stricmp(ovaMapPreviews[i].path,path)) {
-        ovaMapPreviews[i].requested=uis.realtime;
-        return ovaMapPreviews[i].shader;
-    }
-    i=ovaMapPreviewNext;
-    if(ovaMapPreviewCount==MAX_ARENAS && !ovaMapPreviews[i].ready)ovaMapPending--;
-    Q_strncpyz(ovaMapPreviews[i].path,path,sizeof(ovaMapPreviews[i].path));
-    ovaMapPreviews[i].shader=ovaMapUnknown;ovaMapPreviews[i].requested=uis.realtime;
-    ovaMapPreviews[i].ready=qfalse;ovaMapPreviews[i].remote=qfalse;ovaMapPreviews[i].remoteAt=-6000;ovaMapPending++;
-    if(ovaMapPreviewCount<MAX_ARENAS)ovaMapPreviewCount++;
-    ovaMapPreviewNext=(i+1)%MAX_ARENAS;
-    return ovaMapUnknown;
-}
-static qboolean UI_RequestMapPreview(const char *path) {
-    const char *leaf, *p;
-    uiClientState_t client;
-    if (Q_stricmpn(path,"levelshots/",11)) return qfalse;
-    leaf=path+11;
-    if (!*leaf || strlen(leaf)>=32) return qfalse;
-    for (p=leaf;*p;p++)
-        if (!((*p>='a' && *p<='z') || (*p>='A' && *p<='Z') ||
-              (*p>='0' && *p<='9') || *p=='_' || *p=='-' || *p=='+')) return qfalse;
-    trap_GetClientState(&client);
-    if (client.connState != CA_ACTIVE) return qfalse;
-    trap_Cmd_ExecuteText(EXEC_APPEND,va("ova_votepreview %s\n",leaf));
-    return qtrue;
+    char path[MAX_QPATH+16];
+    qhandle_t shader;
+} ovaShots[OVA_SHOT_BUCKETS];
+static int ovaShotCursor,ovaShotTotal,ovaShotNextCheck;
+static qboolean ovaShotOnline;
+static qhandle_t ovaMapUnknown;
+
+static void UI_MapPrecache(void) {
+    if (!ovaMapUnknown) ovaMapUnknown=trap_R_RegisterShaderNoMip("menu/art/unknownmap");
 }
 
-static void UI_MapPreviewFromServer(void) {
-    int i, queried = 0;
-    char ready[MAX_STRING_CHARS], base[MAX_QPATH];
-    for (i=0;i<ovaMapPreviewCount;i++) {
-        char token[36], image[MAX_QPATH];
-        const char *leaf, *match;
-        if (!ovaMapPreviews[i].remote || uis.realtime-ovaMapPreviews[i].requested>=250) continue;
-        if (!queried) {
-            ready[0]=' ';
-            trap_Cvar_VariableStringBuffer("cl_ovaVotePreviewReady",ready+1,sizeof(ready)-1);
-            trap_Cvar_VariableStringBuffer("cl_ovaVotePreviewBase",base,sizeof(base));
-            queried=1;
-        }
-        leaf=ovaMapPreviews[i].path+11;
-        Com_sprintf(token,sizeof(token)," %s ",leaf);Q_strlwr(token);
-        if (!Q_stricmpn(base,"levelshots/ova-net/",sizeof("levelshots/ova-net/")-1)) {
-            match=strstr(ready,token);
-            if (match) {
-                Com_sprintf(image,sizeof(image),"%s%s.jpg",base,leaf);
-                Q_strlwr(image);
-                ovaMapPreviews[i].shader=trap_R_RegisterShaderNoMip(image);
-                if (!ovaMapPreviews[i].shader) ovaMapPreviews[i].shader=ovaMapUnknown;
-                ovaMapPreviews[i].remote=qfalse;
-                return;
-            }
-        }
-        if (uis.realtime-ovaMapPreviews[i].remoteAt>=4000) {
-            ovaMapPreviews[i].remoteAt=uis.realtime;
-            if (!UI_RequestMapPreview(ovaMapPreviews[i].path)) ovaMapPreviews[i].remote=qfalse;
-            return;
-        }
+qhandle_t UI_MapPreview(const char *path) {
+    unsigned key=0;
+    const char *p;
+    int i;
+    char compact[MAX_QPATH+16];
+    qhandle_t shot;
+    if (!path || Q_stricmpn(path,"levelshots/",11) || !path[11] ||
+        strlen(path)>=sizeof(ovaShots[0].path)-4) return ovaMapUnknown;
+    for(p=path+11;*p;p++) {
+        if (*p=='/' || *p=='\\' || *p==':' || (*p=='.' && p[1]=='.')) return ovaMapUnknown;
+        key=(key*33u+(unsigned)(*p|32))&(OVA_SHOT_BUCKETS-1);
     }
+    for(i=0;i<OVA_SHOT_BUCKETS;i++) {
+        if(!ovaShots[key].path[0])break;
+        if(!Q_stricmp(ovaShots[key].path,path))return ovaShots[key].shader;
+        key=(key+1)&(OVA_SHOT_BUCKETS-1);
+    }
+    Com_sprintf(compact,sizeof(compact),"levelshots/ova/%s",path+11);
+    shot=trap_R_RegisterShaderNoMip(compact);
+    if(!shot)shot=trap_R_RegisterShaderNoMip(path);
+    if(!shot) {
+        Com_sprintf(compact,sizeof(compact),"levelshots/preview/%s",path+11);
+        shot=trap_R_RegisterShaderNoMip(compact);
+    }
+    if(!shot && !Q_stricmp(path+11,"bug67_slick"))shot=trap_R_RegisterShaderNoMip("levelshots/ova/bug67");
+    Q_strncpyz(ovaShots[key].path,path,sizeof(ovaShots[key].path));
+    ovaShots[key].shader=shot ? shot : ovaMapUnknown;
+    return ovaShots[key].shader;
 }
 
 static void UI_MapPreviewPump(void) {
-    int i,best=-1;char compact[MAX_QPATH+16];qhandle_t shader=0;
-    UI_MapPreviewFromServer();
-    if(!ovaMapPending)return;
-    for(i=0;i<ovaMapPreviewCount;i++)if(!ovaMapPreviews[i].ready &&
-        uis.realtime-ovaMapPreviews[i].requested<250 &&
-        (best<0 || ovaMapPreviews[i].requested>ovaMapPreviews[best].requested))best=i;
-    if(best<0)return; /* No I/O for invisible, abandoned pages. */
-    if(!Q_stricmpn(ovaMapPreviews[best].path,"levelshots/",11)) {
-        Com_sprintf(compact,sizeof(compact),"levelshots/ova/%s",ovaMapPreviews[best].path+11);
-        shader=trap_R_RegisterShaderNoMip(compact);
+    uiClientState_t state;
+    const char *info,*name;
+    char path[MAX_QPATH+16];
+    trap_GetClientState(&state);
+    if (ovaShotOnline!=(state.connState==CA_ACTIVE)) {
+        ovaShotOnline=state.connState==CA_ACTIVE;
+        memset(ovaShots,0,sizeof(ovaShots));
+        ovaShotTotal=ovaShotCursor=ovaShotNextCheck=0;
     }
-    if(!shader)shader=trap_R_RegisterShaderNoMip(ovaMapPreviews[best].path);
-    if (!shader) {
-        ovaMapPreviews[best].remote=UI_RequestMapPreview(ovaMapPreviews[best].path);
-        ovaMapPreviews[best].remoteAt=uis.realtime;
+    if(ovaShotCursor>=ovaShotTotal) {
+        if(uis.realtime<ovaShotNextCheck)return;
+        ovaShotNextCheck=uis.realtime+1000;
+        ovaShotTotal=UI_GetNumArenas();
+        if(ovaShotCursor>=ovaShotTotal)return;
     }
-    ovaMapPreviews[best].shader=shader?shader:ovaMapUnknown;
-    ovaMapPreviews[best].ready=qtrue;ovaMapPending--;
-}
-static void UI_MapPrecache(void) {
-    if(!ovaMapUnknownPrepared) {
-        ovaMapUnknown=trap_R_RegisterShaderNoMip("menu/art/unknownmap");
-        ovaMapUnknownPrepared=qtrue;
-    }
+    info=UI_GetArenaInfoByNumber(ovaShotCursor++);
+    if(!info)return;
+    name=Info_ValueForKey(info,"map");
+    if(!*name)return;
+    Com_sprintf(path,sizeof(path),"levelshots/%s",name);
+    UI_MapPreview(path);
 }
 void UI_DrawGeneratorCard(float x,float y,float width,float height,const char *label) {
     UI_FillRect(x+2,y+2,width-4,height-4,color_black);

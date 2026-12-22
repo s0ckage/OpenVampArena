@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // world.c -- world query functions
 
 #include "server.h"
+#include "../../gamecode/code/game/bg_ova_hit.h"
 
 /*
 ================
@@ -550,20 +551,27 @@ static void SV_ClipMoveToEntities( moveclip_t *clip ) {
 			continue;
 		}
 
-		// might intersect, so do an exact clip
-		clipHandle = SV_ClipHandleForEntity (touch);
+        if (clip->capsule && touchlist[i]<sv_maxclients->integer &&
+            (touch->r.contents & CONTENTS_BODY) && !touch->r.bmodel &&
+            VectorCompare(clip->mins,vec3_origin) && VectorCompare(clip->maxs,vec3_origin)) {
+            OVA_PlayerShot(&trace,clip->start,clip->end,touch->r.currentOrigin,
+                           touch->r.mins,touch->r.maxs);
+        } else {
+			// might intersect, so do an exact clip
+			clipHandle = SV_ClipHandleForEntity (touch);
 
-		origin = touch->r.currentOrigin;
-		angles = touch->r.currentAngles;
+			origin = touch->r.currentOrigin;
+			angles = touch->r.currentAngles;
 
 
-		if ( !touch->r.bmodel ) {
-			angles = vec3_origin;	// boxes don't rotate
-		}
+			if ( !touch->r.bmodel ) {
+				angles = vec3_origin;	// boxes don't rotate
+			}
 
-		CM_TransformedBoxTrace ( &trace, (float *)clip->start, (float *)clip->end,
-			(float *)clip->mins, (float *)clip->maxs, clipHandle,  clip->contentmask,
-			origin, angles, clip->capsule);
+			CM_TransformedBoxTrace ( &trace, (float *)clip->start, (float *)clip->end,
+				(float *)clip->mins, (float *)clip->maxs, clipHandle,  clip->contentmask,
+				origin, angles, clip->capsule);
+        }
 
 		if ( trace.allsolid ) {
 			clip->trace.allsolid = qtrue;

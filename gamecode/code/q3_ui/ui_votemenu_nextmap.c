@@ -161,7 +161,7 @@ static void VoteNextMapMenu_LevelshotDraw( void *self ) {
 	}
 
 	if( !b->shader ) {
-		b->shader = trap_R_RegisterShaderNoMip( va("levelshots/%s", nextmapvote_maplist.mapname[n]));
+		b->shader = UI_MapPreview( va("levelshots/%s", nextmapvote_maplist.mapname[n]));
 		if( !b->shader && b->errorpic ) {
 			b->shader = trap_R_RegisterShaderNoMip( b->errorpic );
 		}

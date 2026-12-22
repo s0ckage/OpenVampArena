@@ -2886,7 +2886,10 @@ qboolean S_AL_Init( soundInterface_t *si )
 		return qfalse;
 	}
 
-    Cvar_Get("s_alOutputMode", "-1", CVAR_ARCHIVE);
+    /* A legacy Auto preference must never request exclusive access. */
+    Cvar_Get("s_alOutputMode", "0", CVAR_ARCHIVE);
+    if (Cvar_VariableIntegerValue("s_alOutputMode") != 1)
+        Cvar_Set("s_alOutputMode", "0");
     Cvar_Get("s_alOutputRate", "0", CVAR_ARCHIVE);
     Cvar_Get("s_alOutputPeriod", "0", CVAR_ARCHIVE);
     OVA_AL_CreateContext();
