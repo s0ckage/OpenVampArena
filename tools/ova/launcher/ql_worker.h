@@ -28,6 +28,9 @@ typedef struct {
 int OVA_QLWorkerStart(ovaQLWorker_t *worker, const char *packageRoot,
     const char *installation, const char *legacyMapDirectory, int verifyOnly);
 
+int OVA_EditorStart(ovaQLWorker_t *worker,const char *packageRoot,const char *profileDir,
+                    const char *profile,const char *page,const char *installation);
+
 /* Copies an explicitly selected legacy profile into an existing portable root. */
 int OVA_PortableProfileCopyStart(ovaQLWorker_t *worker,const char *packageRoot,
     const char *source,const char *destination);

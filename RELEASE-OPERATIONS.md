@@ -151,3 +151,9 @@ The launcher chooses the highest stable matching version and downloads only
 that payload after checking the signed channel policy. Never require intermediate
 archives. Preserve migration support from the first signed client. Manual checks
 show progress, including downloaded bytes and verification and installation phases.
+
+## Preflight for 0.9.9.5
+
+Run test_weapon_clock.py with a C compiler on PATH. Compare Vulkan weapon highlights and check an in-game profile change. Use isolated profiles for editor and import checks. Validate all final signed files and run an upgrade with the previous client before promoting the channel.
+
+Run tools/ova/test_input_timing.py and tools/ova/launcher/test_desktop_editor.py. Verify both providers separately. Run tools/ova/launcher/stage_desktop.py on the unsigned client tree with the project artwork. For Windows supply --runtime with clean CPython 3.12 x64 Tk and Pillow 13 components and --notices with their licenses. For Linux use system Python with Tk and Pillow including ImageTk. Exclude editor dependencies from Dedicated. Match cgame, game and UI hashes across both platforms and roles. Keep a rollback installation and check each server after switching.

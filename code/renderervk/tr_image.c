@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 // tr_image.c
 #include "tr_local.h"
+#include "../renderercommon/weapon_detail.h"
 #include "../renderercommon/tr_ui_image.h"
 
 static byte			 s_intensitytable[256];
@@ -1395,7 +1396,8 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
         previewPixels=ri.Malloc(w*h*4);ResampleTexture((unsigned*)pic,width,height,(unsigned*)previewPixels,w,h);
         ri.Free(pic);pic=previewPixels;width=w;height=h;
     }
-	image = R_CreateImage( name, localName, pic, width, height, flags );
+	if (r_neatWeapons->integer) R_WeaponDetail(name, pic, width, height);
+    image = R_CreateImage( name, localName, pic, width, height, flags );
 	ri.Free( pic );
 	return image;
 }

@@ -751,6 +751,40 @@ static void CG_DamageBlendBlob( void ) {
 }
 
 
+/* Cosmetic only. At 125 Hz, integer bob increments for an 8 ms
+ * command are 3 running, 2 walking and 4 crouched. Keep eighths between
+ * renders. Prediction can replay commands and must not advance this clock. */
+static void CG_UpdateGunClock(const playerState_t *ps) {
+    int dt = cg.time - cg.gunClock;
+    int teleport = ps->eFlags & EF_TELEPORT_BIT;
+    int legs = ps->legsAnim & ~ANIM_TOGGLEBIT;
+    int rate = 3;
+    float phase;
+
+    if (!cg.gunClockValid || dt < 0 || dt > 500 ||
+        cg.gunClient != ps->clientNum || cg.gunTeleport != teleport ||
+        cg.gunSpawn != ps->persistant[PERS_SPAWN_COUNT]) {
+        cg.gunPhase = (ps->bobCycle & 255) * 8;
+        dt = 0;
+    }
+    cg.gunClockValid = 1;
+    cg.gunClient = ps->clientNum;
+    cg.gunSpawn = ps->persistant[PERS_SPAWN_COUNT];
+    cg.gunTeleport = teleport;
+    cg.gunClock = cg.time;
+    if (ps->groundEntityNum != ENTITYNUM_NONE) {
+        if (cg.xyspeed < 5.0f) {
+            cg.gunPhase = 0;
+        } else {
+            if (ps->pm_flags & PMF_DUCKED) rate = 4;
+            else if (legs == LEGS_WALK || legs == LEGS_BACKWALK) rate = 2;
+            cg.gunPhase = (cg.gunPhase + dt * rate) & 2047;
+        }
+    }
+    phase = (cg.gunPhase & 1023) * 0.125f;
+    cg.gunSwing = phase >= 127.0f ? 0.0f : sin(phase * (M_PI / 127.0));
+}
+
 /*
 ===============
 CG_CalcViewValues
@@ -806,6 +840,7 @@ static int CG_CalcViewValues( void ) {
 
 	cg.xyspeed = sqrt( ps->velocity[0] * ps->velocity[0] +
 		ps->velocity[1] * ps->velocity[1] );
+    CG_UpdateGunClock(ps);
 
 
 	VectorCopy( ps->origin, cg.refdef.vieworg );

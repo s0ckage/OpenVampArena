@@ -264,8 +264,8 @@ typedef struct
 static controls_t s_controls;
 
 /* RX_CONTROLS_MOUSE_BEGIN: staged values of the existing engine CVars. */
-static menufield_s ovaControlsMouse[6];
-static char ovaControlsMouseOriginal[6][MAX_CVAR_VALUE_STRING];
+static menufield_s ovaControlsMouse[7];
+static char ovaControlsMouseOriginal[7][MAX_CVAR_VALUE_STRING];
 static float ovaControlsInitialSensitivity;
 static menulist_s ovaControlsStyle;
 static const char *ovaControlsStyles[]={"QL curve (0)","Legacy curve (1)",NULL};
@@ -284,8 +284,8 @@ static void OVA_ControlsMouseDependencies(void) {
     ovaControlsStyle.generic.flags&=~QMF_GRAYED;
     if(accel==0)ovaControlsStyle.generic.flags|=QMF_GRAYED;
 }
-static const char *ovaControlsMouseNames[6]={"cl_mouseAccel","cl_mouseAccelPower","cl_mouseAccelOffset","cl_mouseSensCap","cl_mouseAccelStyle","cg_zoomSensitivity"};
-static const char *ovaControlsMouseLabels[6]={"Acceleration","Accel Power","Accel Offset","Sensitivity Cap","Accel Style (0/1)","Zoom sensitivity scale"};
+static const char *ovaControlsMouseNames[7]={"cl_mouseAccel","cl_mouseAccelPower","cl_mouseAccelOffset","cl_mouseSensCap","cl_mouseAccelStyle","cg_zoomSensitivity","m_cpi"};
+static const char *ovaControlsMouseLabels[7]={"Acceleration","Accel Power","Accel Offset","Sensitivity Cap","Accel Style (0/1)","Zoom sensitivity scale","Mouse CPI (0 = off)"};
 static qboolean OVA_ControlsMouseNumber(const char *s,int field) {
     int i=0,digits=0,exponent=0;float value;
     if(s[i]=='-' || s[i]=='+')i++;
@@ -298,6 +298,8 @@ static qboolean OVA_ControlsMouseNumber(const char *s,int field) {
         if(!exponent)return qfalse;
     }
     if(s[i])return qfalse;value=atof(s);
+    if(field==0)return value>=-1000 && value<=1000;
+    if(field==6)return value>=0 && value<=100000;
     if(field==1)return value>=1 && value<=10;
     if(field==2)return value>=-50000 && value<=50000;
     if(field==4)return value==0 || value==1;
@@ -306,10 +308,10 @@ static qboolean OVA_ControlsMouseNumber(const char *s,int field) {
 }
 static qboolean OVA_ControlsMouseValid(void) {
     int i;static char error[96];static const char *lines[4];
-    for(i=0;i<6;i++)if(strcmp(ovaControlsMouseOriginal[i],ovaControlsMouse[i].field.buffer) &&
+    for(i=0;i<7;i++)if(strcmp(ovaControlsMouseOriginal[i],ovaControlsMouse[i].field.buffer) &&
         !OVA_ControlsMouseNumber(ovaControlsMouse[i].field.buffer,i)) {
         Com_sprintf(error,sizeof(error),"Check %s",ovaControlsMouseLabels[i]);
-        lines[0]=error;lines[1]="Accel/cap: 0..50000, power: 1..10";
+        lines[0]=error;lines[1]="Accel: +/-1000, cap: 0..50000, power: 1..10";
         lines[2]="Offset: -50000..50000, style: 0 or 1";lines[3]=NULL;
         UI_Message(lines);return qfalse;
     }
@@ -317,7 +319,7 @@ static qboolean OVA_ControlsMouseValid(void) {
 }
 static void OVA_ControlsMouseApply(void) {
     int i;
-    for(i=0;i<6;i++)if(strcmp(ovaControlsMouseOriginal[i],ovaControlsMouse[i].field.buffer)) {
+    for(i=0;i<7;i++)if(strcmp(ovaControlsMouseOriginal[i],ovaControlsMouse[i].field.buffer)) {
         trap_Cvar_Set(ovaControlsMouseNames[i],ovaControlsMouse[i].field.buffer);
         Q_strncpyz(ovaControlsMouseOriginal[i],ovaControlsMouse[i].field.buffer,MAX_CVAR_VALUE_STRING);
     }
@@ -418,7 +420,7 @@ static configcvar_t g_configcvars[] =
     {"cg_autoSwitchEmpty",0,0},
 	{"sensitivity",		0,					0},
     {"cg_zoomfov",0,0},{"cg_zoomToggle",0,0},{"cg_zoomSensitivity",0,0},
-    {"cl_mouseAccel",0,0},{"cl_mouseAccelPower",0,0},{"cl_mouseAccelOffset",0,0},{"cl_mouseSensCap",0,0},{"cl_mouseAccelStyle",0,0},
+    {"m_cpi",0,0},{"cl_mouseAccel",0,0},{"cl_mouseAccelPower",0,0},{"cl_mouseAccelOffset",0,0},{"cl_mouseSensCap",0,0},{"cl_mouseAccelStyle",0,0},
 	{"in_joystick",		0,					0},
 	{"joy_threshold",	0,					0},
 	{"m_filter",		0,					0},
@@ -482,6 +484,7 @@ static menucommon_s *g_looking_controls[] = {
     (menucommon_s *)&ovaControlsMouse[3],
     (menucommon_s *)&ovaControlsStyle,
     (menucommon_s *)&ovaControlsMouse[5],
+    (menucommon_s *)&ovaControlsMouse[6],
 
 	(menucommon_s *)&s_controls.smoothmouse,
 	(menucommon_s *)&s_controls.invertmouse,
@@ -747,7 +750,7 @@ static qboolean OVA095_ControlsDirty(void);
 /* Compare staged controls with the last successful commit, including reverts. */
 static float ova095ControlValues[11];
 static int ova095ControlBindings[sizeof(g_bindings)/sizeof(g_bindings[0])][2];
-static char ova095ControlFields[6][MAX_CVAR_VALUE_STRING];
+static char ova095ControlFields[7][MAX_CVAR_VALUE_STRING];
 static void OVA095_ControlsValues(float *v) {
     v[0]=s_controls.invertmouse.curvalue;v[1]=s_controls.smoothmouse.curvalue;
     v[2]=s_controls.alwaysrun.curvalue;v[3]=s_controls.autoswitch.curvalue;
@@ -762,13 +765,13 @@ static void OVA095_ControlsSnapshot(void) {
         ova095ControlBindings[i][0]=g_bindings[i].bind1;
         ova095ControlBindings[i][1]=g_bindings[i].bind2;
     }
-    for(i=0;i<6;i++)Q_strncpyz(ova095ControlFields[i],ovaControlsMouse[i].field.buffer,MAX_CVAR_VALUE_STRING);
+    for(i=0;i<7;i++)Q_strncpyz(ova095ControlFields[i],ovaControlsMouse[i].field.buffer,MAX_CVAR_VALUE_STRING);
 }
 static qboolean OVA095_ControlsDirty(void) {
     float v[11];int i;OVA095_ControlsValues(v);
     for(i=0;i<sizeof(v)/sizeof(v[0]);i++)if(v[i]!=ova095ControlValues[i])return qtrue;
     for(i=0;g_bindings[i].label;i++)if(g_bindings[i].bind1!=ova095ControlBindings[i][0] || g_bindings[i].bind2!=ova095ControlBindings[i][1])return qtrue;
-    for(i=0;i<6;i++)if(strcmp(ova095ControlFields[i],ovaControlsMouse[i].field.buffer))return qtrue;
+    for(i=0;i<7;i++)if(strcmp(ova095ControlFields[i],ovaControlsMouse[i].field.buffer))return qtrue;
     return qfalse;
 }
 
@@ -1101,7 +1104,7 @@ static void Controls_SetDefaults( void )
 	s_controls.autoswitch.curvalue   = Controls_GetCvarDefault( "cg_autoswitch" );
     s_controls.autoempty.curvalue=Controls_GetCvarDefault("cg_autoSwitchEmpty")!=0;
 	s_controls.sensitivity.curvalue  = Controls_GetCvarDefault( "sensitivity" );
-    for(i=0;i<6;i++)Com_sprintf(ovaControlsMouse[i].field.buffer,sizeof(ovaControlsMouse[i].field.buffer),"%g",Controls_GetCvarDefault((char*)ovaControlsMouseNames[i]));
+    for(i=0;i<7;i++)Com_sprintf(ovaControlsMouse[i].field.buffer,sizeof(ovaControlsMouse[i].field.buffer),"%g",Controls_GetCvarDefault((char*)ovaControlsMouseNames[i]));
     ovaControlsStyle.curvalue=atoi(ovaControlsMouse[4].field.buffer)!=0;
     s_controls.zoomfov.curvalue=Controls_GetCvarDefault("cg_zoomfov");
     s_controls.zoomtoggle.curvalue=Controls_GetCvarDefault("cg_zoomToggle")!=0;
@@ -1955,7 +1958,7 @@ static void Controls_MenuInit( void )
     {
         int mouseIndex;menufield_s *field;
         trap_Cvar_Register(NULL,"cg_zoomSensitivity","1",CVAR_ARCHIVE);
-        for(mouseIndex=0;mouseIndex<6;mouseIndex++) {
+        for(mouseIndex=0;mouseIndex<7;mouseIndex++) {
             field=&ovaControlsMouse[mouseIndex];memset(field,0,sizeof(*field));
             field->generic.type=MTYPE_FIELD;field->generic.flags=QMF_SMALLFONT;
             field->generic.name=ovaControlsMouseLabels[mouseIndex];field->generic.x=OVA_UI_ARROW_LEFT;

@@ -1680,16 +1680,16 @@ static void CG_CalculateWeaponPosition( vec3_t origin, vec3_t angles ) {
 	}
 
 	// on odd legs, invert some angles
-	if ( cg.bobcycle & 1 ) {
+	if ( cg.gunPhase & 1024 ) {
 		scale = -cg.xyspeed;
 	} else {
 		scale = cg.xyspeed;
 	}
 
 	// gun angles from bobbing
-	angles[ROLL] += scale * cg.bobfracsin * 0.005;
-	angles[YAW] += scale * cg.bobfracsin * 0.01;
-	angles[PITCH] += cg.xyspeed * cg.bobfracsin * 0.005;
+	angles[ROLL] += scale * cg.gunSwing * 0.005;
+	angles[YAW] += scale * cg.gunSwing * 0.01;
+	angles[PITCH] += cg.xyspeed * cg.gunSwing * 0.005;
 
 	// drop the weapon when landing
 	delta = cg.time - cg.landTime;

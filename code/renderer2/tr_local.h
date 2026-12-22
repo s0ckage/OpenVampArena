@@ -2022,7 +2022,11 @@ void	GL_BindToTMU( image_t *image, int tmu );
 void	GL_SetDefaultState (void);
 void	GL_TextureMode( const char *string );
 void	GL_CheckErrs( char *file, int line );
+#ifdef _MSC_VER
+#define GL_CheckErrors(...) GL_CheckErrs(__FUNCTION__, __LINE__)
+#else
 #define GL_CheckErrors(...) GL_CheckErrs(__FILE__, __LINE__)
+#endif
 void	GL_State( unsigned long stateVector );
 void    GL_SetProjectionMatrix(mat4_t matrix);
 void    GL_SetModelviewMatrix(mat4_t matrix);

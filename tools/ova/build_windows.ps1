@@ -62,6 +62,7 @@ if (!$NetPacketDup) { $NetPacketDup = [int][regex]::Match($header, '(?m)^#define
     '    <ClCompile>'
     "      <PreprocessorDefinitions>$($qlDefine)OVA_NET_TICK_HZ=$tickHz;OVA_NET_SNAPSHOT_HZ=$snapshotHz;OVA_NET_RATE=$NetRate;OVA_NET_CLIENT_PACKETS=$NetClientPackets;OVA_NET_PACKET_DUP=$NetPacketDup;%(PreprocessorDefinitions)</PreprocessorDefinitions>"
     '    </ClCompile>'
+    '    <Link><AdditionalOptions>/PDBALTPATH:%_PDB% %(AdditionalOptions)</AdditionalOptions></Link>'
     '  </ItemDefinitionGroup>'
     '</Project>'
 ) | Set-Content -Encoding utf8NoBOM -LiteralPath $layout

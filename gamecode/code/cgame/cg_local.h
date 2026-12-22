@@ -1006,6 +1006,8 @@ typedef struct {
 	// temp working variables for player view
 	float		bobfracsin;
 	int			bobcycle;
+    int gunClockValid, gunClock, gunClient, gunSpawn, gunTeleport, gunPhase;
+    float gunSwing;
 	float		xyspeed;
 	int     nextOrbitTime;
 

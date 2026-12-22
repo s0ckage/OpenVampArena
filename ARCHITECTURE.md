@@ -116,3 +116,15 @@ The launcher chooses the highest stable matching version and downloads only
 that payload after checking the signed channel policy. Never require intermediate
 archives. Preserve migration support from the first signed client. Manual checks
 show progress, including downloaded bytes and verification and installation phases.
+
+## View weapon timing and materials
+
+For drawGun 1, cgame advances a cosmetic phase from elapsed game time once per view. The 8 ms reference increments are three units for running, two for walking and four for crouching. The clock retains fractional steps, pauses in midair and resynchronizes after a teleport, respawn, camera switch or time discontinuity. Do not derive view sway by rounding each input command. Prediction, hit detection, footsteps and player movement keep their original clocks.
+
+The Vulkan muzzle layer blends in a third projection on faces perpendicular to the barrel. Coverage and wet finish must agree in model space to prevent stretched deposits in recesses. Sharp weapon textures apply a bounded filter at upload on all backends, independent of world picmip. Rebuild the embedded shader binaries when changing shader sources.
+
+## Launcher editors and input
+
+The SDL launcher starts desktop_editor.py as a separate process. Player, name, HUD and weapon editors work without a running game. Read local providers only after selection and validation. A model preview uses local MD3 geometry and neutral lighting. Never distribute the resulting private cache. The editor parses settings as data, checks the original profile again before saving and preserves other binds. Import selects Custom, with a bounded set of graphics values. Escape unwinds settings without leaving the match.
+
+Mouse acceleration style zero uses radial input speed and the QL-compatible curve. Keep command generation and rendering separate. Held movement must survive repeated samples with the same millisecond timestamp. The client input tests cover short command intervals and accelerated input.

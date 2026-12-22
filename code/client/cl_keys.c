@@ -600,6 +600,8 @@ static void CL_KeyDownEvent( int key, unsigned time )
 
 	// escape is always handled special
 	if ( key == K_ESCAPE ) {
+		// One physical press traverses at most one level.
+		if ( keys[key].repeats > 1 ) return;
 		if ( Key_GetCatcher() & KEYCATCH_CONSOLE ) {
 			// escape always closes console
 			Con_ToggleConsole_f();
@@ -623,6 +625,11 @@ static void CL_KeyDownEvent( int key, unsigned time )
 		if ( !( Key_GetCatcher( ) & KEYCATCH_UI ) ) {
 			if ( cls.state == CA_ACTIVE && !clc.demoplaying ) {
 				VM_Call( uivm, 1, UI_SET_ACTIVE_MENU, UIMENU_INGAME );
+			}
+			else if ( !clc.demoplaying && (cls.state == CA_LOADING || cls.state == CA_PRIMED) ) {
+				// During vid_restart the VM can be absent until the next snapshot.
+				// Never turn a queued back key into an implicit disconnect.
+				return;
 			}
 			else if ( cls.state != CA_DISCONNECTED ) {
 #if 0

@@ -68,6 +68,10 @@ static cvar_t *cl_nodelta;
 static cvar_t *cl_showSend;
 
 static cvar_t *cl_sensitivity;
+#include <float.h>
+#include "ql_mouse_curve.h"
+static qboolean inputSameTick;
+static cvar_t *m_cpi;
 static cvar_t *cl_mouseAccel;
 static cvar_t *cl_mouseAccelOffset;
 static cvar_t *cl_mouseAccelStyle;
@@ -212,7 +216,13 @@ static float CL_KeyState( kbutton_t *key ) {
 			key->downtime = com_frameTime;
 		} else {
 			const int elapsed = com_frameTime - key->downtime;
-			// The post-server event pump can deliver a key after com_frameTime.
+			// At high FPS a second command can have the same millisecond.
+            // Preserve held movement, including crouch while strafing. Future
+            // events, releases, turn keys and the jump edge stay on their own path.
+            if (inputSameTick && elapsed == 0 && (key == &in_down ||
+                key == &in_forward || key == &in_back ||
+                key == &in_moveleft || key == &in_moveright)) return 1.0f;
+            // The post-server event pump can deliver a key after com_frameTime.
 			if ( elapsed >= 0 ) {
 				msec += elapsed;
 				key->downtime = com_frameTime;
@@ -498,6 +508,12 @@ static void CL_MouseMove( usercmd_t *cmd )
 {
 	float mx, my;
 
+    const float cpi = cl_mouseAccelStyle->integer == 0 ? m_cpi->value : 0.0f;
+    const float angular = cpi > 0 ? 1.0f / .022f : 1.0f;
+    /* Keep counts queued until a real time interval exists for acceleration.
+     * Never defer unaccelerated input, even above 1000 fps. */
+    if (inputSameTick && cl_mouseAccelStyle->integer == 0 && cl_mouseAccel->value != 0) return;
+
 	// allow mouse smoothing
 	if (m_filter->integer)
 	{
@@ -517,6 +533,11 @@ static void CL_MouseMove( usercmd_t *cmd )
 	if (mx == 0.0f && my == 0.0f)
 		return;
 
+    if (cpi > 0) {
+        mx /= cpi / 2.54f;
+        my /= cpi / 2.54f;
+    }
+
 	if ( cl_mouseAccel->value != 0.0f )
 	{
 		if ( cl_mouseAccelStyle->integer == 0 )
@@ -526,11 +547,11 @@ static void CL_MouseMove( usercmd_t *cmd )
 
 			rate = sqrt(mx * mx + my * my) / (float) frame_msec;
 
-			accelSensitivity = cl_sensitivity->value + cl_mouseAccel->value *
-				(cl_mouseAccelPower->value == 2.0f ? rate : powf(rate, cl_mouseAccelPower->value - 1.0f));
-			if (cl_mouseSensCap->value > 0.0f && accelSensitivity > cl_mouseSensCap->value)
-				accelSensitivity = cl_mouseSensCap->value;
-			mx *= accelSensitivity;
+			if (cpi > 0) rate *= 1000.0f;
+            accelSensitivity = OVA_AccelSensitivity(cl_sensitivity->value, rate,
+                cl_mouseAccel->value, cl_mouseAccelOffset->value,
+                cl_mouseAccelPower->value, cl_mouseSensCap->value);
+            mx *= accelSensitivity;
 			my *= accelSensitivity;
 
 			if ( cl_showMouseRate->integer )
@@ -540,7 +561,7 @@ static void CL_MouseMove( usercmd_t *cmd )
 		{
 			float rate[2];
 			float power[2];
-			float offset = cl_mouseAccelOffset->value;
+			float offset = cl_mouseAccelOffset->value == 0 ? 5.0f : cl_mouseAccelOffset->value;
 
 			// clip at a small positive number to avoid division
 			// by zero (or indeed going backwards!)
@@ -579,10 +600,10 @@ static void CL_MouseMove( usercmd_t *cmd )
 	if ( in_strafe.active )
 		cmd->rightmove = ClampCharMove( cmd->rightmove + m_side->value * mx );
 	else
-		CL_AddMouseAngle( YAW, -(double)m_yaw->value * mx );
+		CL_AddMouseAngle( YAW, -(double)(m_yaw->value * angular) * mx );
 
 	if ( (in_mlooking || cl_freelook->integer) && !in_strafe.active )
-		CL_AddMouseAngle( PITCH, (double)m_pitch->value * my );
+		CL_AddMouseAngle( PITCH, (double)(m_pitch->value * angular) * my );
 	else
 		cmd->forwardmove = ClampCharMove( cmd->forwardmove - m_forward->value * my );
 }
@@ -756,6 +777,7 @@ static void CL_CreateNewCommands( void ) {
 	}
 
 	frame_msec = com_frameTime - old_com_frameTime;
+	inputSameTick = frame_msec == 0;
 
 	// if running over 1000fps, act as if each frame is 1ms
 	// prevents divisions by zero
@@ -1201,21 +1223,19 @@ void CL_InitInput( void ) {
 	cl_freelook = Cvar_Get( "cl_freelook", "1", CVAR_ARCHIVE_ND );
 	Cvar_SetDescription( cl_freelook, "Allow pitching or up/down look with mouse." );
 
-	// 0: legacy mouse acceleration
-	// 1: new implementation
+	m_cpi = Cvar_Get("m_cpi", "0", CVAR_ARCHIVE_ND);
+    Cvar_CheckRange(m_cpi, "0", "100000", CV_FLOAT);
+    Cvar_SetDescription(m_cpi, "Style 0 mouse counts per inch. Zero uses native counts. Positive CPI uses degrees/cm.");
 	cl_mouseAccelPower = Cvar_Get("cl_mouseAccelPower", "2", CVAR_ARCHIVE_ND);
-	Cvar_CheckRange(cl_mouseAccelPower, "1", "5", CV_FLOAT);
+	Cvar_CheckRange(cl_mouseAccelPower, "1", "10", CV_FLOAT);
 	cl_mouseSensCap = Cvar_Get("cl_mouseSensCap", "0", CVAR_ARCHIVE_ND);
-	Cvar_CheckRange(cl_mouseSensCap, "0", "1000", CV_FLOAT);
+	Cvar_CheckRange(cl_mouseSensCap, "0", "50000", CV_FLOAT);
 	cl_mouseAccelStyle = Cvar_Get( "cl_mouseAccelStyle", "0", CVAR_ARCHIVE_ND );
 	Cvar_SetDescription( cl_mouseAccelStyle, "Choose between two different mouse acceleration styles." );
-	// offset for the power function (for style 1, ignored otherwise)
-	// this should be set to the max rate value
-	cl_mouseAccelOffset = Cvar_Get( "cl_mouseAccelOffset", "5", CVAR_ARCHIVE_ND );
-	Cvar_CheckRange( cl_mouseAccelOffset, "0.001", "50000", CV_FLOAT );
-	Cvar_SetDescription( cl_mouseAccelOffset, "Sets how much base mouse delta will be doubled by acceleration. Requires 'cl_mouseAccelStyle 1'." );
-
-	cl_showMouseRate = Cvar_Get( "cl_showMouseRate", "0", 0 );
+	cl_mouseAccelOffset = Cvar_Get("cl_mouseAccelOffset", "0", CVAR_ARCHIVE_ND);
+    Cvar_CheckRange(cl_mouseAccelOffset, "-50000", "50000", CV_FLOAT);
+    Cvar_SetDescription(cl_mouseAccelOffset, "Speed threshold for style 0 or axis divisor for style 1.");
+    cl_showMouseRate = Cvar_Get( "cl_showMouseRate", "0", 0 );
 	Cvar_SetDescription( cl_showMouseRate, "Prints mouse acceleration info when 'cl_mouseAccel' has a value set (rate of mouse samples per frame)." );
 
 	m_pitch = Cvar_Get( "m_pitch", "0.022", CVAR_ARCHIVE_ND );

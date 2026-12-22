@@ -174,7 +174,8 @@ void InGame_Event( void *ptr, int notification ) {
 
 	case ID_SETUP:
         trap_Cvar_Set("ova_titleMenuActive","0");
-        UI_MainMenu();
+        /* Settings belongs directly to the match. A title page here can
+         * reset the stack during a renderer restart. */
         UI_SetupMenu();
 		break;
 

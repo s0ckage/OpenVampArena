@@ -215,6 +215,23 @@ static int PreparationPython(const char *packageRoot,char python[PATH_CAPACITY])
 #endif
 }
 
+int OVA_EditorStart(ovaQLWorker_t *worker,const char *packageRoot,const char *profileDir,
+                    const char *profile,const char *page,const char *installation)
+{
+    char script[PATH_CAPACITY],python[PATH_CAPACITY];
+    ovaQLWorker_t next={0};
+    char *arguments[]={python,"-I","-B",script,(char *)packageRoot,(char *)profileDir,
+                       (char *)profile,(char *)page,(char *)installation,NULL};
+    if (worker->process || !AbsolutePath(packageRoot) || !AbsolutePath(profileDir) ||
+        (installation && !AbsolutePath(installation)) || !PreparationPython(packageRoot,python) ||
+        !JoinPath(script,sizeof(script),packageRoot,"runtime/desktop_editor.py"))
+        return 0;
+    next.verifyOnly=1;
+    if (!StartProcess(&next,arguments,0)) return 0;
+    *worker=next;
+    return 1;
+}
+
 int OVA_PortableProfileCopyStart(ovaQLWorker_t *worker,const char *packageRoot,
                                 const char *source,const char *destination)
 {

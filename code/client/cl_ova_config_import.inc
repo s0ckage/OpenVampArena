@@ -421,6 +421,10 @@ static int CL_ApplySelectedConfig(qboolean includeSibling) {
 	}
 	total += CL_ReadImportConfig(ovaConfigSource, qtrue);
 	ovaImportUnsupported += skipped;
+    if (total > 0) {
+        Cvar_Get("ova_graphicsPreset","0",CVAR_ARCHIVE);
+        Cvar_Set("ova_graphicsPreset","0");
+    }
     if (total > 0 && !Q_stricmp(Cvar_VariableString("cl_ovaImportAvailable"),"Quake Live")) {
         Cvar_Get("com_maxfps", "250", CVAR_ARCHIVE);
         Cvar_Set2("com_maxfps", "0", qfalse);
