@@ -517,6 +517,7 @@ typedef struct shader_s {
 	unsigned		worldProbeStage;
 	qboolean		worldSSRReceiver;
 	qboolean		modelSSRReceiver;
+	qboolean		excludePlayerBloom;
 	vec3_t			worldSSRProfile;
 	int			lightingBundle;
 #endif
@@ -1218,8 +1219,7 @@ typedef struct {
 	qboolean doneBloom;
 	qboolean bloomMaskPass;
 	qboolean ssrReceiverPass, ssrReceiverVisible, ssrReceiverDrawn;
-	const shader_t *bloomMaskOutlineShader;
-	const shader_t *bloomMaskFullbrightShader;
+	qboolean bloomMaskVisible;
 	int materialMapsDrawn;
 
 } backEndState_t;

@@ -5124,7 +5124,7 @@ static qboolean CG_DrawFollow( void ) {
     span = MIN(limit, name->counts[OVA_NAME_STATIC_SLOT]) * cell;
     if (cgs.gametype == GT_ELIMINATION || cgs.gametype == GT_RACE) {
         x = (640 - span) * .5f;
-        y = 96;
+        y = 116;
     } else if (cg_drawFollowPosition.integer == 1) {
         x = OVA_HudX(544) - span;
         y = 4;
@@ -7759,7 +7759,7 @@ void CG_DrawHudSample(int element, int health) {
         CG_DrawStringExtFloat(8, 405, "Runner: ready", ovaHudWhite, qtrue, qtrue, 6, 11, 0);
         break;
     case OVA_HUD_FOLLOW:
-        OVA_DrawTextCenter(320, 96, "Runner", ovaHudWhite, 8, 16, 0);
+        OVA_DrawTextCenter(320, 116, "Runner", ovaHudWhite, 8, 16, 0);
         break;
     case OVA_HUD_VOTE:
         OVA_DrawVoteNotice(16,"Change map to Campgrounds",3,1,qfalse,qfalse,NULL,qtrue);

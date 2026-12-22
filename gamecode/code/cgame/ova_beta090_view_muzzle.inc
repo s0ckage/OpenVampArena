@@ -105,23 +105,24 @@ static void OVA_BuildViewHand(playerState_t *ps,refEntity_t *hand) {
 	CG_RegisterWeapon( ps->weapon );
 	weapon = &cg_weapons[ ps->weapon ];
 
-    /* Fit the supplied geometry to the animated view hand. User offsets
-     * remain additive, and the visible muzzle samples the same transform. */
-    if (weapon->ovaWeaponModel) {
-        if (ps->weapon == WP_GAUNTLET) {
-            lateral += 2.0f;
-        } else {
-            forward -= 5.0f;
-        }
-        if (ps->weapon == WP_GRENADE_LAUNCHER) {
-            forward += 2.25f;
-            lateral += 1.5f;
-        } else if (ps->weapon == WP_MACHINEGUN) {
-            forward -= 1.25f;
-        } else if (ps->weapon == WP_LIGHTNING) {
-            forward -= 2.0f;
-        }
-        vertical -= 2.0f;
+    /* Camera-space grip correction measured against the stock QL pose.
+     * The same hand drives the visible barrel and tag_flash. */
+    if (weapon->ovaWeaponModel && ps->weapon >= WP_GAUNTLET && ps->weapon <= WP_PLASMAGUN) {
+        static const vec3_t grip[] = {
+            /* forward, lateral, vertical */
+            { 0.00f,  2.00f, -7.50f }, /* gauntlet */
+            {-6.25f,  1.50f, -7.75f }, /* machinegun */
+            {-5.00f,  1.75f, -4.90f }, /* shotgun */
+            {-2.75f,  0.10f, -6.00f }, /* grenade */
+            {-5.00f, -1.35f, -4.25f }, /* rocket */
+            {-7.00f,  0.00f, -9.10f }, /* lightning */
+            {-5.00f,  0.25f, -2.00f }, /* rail */
+            {-5.00f,  2.50f, -3.30f }  /* plasma */
+        };
+        const float *offset = grip[ps->weapon - WP_GAUNTLET];
+        forward += offset[0];
+        lateral += offset[1];
+        vertical += offset[2];
     }
 
 	memset(hand,0,sizeof(*hand));

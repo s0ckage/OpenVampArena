@@ -225,3 +225,11 @@ Check all five languages, key reassignment, an export and restore with an existi
 ## Launcher regression checks
 
 Test playing and joining while an update probe is stalled. Cancel before consent and confirm that no installation begins. After consent the updater owns the transaction. Check a weapon with one sensitivity override, another with the same override, then one without it. Saving the active profile must preserve the base sensitivity. Exercise both chat channels and the local character picker.
+
+## Cinema regression checks
+
+Run python tests/ova/test_cinema.py. Compile shader variants from source before building the clients. Check the Vulkan Cinema and Normal profiles and return to Custom. Verify a manual map greyscale value survives switching presets and restarting the renderer. Compare a legacy map with a modern one in an isolated local profile.
+
+Pan and stop at the same distance from a doorway. Check focus, bloom, solar visibility at occluding edges and reticle colour. Inspect glossy floors around hovering pickups, including screen edges. Check first person lighting, low and medium rocket blood opacity and both sides of the barrel seam. Verify the local model preview with generated materials and with diffuse-only assets.
+
+Verify the rail emitter in new and migrated exports. Check fully charged, fired, half charged and ready states with ammunition. Verify the eight model pairs at zero gun offsets and again with a personal offset. Test global and per-weapon reticles, reset, the console scale, long display values, HUD editor and demo controls. Verify the live screen with Cinema disabled. Check a Pure join and map switch with both asset providers. Require matching ova11.pk3 digests for every target and byte-identical startup and packaged UI modules.

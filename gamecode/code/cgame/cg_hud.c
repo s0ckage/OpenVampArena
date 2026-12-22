@@ -42,7 +42,7 @@ static const struct {
     { "Flag carrier", 320, 46, 88, 75, qfalse },
     { "Killfeed", 104, 30, 188, 46, qfalse },
     { "Chat", 156, 390, 302, 74, qfalse },
-    { "Spectator name", 320, 104, 194, 20, qfalse },
+    { "Spectator name", 320, 124, 194, 20, qfalse },
     { "Voting", 136, 109, 248, 50, qfalse },
     { "Round notices", 320, 87, 178, 34, qtrue },
     { "Crosshair", 320, 240, 40, 40, qtrue },
@@ -824,6 +824,10 @@ static const vec4_t hudAccent = {1, .71f, .35f, 1};
 
 static void Hud_Label(float x, float y, float width, float height, const char *text,
                       const float *color) {
+    // Allow for ascenders, descenders and field gutters on every aspect ratio.
+    float size=height>=16 ? 14 : height*.91f;
+    y+=(height-size)*.40f;
+    height=size;
     if (!CG_OVADisplayControlLabel(x, y, text, color, height, width))
         CG_DrawStringExtFloat(x, y, text, color, qtrue, qfalse, height * .48f, height, 0);
 }
@@ -846,7 +850,7 @@ static void Hud_Field(qboolean draw, int field, float x, float y, float w,
                       const char *label, int value) {
     char text[16];
     qboolean rgb = Hud_FieldIsColor(field);
-    if (draw) Hud_Label(x, y, w, 11, label, hudMuted);
+    if (draw) Hud_Label(x, y, w, 9, label, hudMuted);
     if (hudField == field)
         Com_sprintf(text, sizeof(text), "%s%s_", rgb ? "#" : "", hudColorText);
     else if (rgb)

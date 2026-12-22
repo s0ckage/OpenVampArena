@@ -58,9 +58,16 @@ static void CG_DrawFireMissileTrail(const ovaFireTrail_t *trail, float opacity) 
     scale = trail->scale;
     BG_EvaluateTrajectoryDelta(path, trail->endTime, velocity);
     speed = VectorLength(velocity);
-    duration = grenade ? 610 : 550;
+    // Fade both ends of a detached segment. At impact the ribbon should
+    // dissipate into the flash rather than hanging in the air as a rod.
+    if (impact) {
+        float fade = 1.f - Com_Clamp(0.f,1.f,(cg.time-impact)/(grenade?260.f:165.f));
+        if (fade<=0.f) return;
+        opacity*=fade*fade;
+    }
+    duration = grenade ? 490 : 370;
     if (speed > 1.0f)
-        duration = MIN(duration, (int)((grenade ? 325000.0f : 505000.0f) * scale / speed));
+        duration = MIN(duration, (int)((grenade ? 265000.0f : 345000.0f) * scale / speed));
     if (!OVA_FireMissileTrailWindow(cg.time, path->trTime, impact, duration, &first, &last))
         return;
 
@@ -71,11 +78,11 @@ static void CG_DrawFireMissileTrail(const ovaFireTrail_t *trail, float opacity) 
                    (CONTENTS_WATER | CONTENTS_SLIME | CONTENTS_LAVA));
     }
 
-    radius = (grenade ? 3.75f : 4.2f) * scale;
+    radius = (grenade ? 3.1f : 3.6f) * scale;
     VectorClear(previousAcross);
     for (i = 0; i <= segments; ++i) {
         const float t = (float)i / segments;
-        const float width = radius * (.12f + .88f * t);
+        const float width = radius * (.24f + .76f * t * (2.f-t));
         vec3_t tangent, toEye;
         int alpha;
         VectorSubtract(positions[MIN(i + 1, segments)], positions[MAX(i - 1, 0)], tangent);
@@ -89,7 +96,7 @@ static void CG_DrawFireMissileTrail(const ovaFireTrail_t *trail, float opacity) 
             PerpendicularVector(across, tangent);
         if (DotProduct(across, previousAcross) < 0) VectorNegate(across, across);
         VectorCopy(across, previousAcross);
-        alpha = (int)(255.0f * opacity * t * (2.0f - t) *
+        alpha = (int)(255.0f * opacity * (grenade ? .68f : .58f) * t * t * (3.f - 2.f*t) *
             Com_Clamp(0.0f, 1.0f, (last - first) / 110.0f));
         for (j = 0; j < 2; ++j) {
             polyVert_t *side = &sides[i][j];

@@ -251,7 +251,26 @@ void CG_DrawChar(int x,int y,int width,int height,int ch) {
 #include "ova_beta090_display_text.inc"
 qboolean CG_OVADisplayControlLabel(float x, float y, const char *text, const float *color,
                                    float height, float maxWidth) {
-    return CG_OVADisplayPass(x, y, text, color, height, maxWidth, 0, 1, 7.5f);
+    const char *p;
+    float span = 0, advance;
+    if (!ovaTextSans || !text || height <= 0 || maxWidth <= 0) return qfalse;
+    /* Match the settings menu. Editor controls only contain plain text. */
+    for (p = text; *p; ) span += OVA_SansWidth(OVA097_CGDecode(&p));
+    if (span <= 0) return qtrue;
+    advance = CG_HeightToWidth(height);
+    if (advance * span > maxWidth) {
+        height *= maxWidth / (advance * span);
+        advance = maxWidth / span;
+    }
+    trap_R_SetColor(color);
+    for (p = text; *p; ) {
+        unsigned int code = OVA097_CGDecode(&p);
+        float width = advance * OVA_SansWidth(code);
+        OVA097_CGUnicodeChar(x, y, width, height, code);
+        x += width;
+    }
+    trap_R_SetColor(NULL);
+    return qtrue;
 }
 /* Fixed advance at a 700-unit cap height, matching the connection menu. */
 int CG_OVAFontAdvance(int code) {return (int)(OVA_SansWidth(code)*910+.5f);}

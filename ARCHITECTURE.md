@@ -228,7 +228,7 @@ a session. A launcher selection made before play survives unrelated edits.
 
 The MIT desktop editor is shared as a standalone file. Synchronise the
 reviewed source at packaging time. The rotating preview uses model surfaces,
-skins and a common scale for each category. It approximates lighting. Use the
+skins and model-specific weapon framing. It approximates lighting. Use the
 separate local engine preview for renderer effects. Keep preview configuration,
 captures and imported assets outside distributed files.
 
@@ -261,3 +261,15 @@ The desktop preview uses an isolated SDL context and a GLSL 1.20 lighting pass w
 - Playing, joining or opening a recording can cancel the update check. Installations you approved must finish before you play.
 
 **Demos** shows recordings from your active profile. Double-click a recording to play it or import a local `.dm_68` or `.dm_71` file. Select the matching game assets first. Playback needs the original map. The Unicode picker in **Player Name** works with the existing colour and animation controls.
+
+## Cinema and material controls
+
+Keep the positional Custom slots stable. The empty map greyscale entry reserves its old index. Named profiles leave manual greyscale unchanged. Cinema uses a 768 unit focus distance, a 960 unit transition and strength 32. Its screen reflection strength is 76. Normal keeps the scene in focus. Screen reflections depend on visible ray hits. Material response and weapon highlights can remain visible even when no reflected object is on screen.
+
+The Vulkan HUD must resolve a fresh texture binding when switching from the scene to a solid drawing primitive. First person model parts share a camera light sample. Keep the analytic shoulder normals continuous across the barrel seam when regenerating local weapon caches. Gameplay and view offsets remain independent.
+
+The Vulkan Cinema profile requests LOD bias -3, normal mapping, specular mapping, material roughness, occlusion and bloom. The renderer negotiates depth resolve for multisampling. Depth haze stays off. Defocused pixels keep their blur during camera motion. Menu shortcuts and launcher profiles resolve through the same settings table.
+
+Global reticle edits affect inheriting weapons. Selecting a weapon alone makes no change. Its first edit creates a local override. Returning it to Global removes that override. Dark edge adds an outer rim to an enabled outline. The HUD editor and replay controls fit their labels separately from the gameplay text. Arena screen content uses its own replay and match state.
+
+OVA model offsets are added in the view basis before personal offsets. Compare each model with its QL counterpart at zero user offsets. Railgun emitter RGB follows the existing fire and recharge clock, including modified fire rates. Keep the housing independent. Missile trails fade after impact. Preview lighting uses native companion channels when present and a diffuse-derived fallback otherwise.

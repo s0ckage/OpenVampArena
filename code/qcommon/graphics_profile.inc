@@ -28,6 +28,7 @@ static const gfxOption_t gfxOptions[] = {
     { "r_fastsky", GFX_ALL, "0", "0", "0" },
     { "r_ext_texture_filter_anisotropic", GFX_ALL, "1", "1", "1" },
     { "r_ext_max_anisotropy", GFX_ALL, "8", "8", "16" },
+    /* Vulkan checks depth resolve support and the memory budget before enabling MSAA. */
     { "r_ext_multisample", GFX_VK|GFX_GL1, "0", "0", "4" },
     { "r_ext_framebuffer_multisample", GFX_GL2, "0", "0", "4" },
     { "r_fbo", GFX_VK|GFX_GL1, "1", "1", "1" },
@@ -37,8 +38,8 @@ static const gfxOption_t gfxOptions[] = {
     { "cg_marks", GFX_ALL, "0", "1", "1" },
     { "r_hdr", GFX_VK|GFX_GL2, "0", "1", "1" },
     { "r_bloom", GFX_VK|GFX_GL1, "0", "1", "1" },
-    { "r_bloom_threshold", GFX_VK|GFX_GL1, "1", "1", "0.94" },
-    { "r_bloom_intensity", GFX_VK|GFX_GL1, "0.2", "0.2", "0.25" },
+    { "r_bloom_threshold", GFX_VK|GFX_GL1, "1", "1", "0.99" },
+    { "r_bloom_intensity", GFX_VK|GFX_GL1, "0.2", "0.18", "0.16" },
     { "r_flares", GFX_ALL, "0", "1", "1" },
     { "r_postProcess", GFX_GL2, "0", "1", "1" },
     { "r_depthPrepass", GFX_GL2, "0", "1", "1" },
@@ -55,10 +56,10 @@ static const gfxOption_t gfxOptions[] = {
     { "r_vkScreenSpaceReflections", GFX_VK, "0", "1", "1" },
     { "r_vkSSAO", GFX_VK, "0", "1", "1" },
     { "r_vkSunRays", GFX_VK, "0", "1", "1" },
-    { "r_depthOfFieldStrength", GFX_VK|GFX_GL2, "12", "19", "56" },
-    { "r_dofFocusDistance", GFX_VK|GFX_GL2, "960", "660", "380" },
-    { "r_dofTransitionDistance", GFX_VK|GFX_GL2, "1150", "920", "460" },
-    { "r_screenSpaceReflectionStrength", GFX_VK|GFX_GL2, "32", "46", "88" },
+    { "r_depthOfFieldStrength", GFX_VK|GFX_GL2, "12", "19", "32" },
+    { "r_dofFocusDistance", GFX_VK|GFX_GL2, "960", "660", "768" },
+    { "r_dofTransitionDistance", GFX_VK|GFX_GL2, "1150", "920", "960" },
+    { "r_screenSpaceReflectionStrength", GFX_VK|GFX_GL2, "32", "42", "76" },
     { "r_ssaoStrength", GFX_VK|GFX_GL2, "25", "25", "42" },
     { "r_sunRayStrength", GFX_VK|GFX_GL2, "38", "38", "62" },
     { "r_flareStrength", GFX_VK|GFX_GL2, "30", "30", "46" },
@@ -72,20 +73,21 @@ static const gfxOption_t gfxOptions[] = {
     { "r_materialAO", GFX_VK, "0", "1", "1" },
     { "r_vkContactShadows", GFX_VK, "0", "1", "1" },
     { "r_vkContactShadowStrength", GFX_VK, "0", "18", "33" },
-    { "r_motionBlurStrength", GFX_VK|GFX_GL2, "0", "14", "32" },
-    { "r_adaptiveSharpening", GFX_VK|GFX_GL2, "0", "0", "0" },
+    { "r_motionBlurStrength", GFX_VK|GFX_GL2, "0", "14", "20" },
+    { "r_adaptiveSharpening", GFX_VK|GFX_GL2, "0", "0", "1" },
     { "r_motionBlur", GFX_GL2, "0", "1", "1" },
     { "r_screenSpaceReflections", GFX_GL2, "0", "1", "1" },
     { "r_depthOfField", GFX_GL2, "0", "1", "1" },
-    { "r_depthHaze", GFX_GL2, "0", "0", "1" },
-    { "r_vkDepthHaze", GFX_VK, "0", "1", "1" },
-    { "r_mapGreyScale", GFX_ALL, "0.25", "0.25", "0.25" },
+    { "r_depthHaze", GFX_GL2, "0", "0", "0" },
+    { "r_vkDepthHaze", GFX_VK, "0", "0", "0" },
+    /* Keep the historical slot for renderer-specific Custom snapshots only. */
+    { "r_mapGreyScale", GFX_ALL, "", "", "" },
     { "r_enablePostProcess", GFX_VK, "0", "1", "1" },
     { "r_enableColorCorrect", GFX_VK, "0", "1", "1" },
     { "r_contrast", GFX_VK, "1", "1", "1" },
     { "r_bloomSceneIntensity", GFX_VK, "1", "1", "1" },
     { "r_vkHalfDof", GFX_VK, "1", "1", "0" },
-    { "r_baseParallax", GFX_VK, "0", "0.009", "0.015" },
+    { "r_baseParallax", GFX_VK, "0", "0.003", "0.004" },
     { "r_depthHazeStrength", GFX_VK, "0", "14", "24" },
     { "r_cubeMapping", GFX_VK, "0", "1", "1" },
     { "r_weaponEnhancement", GFX_VK, "1", "1", "1" },
@@ -103,6 +105,7 @@ static int Gfx_Backend(void) {
     return GFX_VK;
 }
 static const char *Gfx_Value(const gfxOption_t *o, int id) {
+    if (!*o->normal) return "";
     /* Preserve the previous Competitive column as Balanced. Only the
      * FPS profile suppresses the optional rendering and lighting passes. */
     /* Visibility keeps bright lighting without temporal blur or reflected
@@ -130,11 +133,9 @@ static const char *Gfx_Value(const gfxOption_t *o, int id) {
             !Q_stricmp(o->name,"r_enableColorCorrect") || !Q_stricmp(o->name,"r_vkHalfDof") ||
             !Q_stricmp(o->name,"r_bloom_intensity") || !Q_stricmp(o->name,"r_bloomIntensity") ||
             !Q_stricmp(o->name,"r_fbo") || !Q_stricmp(o->name,"r_ext_framebuffer_object") ||
-            !Q_stricmp(o->name,"r_mapGreyScale") || Q_stristr(o->name,"Strength")) return "0";
+            Q_stristr(o->name,"Strength")) return "0";
         return o->competitive;
     }
-    /* Keep scene depth sampleable on devices without MSAA depth resolve. */
-    if (id==GFX_CINEMA && !Q_stricmp(o->name,"r_ext_multisample") && Gfx_Backend()==GFX_VK) return "0";
     if (id==GFX_VISIBILITY) {
         if (!Q_stricmp(o->name,"r_picmip")) return "16";
         if (!Q_stricmp(o->name,"r_gamma")) return "1.5";
@@ -248,7 +249,7 @@ void Com_GraphicsEdited(const cvar_t *var) {
     path=Cvar_VariableIntegerValue(GFX_BACKEND);
     for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
         const gfxOption_t *opt=&gfxOptions[i];
-        if ((opt->paths & path) && !Q_stricmp(var->name,opt->name)) {
+        if (*opt->normal && (opt->paths & path) && !Q_stricmp(var->name,opt->name)) {
             const char *val=var->latchedString ? var->latchedString : var->string;
             if (atof(val)!=atof(Gfx_Value(opt,id))) Cvar_Set(GFX_ID,"0");
             return;
@@ -306,7 +307,7 @@ static void Gfx_ConsoleImport(const char *key) {
     if (Cvar_VariableIntegerValue(GFX_ID)<=GFX_CUSTOM) return;
     path=Gfx_Backend();
     for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
-        if ((gfxOptions[i].paths & path) && !Q_stricmp(key,gfxOptions[i].name)) {
+        if (*gfxOptions[i].normal && (gfxOptions[i].paths & path) && !Q_stricmp(key,gfxOptions[i].name)) {
             Gfx_Apply(GFX_CUSTOM,qfalse);
             return;
         }
@@ -370,7 +371,7 @@ static void Gfx_CheckCustom(void) {
     if (id<0 || id>GFX_BALANCED || !path) return;
     for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
         const gfxOption_t *o=gfxOptions+i;
-        if (!(o->paths & path)) continue;
+        if (!*o->normal || !(o->paths & path)) continue;
         {
             const cvar_t *v=Cvar_FindVar(o->name);
             const char *current;

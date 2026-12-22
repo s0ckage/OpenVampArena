@@ -82,11 +82,19 @@ vec3 cinemaGrade(vec3 color, float strength) {
 	float tone = clamp(y, 0.0, 1.0);
 	float shadows = (1.0 - smoothstep(0.12, 0.50, tone)) * smoothstep(0.015, 0.14, tone);
 	float warmth = smoothstep(0.22, 0.68, tone) * (1.0 - smoothstep(0.76, 1.05, tone));
-	vec3 graded = filmChroma(color,y,0.48);
-	graded *= vec3(1.0 - 0.14 * shadows + 0.20 * warmth, 1.0 + 0.04 * warmth,
-	               1.0 + 0.17 * shadows - 0.16 * warmth);
-	graded += vec3(0.18 * tone * (tone - 0.35) * (1.0 - tone));
-	return mix(color, max(graded, 0.0), strength);
+	// Keep stone and metal neutral. Restore low-chroma midtones and
+    // compress the shoulder by luminance to avoid clipping individual hues.
+    vec3 graded = filmChroma(color,y,0.24);
+    // Retain the depth of older baked lightmaps under high map overbright.
+    // Saturation tapers off before bright plaster starts turning orange.
+    graded = mix(vec3(y),graded,1.0 + 0.075 * warmth);
+    graded *= 1.0 - 0.105 * smoothstep(0.06, 0.40, tone);
+    graded *= vec3(1.0 - 0.065 * shadows + 0.032 * warmth, 1.0 + 0.016 * warmth,
+                   1.0 + 0.085 * shadows - 0.060 * warmth);
+    graded += vec3(0.23 * tone * (tone - 0.43) * (1.0 - tone));
+    float excess = max(0.0,y - 0.72);
+    graded *= (0.72 + excess / (1.0 + 1.5 * excess)) / max(0.72,y);
+    return mix(color, max(graded, 0.0), strength);
 }
 
 vec3 technicolorGrade(vec3 color, float strength) {

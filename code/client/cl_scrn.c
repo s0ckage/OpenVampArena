@@ -312,27 +312,36 @@ void SCR_DrawStringExt( int x, int y, float size, const char *string, const floa
 }
 
 
+/* Replay labels share the console's proportional atlas. Keep geometry in
+ * 640-space until the final glyph quad so the native strike is selected. */
+static float SCR_LabelAdvance( int ch ) {
+    return scrSans ? 10.0f * OVA_SansWidth(ch) : 6.0f;
+}
+
+void SCR_DrawLabelBox( float x, float y, float width, qboolean centered,
+                       const char *text, const float *color ) {
+    const char *s = text;
+    float total = 0, scale;
+    while ( *s ) total += SCR_LabelAdvance(Q_DecodeUTF8(&s));
+    if ( total <= 0 || width <= 0 ) return;
+    scale = MIN(1.0f, width / total);
+    if ( centered ) x += (width - total * scale) * .5f;
+    re.SetColor(color);
+    while ( *text ) {
+        int ch = Q_DecodeUTF8(&text);
+        float advance = scale * SCR_LabelAdvance(ch);
+        float ax = x, ay = y + 1, aw = advance, ah = 10, uv[4];
+        SCR_AdjustFrom640(&ax,&ay,&aw,&ah);
+        if ( scrSans && OVA_SansQuad(ch,&ax,&ay,&aw,&ah,uv) )
+            re.DrawStretchPic(ax,ay,aw,ah,uv[0],uv[1],uv[2],uv[3],scrSans);
+        else if ( !scrSans ) SCR_DrawChar(x,y,advance,ch);
+        x += advance;
+    }
+    re.SetColor(NULL);
+}
+
 void SCR_DrawLabel( int x, int y, const char *text, const float *color ) {
-	const qhandle_t font = re.RegisterShaderNoMip( OVA_FONT_SHADER );
-
-	re.SetColor( color );
-	while ( *text ) {
-		const int ch = Q_DecodeUTF8( &text );
-		float ax = x, ay = y, aw = 6, ah = 12;
-		const ovaDisplayGlyph_t *glyph = OVA_FontCell( ch, &ax, &ay, &aw, &ah );
-
-		if ( font && glyph ) {
-			SCR_AdjustFrom640( &ax, &ay, &aw, &ah );
-			re.DrawStretchPic( ax, ay, aw, ah, glyph->x / OVA_DISPLAY_ATLAS_WIDTH,
-				glyph->y / OVA_DISPLAY_ATLAS_HEIGHT,
-				(glyph->x + glyph->w) / OVA_DISPLAY_ATLAS_WIDTH,
-				(glyph->y + glyph->h) / OVA_DISPLAY_ATLAS_HEIGHT, font );
-		} else if ( !font ) {
-			SCR_DrawChar( x, y, 6, ch );
-		}
-		x += 6;
-	}
-	re.SetColor( NULL );
+    SCR_DrawLabelBox(x, y, 640 - 2 * x, qfalse, text, color);
 }
 
 /*

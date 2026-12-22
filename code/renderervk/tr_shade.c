@@ -1006,6 +1006,10 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
 		for ( i = 0;  i < pStage->numTexBundles; i++ ) {
 			if ( pStage->bundle[i].image[0] != NULL ) {
 				GL_SelectTexture( i );
+                // Post passes bind their own sampler sets outside the draw cache.
+                // Rebind the first HUD texture even if it was last used in 3D.
+                if (backEnd.projection2D && pStage->bundle[i].image[0] == tr.whiteImage)
+                    vk_reset_descriptor( VK_DESC_TEXTURE0 + i );
 				R_BindAnimatedImage( &pStage->bundle[i] );
 				if ( tess_flags & ( TESS_ST0 << i ) ) {
 					R_ComputeTexCoords( i, &pStage->bundle[i] );
@@ -1039,7 +1043,7 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
 			// Preserve hue and shadow contrast as the weapon crosses bright light grids.
 			if ( tess.depthRange == DEPTH_RANGE_WEAPON ) {
 				const float peak = MAX( uniform.light.vector[0], MAX( uniform.light.vector[1], uniform.light.vector[2] ) );
-				const float scale = 0.84f / (1.0f + 0.43f * peak);
+				const float scale = 0.84f / (1.0f + 0.66f * peak);
 				VectorScale( uniform.light.vector, scale, uniform.light.vector );
 				VectorScale( uniform.light.color, pStage->localWeaponMaterial ? .69f : .92f, uniform.light.color );
 			}

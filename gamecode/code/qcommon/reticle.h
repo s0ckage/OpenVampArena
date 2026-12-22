@@ -73,7 +73,7 @@ static void Aim_Pack(const float *v,char *code){
     }
     code[AIM_BYTES-1]=0;
 }
-#ifdef AIM_CLIENT
+#if defined(AIM_CLIENT) || defined(AIM_EDITOR)
 static int Aim_Weapon(int weapon,float *values){
     static char previous[AIM_BYTES];
     static float cached[A_COUNT];
@@ -94,7 +94,8 @@ static int Aim_Weapon(int weapon,float *values){
     memcpy(values,cached,sizeof(cached));
     return weapon;
 }
-#else
+#endif
+#ifndef AIM_CLIENT
 static float Aim_Value(int i){
     char value[128];
     trap_Cvar_VariableStringBuffer(aimRules[i].key,value,sizeof(value));

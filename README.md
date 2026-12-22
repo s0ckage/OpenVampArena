@@ -1,4 +1,4 @@
-# OpenVampArena 0.9.9.7
+# OpenVampArena 0.9.9.8
 
 Standalone multiplayer FPS for Windows and Linux. Play Vamp Arena, Classic Arena or Race.
 
@@ -44,7 +44,7 @@ cd ../OVA-Server
 ```
 
 - **Vamp Arena** starts with the commands above. For **Classic Arena**, change `OVA_COMPETITIVE` to `QL_VANILLA`.
-- **Race** uses `.\run-server.cmd race --port 27970` or `./run-server.sh race --port 27970`. For an installed course add `--map NAME`. For generated courses, [install q3map2](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.7/tools/ova/mapgen/RANDOM-MAPS.md) on the host first. Players joining a Race server need no compiler.
+- **Race** uses `.\run-server.cmd race --port 27970` or `./run-server.sh race --port 27970`. For an installed course add `--map NAME`. For generated courses, [install q3map2](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.8/tools/ova/mapgen/RANDOM-MAPS.md) on the host first. Players joining a Race server need no compiler.
 - **Network**. Allow inbound UDP on the chosen port and forward it if behind NAT. The default is `27960`. Players can use `connect HOST:27960` in the console.
 - **Settings**. For additional Arena instances add `+set net_port PORT +set fs_homepath PATH` before `+map`. For Race use `--port PORT --profile PATH`. Give each instance a separate writable profile outside the installation. Put `server.cfg` under `openvamparena/` in the profile and add `+exec server.cfg` before `+map` for Arena. Edit `race/votemaps.cfg` and `vamp-classic/votemaps.cfg` under `openvamparena/` to control voting.
 - **Updates**. Back up profiles, records and replays. Install into a new folder and start with the existing profile.
@@ -75,7 +75,7 @@ Back up profiles, vote lists, rankings, replays and service settings. Keep writa
 
 For servers using these maps, append `--pak00 "PATH/TO/baseq3/pak00.pk3"` to the installer command using your own local copy from Steam App 282440. Keep the resulting `-private-ql` directory beside the server and private. Use `+map campgrounds` in place of `+map slimefac`. Each player selects **Steam** in the launcher and prepares their own installation locally.
 
-[Build instructions](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.7/BUILD.md) | [GPL v2](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.7/COPYING.txt) | [Credits and asset licenses](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.7/THIRD-PARTY.md)
+[Build instructions](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.8/BUILD.md) | [GPL v2](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.8/COPYING.txt) | [Credits and asset licenses](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.8/THIRD-PARTY.md)
 
 [Architecture and release procedure](ARCHITECTURE.md)
 

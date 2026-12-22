@@ -242,6 +242,7 @@ GRAPHICS OPTIONS MENU
 #define ID_REFRESH              111
 #define ID_CONHEIGHT 152
 #define ID_CONOPACITY 153
+#define ID_CONSCALE 154
 
 typedef struct {
 	menuframework_s	menu;
@@ -271,7 +272,7 @@ typedef struct {
 	menulist_s  	allow_extensions;
 	menulist_s  	texturebits;
 	menuslider_s geometry;
-    menuslider_s brightness,screensize,fov,consoleHeight,consoleOpacity;
+    menuslider_s brightness,screensize,fov,consoleHeight,consoleOpacity,consoleScale;
     menuslider_s trailOpacity;
 	menulist_s  	filter;
         menulist_s  	aniso;
@@ -779,6 +780,8 @@ static void GraphicsOptions_Event( void* ptr, int event ) {
     }
     case ID_CONHEIGHT:
         trap_Cvar_SetValue("con_height",s_graphicsoptions.consoleHeight.curvalue/100.0f);break;
+    case ID_CONSCALE:
+        trap_Cvar_SetValue("con_scale",s_graphicsoptions.consoleScale.curvalue/8.0f);break;
     case ID_CONOPACITY:
         trap_Cvar_SetValue("con_opacity",s_graphicsoptions.consoleOpacity.curvalue/100.0f);break;
 	case ID_NETWORK:
@@ -832,7 +835,7 @@ static qboolean OVA_ResolveVideoDefault(menucommon_s *item, float *out) {
         ROW(lowLatency,"r_lowLatency",1), ROW(arenaDisplays,"cg_ovaArenaDisplays",1),
         ROW(trail,"cg_ovaMissileTrail",1),
         ROW(brightness,"r_gamma",10), ROW(screensize,"cg_viewsize",.1f), ROW(fov,"cg_fov",1),
-        ROW(fs,"r_fullscreen",1), ROW(consoleHeight,"con_height",100), ROW(consoleOpacity,"con_opacity",100)
+        ROW(fs,"r_fullscreen",1), ROW(consoleHeight,"con_height",100), ROW(consoleOpacity,"con_opacity",100), ROW(consoleScale,"con_scale",8)
 #undef ROW
     };
     char value[64], alternate[64];
@@ -1436,13 +1439,19 @@ void GraphicsOptions_MenuInit( void )
             items[count++]=&s_graphicsoptions.refresh.generic;items[count++]=&s_graphicsoptions.fs.generic;
             for(i=0;i<3;i++)items[count++]=&sliders[i]->generic;
             sliders[0]=&s_graphicsoptions.consoleHeight;sliders[1]=&s_graphicsoptions.consoleOpacity;
-            for(i=0;i<2;i++) {
+            sliders[2]=&s_graphicsoptions.consoleScale;
+            for(i=0;i<3;i++) {
                 sliders[i]->generic.type=MTYPE_SLIDER;sliders[i]->generic.id=ID_CONHEIGHT+i;
                 sliders[i]->generic.flags=QMF_SMALLFONT|QMF_PULSEIFFOCUS;
                 sliders[i]->generic.callback=GraphicsOptions_Event;
                 sliders[i]->minvalue=i?0:10;sliders[i]->maxvalue=100;
                 sliders[i]->curvalue=Com_Clamp(sliders[i]->minvalue,100,100*trap_Cvar_VariableValue(i?"con_opacity":"con_height"));
                 sliders[i]->generic.name=i?"Console Opacity:":"Console Height:";
+                if(i==2) {
+                    sliders[i]->generic.name="Console Scale:";
+                    sliders[i]->minvalue=9;sliders[i]->maxvalue=64;
+                    sliders[i]->curvalue=Com_Clamp(9,64,8*trap_Cvar_VariableValue("con_scale"));
+                }
                 items[count++]=&sliders[i]->generic;
             }
         } else {

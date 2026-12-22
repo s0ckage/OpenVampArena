@@ -4141,6 +4141,13 @@ static shader_t *FinishShader( void ) {
 	     !stages[0].bundle[0].numImageAnimations && stages[0].bundle[0].image[0] ) {
 		shader.modelSSRReceiver = qtrue;
 	}
+	/* Classify once, independent of skin colour and registration variant. */
+	shader.excludePlayerBloom = !Q_stricmp( shader.name, "ova/player/fullbrightV2" ) ||
+		!Q_stricmp( shader.name, "ova/player/darkToneV2" ) ||
+		!Q_stricmp( shader.name, "ova/player/brightToneV2" ) ||
+		!Q_stricmp( shader.name, "ova/player/contourV2" ) ||
+		!Q_stricmp( shader.name, "ova/player/previewOutline" ) ||
+		!Q_stricmpn( shader.name, "ova/player/qOutline", sizeof("ova/player/qOutline") - 1 );
 #endif
 
 #if 1

@@ -1437,14 +1437,15 @@ static void R_BakeRelief(byte *dst, const byte *y, int w, int h, int player, int
             const int valleyX=l+r-2*y[i], valleyY=u+d-2*y[i];
             const int ridge=MAX(0,MAX(MIN(valleyX,nw+ne+sw+se-2*(u+d)),
                                       MIN(valleyY,nw+ne+sw+se-2*(l+r))));
+            const float noise=.012f*(abs(nw+se-ne-sw)+MIN(abs(valleyX),abs(valleyY)));
             float gain;
-            dx=.0026f*((l-r)+.5f*(nw+sw-ne-se)+SAMPLE(-2,0)-SAMPLE(2,0));
-            dy=.0026f*((u-d)+.5f*(nw+ne-sw-se)+SAMPLE(0,-2)-SAMPLE(0,2));
-            gain=1.f/sqrtf(1.f+2.4f*(dx*dx+dy*dy));
+            dx=.0014f*((l-r)+.5f*(nw+sw-ne-se)+SAMPLE(-2,0)-SAMPLE(2,0));
+            dy=.0014f*((u-d)+.5f*(nw+ne-sw-se)+SAMPLE(0,-2)-SAMPLE(0,2));
+            gain=1.f/sqrtf(1.f+noise*noise+14.f*(dx*dx+dy*dy));
             dx*=gain; dy*=gain;
             /* Bias shallow, continuous grooves below the tile surface.
              * Keep the signed height range small at grazing angles. */
-            cavity=MAX(-12,MIN(23,(local-y[i])/3+MIN(12,ridge/10)));
+            cavity=MAX(-3,MIN(9,(local-y[i])/8+MIN(6,ridge/16)));
         }
         z = 127.f/sqrtf(1.f+dx*dx+dy*dy);
 #undef SAMPLE
@@ -1453,7 +1454,7 @@ static void R_BakeRelief(byte *dst, const byte *y, int w, int h, int player, int
         n[3]=(byte)(128-cavity*2);
         /* Smoothness, metal fraction, occlusion, coverage. A dark albedo
          * alone must not turn into a hole or a polished metal surface. */
-        p[0]=(byte)((metal?106:player?72:40)+y[i]/6-cavity/2);
+        p[0]=(byte)(player ? (metal?106:72)+y[i]/6-cavity/2 : (metal?90:32)+local/10-cavity/2);
         p[1]=metal?22:0;
         p[2]=(byte)(MAX(0,cavity)*(player?1:2));
         p[3]=255;
@@ -1505,7 +1506,7 @@ qboolean R_SurfaceRelief(image_t *src, qboolean player, char *normal, char *pbr)
         key=(key^luma[i])*16777619u;
     }
     ri.Free(pic);
-    Com_sprintf(path,sizeof(path),"cache/materials/v2-%x-%x-%x-%x.bin",key,w,h,player?2:metal);
+    Com_sprintf(path,sizeof(path),"cache/materials/v3-%x-%x-%x-%x.bin",key,w,h,player?2:metal);
     if(ri.FS_ReadRendererCache(path,&cached,bytes)==bytes) {
         maps=(byte*)cached;
         ++tr.reliefHits;

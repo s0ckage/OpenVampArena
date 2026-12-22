@@ -30,17 +30,17 @@ static ovaEffectOption_t ovaEffectOptions[]={
  {"TONEMAPPING:","r_toneMap","Keep bright areas readable without washing out dark areas.",2,0,0,1,1},
  {"AUTO EXPOSURE:","r_autoExposure","Adapt brightness gradually as you move between light and dark areas.",2,0,0,1,1},
  {"NORMAL MAPPING:","r_normalMapping","Use texture detail to make light react to small bumps.",3,1,0,1,1},
- {"SPECULAR MAPPING:","r_specularMapping","Let materials control the strength and color of highlights.",3,1,0,1,1},
+ {"MATERIAL HIGHLIGHTS:","r_specularMapping","Use the material maps for gloss, roughness and reflected light.",3,1,0,1,1},
  {"DIRECTIONAL LIGHTMAPS:","r_deluxeMapping","Use the baked direction of light to shade textured surfaces.",3,1,0,1,1},
  {"PARALLAX:","r_parallaxMapping","Give height-mapped textures apparent depth as you move past them.",3,1,0,1,1},
  {"PARALLAX OFFSET:","r_parallaxMapOffset","Move the apparent height of a surface up or down.",3,1,-10,10,.01f},
  {"PARALLAX SHADOWS:","r_parallaxMapShadows","Add small shadows to the grooves of height-mapped surfaces.",3,1,0,1,1},
- {"PARALLAX DEPTH:","r_baseParallax","Increase or reduce the apparent depth of raised texture details.",3,1,0,10,.01f},
+ {"PARALLAX DEPTH:","r_baseParallax","Increase or reduce the apparent depth of raised texture details.",3,1,0,100,.001f},
  {"PBR:","r_pbr","Use material data to make metal and rough surfaces react to light.",4,1,0,1,1},
  {"MATERIAL OCCLUSION:","r_materialAO","Darken crevices described by a material texture.",4,1,0,1,1},
  {"EMISSIVE MAPPING:","r_emissiveMapping","Let parts of a material remain bright even in shadow.",4,1,0,1,1},
  {"REFLECTION PROBES:","r_cubeMapping","Use nearby environment maps to reflect off shiny materials.",4,1,0,1,1},
- {"SSR:","r_screenSpaceReflections","Reflect visible scene details on reflective surfaces.",4,0,0,1,1},
+ {"SCREEN REFLECTIONS:","r_screenSpaceReflections","Reflect visible scene details on reflective surfaces.",4,0,0,1,1},
  {"SUN RAYS:","r_drawSunRays","Draw shafts of light when the map sun is visible.",4,1,0,1,1},
  {"FAR DOF STRENGTH:","r_depthOfFieldStrength","Adjust distant blur. 50 is standard, 100 doubles the blur radius.",2,0,0,100,1},
  {"MOTION BLUR STRENGTH:","r_motionBlurStrength","Set how much distant detail softens when turning.",2,0,0,100,1},
@@ -281,7 +281,7 @@ static void OVA_EffectsInit(void) {
             o->slider.generic.name = o->name;
             o->slider.generic.x = 380;
             o->slider.generic.flags = QMF_SMALLFONT | QMF_PULSEIFFOCUS;
-            if (i != OVA_PARALLAX_DEPTH) o->slider.generic.flags |= QMF_OVA_PERCENT_BAR;
+            o->slider.generic.flags |= QMF_OVA_PERCENT_BAR;
             o->slider.generic.callback = OVA_EffectChanged;
             continue;
         }
@@ -362,6 +362,8 @@ static qboolean OVA_EffectsApply(void) {
             trap_Cvar_SetValue("r_vkDepthHaze", value == OVA_DISTANCE_HAZE);
             trap_Cvar_SetValue("r_depthHaze", value == OVA_DISTANCE_HAZE);
         } else {
+            if (i == OVA_BLOOM && value && ovaEffectsVulkan)
+                trap_Cvar_SetValue("r_enablePostProcess", 1);
             trap_Cvar_SetValue(o->cvar,(value+o->min)*o->step);
         }
         o->initial=value;

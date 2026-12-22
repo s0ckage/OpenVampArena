@@ -653,8 +653,9 @@ static void RB_RenderDrawSurfList( drawSurf_t *drawSurfs, int numDrawSurfs ) {
 				continue;
 			backEnd.ssrReceiverVisible = receiver;
 		}
-		if ( backEnd.bloomMaskPass && shader != backEnd.bloomMaskOutlineShader &&
-			shader != backEnd.bloomMaskFullbrightShader ) {
+		if ( shader->excludePlayerBloom ) {
+			backEnd.bloomMaskVisible = qtrue;
+		} else if ( backEnd.bloomMaskPass ) {
 			continue;
 		}
 		if ( vk.renderPassIndex == RENDER_PASS_SCREENMAP && !vk.renderingArenaReplay &&
@@ -1464,6 +1465,7 @@ static const void *RB_DrawSurfs( const void *data ) {
 		cmd->viewParms.portalView == PV_NONE && vk.renderPassIndex == RENDER_PASS_MAIN;
 	if ( reportMaterials ) backEnd.materialMapsDrawn = 0;
 	backEnd.ssrReceiverVisible = backEnd.ssrReceiverDrawn = qfalse;
+	backEnd.bloomMaskVisible = qfalse;
 
 #ifdef USE_VBO
 	VBO_UnBind();
@@ -1529,12 +1531,8 @@ static const void *RB_DrawSurfs( const void *data ) {
 #ifdef USE_VULKAN
 	if ( vk.bloomActive && vk.fboActive && vk.bloomBlendStrength != 0.0f && glConfig.stencilBits && !backEnd.doneBloom &&
 		vk.renderPassIndex == RENDER_PASS_MAIN ) {
-		shader_t *outline = R_FindShaderByName( "ova/player/contourV2" );
-		shader_t *fullbright = R_FindShaderByName( "ova/player/fullbrightV2" );
 		if ( r_shadows->integer == 2 ) vk_clear_stencil();
-		backEnd.bloomMaskOutlineShader = outline->defaultShader ? NULL : outline;
-		backEnd.bloomMaskFullbrightShader = fullbright->defaultShader ? NULL : fullbright;
-		if ( backEnd.bloomMaskOutlineShader || backEnd.bloomMaskFullbrightShader ) {
+		if ( backEnd.bloomMaskVisible ) {
 			backEnd.bloomMaskPass = qtrue;
 			RB_RenderDrawSurfList( cmd->drawSurfs, cmd->numDrawSurfs );
 			backEnd.bloomMaskPass = qfalse;

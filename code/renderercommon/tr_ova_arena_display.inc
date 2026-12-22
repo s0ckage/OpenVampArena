@@ -132,7 +132,7 @@ static void R_ArenaInk( const arenaGlyph_t *glyph ) {
 			byte *dest = arenaCanvas[y][x];
 			for ( channel = 0; channel < 3; ++channel ) {
 				dest[channel] = (dest[channel] * (255 - src[3]) +
-					glyph->color[channel] * src[channel] * src[3] / 255 + 127) / 255;
+					(glyph->color[channel] * 3 / 5) * src[channel] * src[3] / 255 + 127) / 255;
 			}
 		}
 	}
@@ -221,7 +221,7 @@ static qhandle_t R_ArenaPageTexture( qboolean *portraitDrawn ) {
 	if ( !R_ArenaAxes(u, v) ) return 0;
 	if ( !arenaAtlasAttempted ) {
 		arenaAtlasAttempted = qtrue;
-		arenaAtlas = R_OVAArenaReadImage( "gfx/openvamparena/ui/ova_display_v2", &arenaAtlasWidth, &arenaAtlasHeight );
+		arenaAtlas = R_OVAArenaReadImage( "gfx/openvamparena/ui/ova_board", &arenaAtlasWidth, &arenaAtlasHeight );
 	}
 	if ( !arenaAtlas || arenaAtlasWidth < 1 || arenaAtlasHeight < 1 ) return 0;
 	key.model = arenaPage.portrait.hModel;

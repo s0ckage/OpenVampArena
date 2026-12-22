@@ -152,6 +152,10 @@ static int OVA_OptionButtonDirection(menucommon_s *item) {
 }
 
 static float OVA_SliderTrackLeft(const menucommon_s *item) {
+    /* Reserve space for desktop dimensions and refresh rate, including
+     * the handle margin. Hit testing shares these coordinates. */
+    if (item->name && (!Q_stricmp(item->name,"Resolution:") ||
+        !Q_stricmp(item->name,"Refresh rate:"))) return item->right - 222;
     return item->right - 184;
 }
 
@@ -183,6 +187,7 @@ static float OVA_SliderUnits(const menuslider_s *s,float *offset,const char **su
     if (strstr(name,"Volume") || strstr(name,"volume")) {*suffix="%";return s->maxvalue==20?5:10;}
     if (strstr(name,"Opacity") || strstr(name,"opacity") || strstr(name,"Console Height"))*suffix="%";
     if (strstr(name,"Screen Size") || strstr(name,"Screen size")) {*suffix="%";return 10;}
+    if (!Q_stricmp(name,"Console Scale:"))return .125f;
     if (strstr(name,"Brightness") || strstr(name,"brightness"))return .1f;
     return 1;
 }
@@ -198,6 +203,7 @@ static void OVA_MenuSliderValue(menuslider_s *s,float *color) {
     const float fraction = span > 0 ? (s->curvalue - s->minvalue) / span : 0;
     if ((s->generic.flags & QMF_OVA_FPS_BAR) && s->curvalue == OVA_FPS_SLIDER_MAX)
         Q_strncpyz(text,"Unlimited",sizeof(text));
+    else if (unit==.125f) Com_sprintf(text,sizeof(text),"%.3f",value);
     else if (!(s->generic.flags & QMF_OVA_PERCENT_BAR) && (unit<1 || s->minvalue!=floor(s->minvalue)))
         Com_sprintf(text,sizeof(text),"%.2f%s",value,suffix);
     else

@@ -82,6 +82,38 @@ class Assets:
             self.mount(root/'baseqz/pak01.pk3','')
         if ql:
             self.mount(ql/'baseq3/pak00.pk3','ql/')
+    def weapon_materials(self,game):
+        # Only accept local weapon meshes and companion maps. Keep scripts
+        # and albedo on the selected provider, even in a partial cache.
+        if self.ova:
+            if os.name=='nt':
+                cache=Path(os.environ['APPDATA'])/'OpenVampArena/Cache/QuakeLive'
+            else:
+                cache=Path(os.environ.get('XDG_CACHE_HOME') or Path.home()/'.cache')/'openvamparena/quake-live'
+            package=cache/'weapons-materials-v1.pk3'
+            match=r'ova/ql/materials/wmat/([a-z0-9_]+/[a-z0-9_]+)_(n|p|a|s)\.tga'
+        else:
+            package=game/'oq_private_weapons.pk3'
+            match=r'oqwm/([a-z0-9_]+/[a-z0-9_]+)\.(n|m)\.png'
+        mesh=cache/'weapons-lod3.pk3' if self.ova else package
+        path='ova/ql/models/weapons2/' if self.ova else 'oqhq/'
+        for archive in dict.fromkeys((package,mesh)):
+            if archive.is_symlink() or not archive.is_file():continue
+            try:
+                with zipfile.ZipFile(archive) as z:
+                    for item in z.infolist():
+                        if item.file_size>8*1024**2:continue
+                        name=item.filename.lower()
+                        m=re.fullmatch(match,name)
+                        if m and archive==package and item.file_size<=2*1024**2:
+                            self.index['wmat/'+m[1]+'.'+m[2]]=(archive,item.filename)
+                        elif archive==mesh and name.startswith(path):
+                            model=name[len(path):]
+                            if re.fullmatch(r'[a-z0-9_]+/[a-z0-9_]+_hq\.md3',model):
+                                self.index['ql/models/weapons2/'+model]=(archive,item.filename)
+            except (OSError,zipfile.BadZipFile):
+                continue  # A not-yet-built cache can use the diffuse fallback.
+
     def mount(self,pk,prefix):
         if not pk.is_file():return
         st=pk.stat()
@@ -252,10 +284,16 @@ def part(assets,path,skin='',pose='',parent=None):
 
 
 def weapon_parts(assets,path,parent=None):
-    chunks,tags=part(assets,path,parent=parent)
+    def geometry(name,transform):
+        high=name[:-4]+'_hq.md3'
+        if high in assets.index:
+            try:return part(assets,high,parent=transform)
+            except (ValueError,OSError,KeyError,struct.error,zipfile.BadZipFile):pass
+        return part(assets,name,parent=transform)
+    chunks,tags=geometry(path,parent)
     barrel=path[:-4]+'_barrel.md3'
     if 'tag_barrel' in tags and barrel in assets.index:
-        chunks+=part(assets,barrel,parent=tags['tag_barrel'])[0]
+        chunks+=geometry(barrel,tags['tag_barrel'])[0]
     return chunks
 
 
@@ -434,17 +472,29 @@ void main(){
     vec3 x=cross(py,n),y=cross(n,px);
     vec3 t=x*tx.x+y*ty.x,b=x*tx.y+y*ty.y;
     float inv=inversesqrt(max(1e-15,max(dot(t,t),dot(b,b))));
-    vec4 m=texture2D(detail,uv,-3.0);
-    n=normalize(n+((m.r-.5)*t+(m.g-.5)*b)*1.15*inv);
-    vec3 c=texture2D(albedo,uv,-3.0).rgb;
+    vec4 m=texture2D(detail,uv,-.35);
+    vec2 slope=(m.rg-vec2(128./255.))*2.;
+    n=normalize(n+(slope.x*t+slope.y*b)*1.55*inv);
+    vec3 c=texture2D(albedo,uv,-.35).rgb;
     vec3 r=reflect(vec3(0,0,-1),n);
-    float rough=clamp(m.b,.22,.95);
-    float strip=1.-smoothstep(.025,.07+rough*.47,abs(r.y-.55+.2*r.x));
-    float rim=pow(max(0.,dot(r,normalize(vec3(-.85,.05,.45)))),9.+30.*(1.-rough));
-    float fresnel=pow(1.-abs(n.z),3.);
-    vec3 reflected=(vec3(.83,.9,1.)*strip+vec3(1.,.86,.68)*rim)*(.36+.64*m.a)*(1.-.63*rough);
-    vec3 lit=c*(.56+.52*max(dot(n,normalize(vec3(-.4,.72,.6))),0.));
-    gl_FragColor=vec4(lit+reflected*(.53+.32*fresnel)+.065*fresnel,1.);
+    float variance=dot(dFdx(n),dFdx(n))+dot(dFdy(n),dFdy(n));
+    float rough=clamp(sqrt(m.b*m.b+.16*variance),.28,.94);
+    float grazing=pow(1.-clamp(abs(n.z),0.,1.),4.);
+    // Soft studio panels with a wider, dimmer response on rough surfaces.
+    float width=.05+.40*rough*rough;
+    vec3 key=normalize(vec3(-.32,.74,.6));
+    vec3 side=normalize(vec3(.91,.22,.34));
+    float top=exp(-pow(abs(dot(r-key,vec3(.1,.7,-.8))),2.)/(width*width)
+                  -dot(r-key,r-key)*1.9);
+    float edge=exp((dot(r,side)-1.)*(5.+2.8/width));
+    float fill=exp((dot(r,normalize(vec3(-.87,-.14,.47)))-1.)*6.);
+    vec3 spec=vec3(.89,.95,1.)*top+vec3(1.,.83,.65)*edge*.91+vec3(.61,.76,1.)*fill*.62;
+    vec3 tint=mix(vec3(1.),.32+.9*c,m.a);
+    float shine=(.22+.74*m.a+.36*grazing)*(1.-.76*rough);
+    vec3 lit=c*(.57+.57*max(dot(n,key),0.)+.15*max(dot(n,side),0.));
+    vec3 result=lit+tint*shine*spec+.058*grazing;
+    vec3 peak=max(result-.82,vec3(0.));
+    gl_FragColor=vec4(result-peak+peak/(1.+peak/.18),1.);
 }""")]:
                 shader=fn('CreateShader',I,I)(kind)
                 fn('ShaderSource',None,I,I,P,P)(shader,1,ct.byref(S(code)),None)
@@ -470,10 +520,35 @@ void main(){
         from PIL import Image,ImageFilter,ImageChops
         from io import BytesIO
         stem=re.sub(r'(_albedo|_baked)$','',tex.info.get('source',''))
+        if stem.startswith('ql/models/weapons2/'):
+            base='wmat/'+stem[len('ql/models/weapons2/'):]
+            def channel(suffix):
+                with Image.open(BytesIO(assets.data(base+'.'+suffix))) as image:
+                    if image.width>1024 or image.height>1024:raise ValueError('Material dimensions')
+                    return image.convert('RGBA')
+            try:
+                normals=channel('n')
+                if assets.ova:
+                    packed=channel('p')
+                    rough=ImageChops.invert(packed.getchannel('R'))
+                    metal=packed.getchannel('G')
+                    ao=channel('a').getchannel('R')
+                else:
+                    packed=channel('m')
+                    ao,rough,metal,_=packed.split()
+                # Keep the original resolution even for a 32px base texture.
+                return Image.merge('RGBA',(normals.getchannel('R'),normals.getchannel('G'),
+                                          rough,ImageChops.multiply(metal,ao)))
+            except (KeyError,OSError,ValueError,zipfile.BadZipFile):
+                pass
         def companion(*suffixes):
             for suffix in suffixes:
                 for ext in ('.tga','.png','.jpg','.dds'):
                     key=stem+suffix+ext
+                    if stem.endswith('/albedo') and key not in assets.index:
+                        key=stem[:-6]+suffix[1:]+ext
+                    if stem.startswith('models/ova/weapons/') and key not in assets.index:
+                        key=key.replace('models/ova/weapons/','models/ova/hq/',1)
                     if key not in assets.index:continue
                     with Image.open(BytesIO(assets.data(key))) as src:
                         if src.width*src.height<=16777216:return src.convert('RGB').resize(tex.size)
@@ -481,6 +556,10 @@ void main(){
         normal=companion('_normal','_n','_local')
         spec=companion('_specular','_spec','_s')
         rough=companion('_roughness','_rough','_r')
+        packed=companion('_pbr')
+        if packed:
+            rough=ImageChops.invert(packed.getchannel('R'))
+            spec=packed.getchannel('G')
         def slope(x,y):
             return ImageChops.subtract(ImageChops.offset(base,x,y),ImageChops.offset(base,-x,-y),1.25,128)
         return Image.merge('RGBA',(
@@ -498,8 +577,9 @@ void main(){
         self.plasma={}
         self.missing=set()
         mid,r,h=shape(body or gun)
-        # Fit the largest model at all angles, including the inclined view.
-        rx,rz=limits
+        # Keep a consistent scale between players. Give a single rotating
+        # weapon its own bounds so the material detail remains visible.
+        rx,rz=limits if body else (r,h)
         if body:rx=max(rx,42.0)
         span=max(rx, (rz+rx*.18)*self.w/self.h)*1.16
         self.MatrixMode(0x1701)
@@ -550,7 +630,7 @@ void main(){
                             self.details[ident.value]=extra.value
                             self.BindTexture(3553,extra.value)
                             packed=self.detail_map(assets,tex)
-                            self.TexImage2D(3553,0,6408,tex.width,tex.height,0,6408,5121,packed.tobytes())
+                            self.TexImage2D(3553,0,6408,packed.width,packed.height,0,6408,5121,packed.tobytes())
                             self.Mipmap(3553)
                             self.TexParameteri(3553,10241,9987)
                     else:self.missing.add(key)
@@ -1786,8 +1866,11 @@ def scene_picture(root,game,ql,ova,preset,renderer,profile,receipt=None,pending=
         if not number(data.get('cg_drawgun','1'),9):data['cg_drawgun']='1'
         (base/('ova-profile.cfg' if ova else 'qzconfig.cfg')).write_text(
             ''.join(f'seta {k} "{v}"\n' for k,v in data.items()),encoding='ascii')
+        # Evaluate Cinema's depth and texture filters at full HD before fitting the window.
+        cinema=preset=='Cinema'
+        width,height=(1920,1080) if cinema else (960,540)
         settings=dict(fs_basepath=root,fs_homepath=home,cl_renderer=renderer,net_enabled=0,
-                      s_initsound=0,r_fullscreen=0,r_mode=-1,r_customwidth=960,r_customheight=540,
+                      s_initsound=0,r_fullscreen=0,r_mode=-1,r_customwidth=width,r_customheight=height,
                       in_mouse=0,com_maxfps=85,com_maxfpsUnfocused=85,com_maxfpsMinimized=85,
                       cg_draw2D=1,name='Preview')
         settings[prefix+'_launcherQuality']='!'+preset.lower()
@@ -1800,7 +1883,8 @@ def scene_picture(root,game,ql,ova,preset,renderer,profile,receipt=None,pending=
                     raise ValueError('Finish preparing Quake Live assets in the launcher and reopen the preview.')
                 settings.update(fs_qlPath=ql,ova_qlAppearanceInitialized=1,ova_launcherQLReady=receipt)
         else:
-            settings['fs_steampath']=ql
+            # OQ keeps windowed dimensions independent from fullscreen modes.
+            settings.update(fs_steampath=ql,r_windowedMode=-1,r_windowedWidth=width,r_windowedHeight=height)
             # Reuse only local, validated weapon materials. Never import
             # the live user profile or personal scripts into the sandbox.
             import shutil
@@ -1829,7 +1913,7 @@ def scene_picture(root,game,ql,ova,preset,renderer,profile,receipt=None,pending=
         # Fixed angle and position for side-by-side comparisons of presets.
         args+=['+setviewpos']+(['-992','192','284','360'] if ql else ['-488','-880','440','75'])
         args+=['+give','weapons','+wait','12','+weapon','3','+wait','85']
-        args+=['+screenshotJPEG','preset','+wait','12','+quit']
+        args+=['+screenshot' if cinema else '+screenshotJPEG','preset','+wait','12','+quit']
         env=dict(os.environ)
         if not ova:
             # SDL creates a hidden window for a nonempty value. A zero
@@ -1839,7 +1923,10 @@ def scene_picture(root,game,ql,ova,preset,renderer,profile,receipt=None,pending=
         run_scene(args,env,ova)
         images=list(base.glob('screenshots/preset.*'))
         if len(images)!=1:raise ValueError('The renderer did not capture a map image. Try another renderer.')
-        with Image.open(images[0]) as image:return image.convert('RGB')
+        with Image.open(images[0]) as image:
+            picture=image.convert('RGB')
+        if cinema:picture.thumbnail((960,540),Image.Resampling.LANCZOS)
+        return picture
 
 
 
@@ -2662,7 +2749,9 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
     if page!='hud':win.geometry('%dx%d'%(width,height))
     if page in ('player','weapons') or (page=='hud' and not ova):
         win.update_idletasks()
-        try:assets=Assets(root,ql,ova)
+        try:
+            assets=Assets(root,ql,ova)
+            if ql and page in ('weapons','player'):assets.weapon_materials(game)
         except Exception:
             win.destroy()
             raise
@@ -3588,6 +3677,19 @@ if __name__=='__main__':
     from tkinter import messagebox
     app=tk.Tk()
     app.withdraw()
+    if os.name=='nt':
+        # A default on a withdrawn Tk root can leave the stock icon on a
+        # child HWND. Set it explicitly once each editor window is mapped.
+        icon=str(Path(base)/'OpenVampArena.exe')
+        def set_window_icon(event):
+            window=event.widget
+            if isinstance(window,tk.Toplevel) and not getattr(window,'ova_icon_set',False):
+                try:
+                    window.iconbitmap(icon)
+                    window.ova_icon_set=True
+                except tk.TclError:
+                    pass
+        app.bind_class('Toplevel','<Map>',set_window_icon,add='+')
     try:result=show(app,page,Path(base),Path(folder),Path(provider[0]) if provider else None,True,profile=profile,preset=preset,renderer=renderer,
              receipt=provider[1] if len(provider)==2 else None,language=language)
     except Exception as error:

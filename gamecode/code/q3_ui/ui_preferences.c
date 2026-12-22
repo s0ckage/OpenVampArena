@@ -194,6 +194,7 @@ static void Preferences_SetMenuItems( void ) {
 
 /* Keep the original control order, values and immediate callbacks. Only the
  * visible window changes; inactive health-color sliders remain inactive. */
+#define AIM_EDITOR
 #define AIM_ARCHIVE CVAR_ARCHIVE
 #define AIM_WHITE uis.whiteShader
 #include "../qcommon/reticle.h"
@@ -212,16 +213,26 @@ static const aimRow aimRows[]={
     {A_EdgeRed,"Outline red"},{A_EdgeGreen,"Outline green"},{A_EdgeBlue,"Outline blue"}
 };
 static const char *aimSwitch[]={"Off","On",NULL};
-static const char *aimWeapons[]={"Select","Gauntlet","Machine Gun","Shotgun","Grenade Launcher","Rocket Launcher","Lightning Gun","Railgun","Plasma Gun","BFG","Grapple","Nailgun","Proximity Launcher","Chaingun",NULL};
+static const char *aimWeapons[]={"Global","Gauntlet","Machine Gun","Shotgun","Grenade Launcher","Rocket Launcher","Lightning Gun","Railgun","Plasma Gun","BFG","Grapple","Nailgun","Proximity Launcher","Chaingun",NULL};
 static menuslider_s aimSliders[A_COUNT];
 static menulist_s aimChoices[A_COUNT+2];
 static menuaction_s aimCommit[2];
-static char aimStatus[64];
+static float aimEdit[A_COUNT];
+static int aimOwn;
+static void Preferences_ReadAim(void) {
+    int i;
+    aimOwn=Aim_Weapon(aimChoices[A_COUNT].curvalue,aimEdit);
+    for(i=0;i<A_COUNT;i++){
+        if(!aimOwn)aimEdit[i]=Aim_Value(i);
+        if(aimRules[i].hi==1 && aimRules[i].factor==1)aimChoices[i].curvalue=(int)aimEdit[i];
+        else aimSliders[i].curvalue=aimEdit[i]*aimRules[i].factor;
+    }
+}
 
 static int Preferences_ControlCategory(menucommon_s *item) {
     if(item->id>=AIM_CTRL && item->id<=AIM_CLEAR){
         int id=item->id-AIM_CTRL;
-        if(id<A_COUNT && Aim_Value(A_Pattern) && (id==A_T || id==A_Thickness ||
+        if(id<A_COUNT && aimEdit[A_Pattern] && (id==A_T || id==A_Thickness ||
             id==A_Length || id==A_Gap || id==A_OutlineThickness ||
             (id>=A_Dot && id<=A_DotAlpha)))return 4;
         return 0;
@@ -254,7 +265,13 @@ static void Preferences_UpdatePage(void) {
         item->left=group?OVA_UI_CONTENT_LEFT:227;item->right=OVA_UI_RIGHT;
         item->x=item->type==MTYPE_ACTION ? item->left+4 : (int)UI_OVAOptionArrowX(item,-1);
         if(Preferences_ControlCategory(item)!=group)item->flags|=QMF_HIDDEN|QMF_INACTIVE;
-        else rows[count++]=item;
+        else if(item->id==AIM_SAVE-1) {
+            int n;
+            for(n=count;n>0;n--)rows[n]=rows[n-1];
+            rows[0]=item;count++;
+        } else if((item->id==AIM_SAVE || item->id==AIM_CLEAR) && !aimChoices[A_COUNT].curvalue) {
+            item->flags|=QMF_HIDDEN|QMF_INACTIVE;
+        } else rows[count++]=item;
     }
     for(i=0;i<4;i++) {
         s_preferences.sections[i].generic.flags&=~QMF_HIGHLIGHT;
@@ -323,7 +340,7 @@ static void Preferences_MenuDraw(void) {
         const menucommon_s *item=Menu_ItemAtCursor(&s_preferences.menu);
         int i;
         if(item && item->id>=AIM_CTRL && item->id<AIM_CTRL+A_COUNT){
-            UI_OVADrawSettingHelp(item,"Adjust the live preview. Local PNG uses the launcher template.",aimRules[item->id-AIM_CTRL].key,NULL);
+            UI_OVADrawSettingHelp(item,aimChoices[A_COUNT].curvalue?"Changes apply to this weapon only.":"Global applies to weapons without an override.",aimRules[item->id-AIM_CTRL].key,NULL);
             return;
         }
         for(i=0;i<4;i++)if(item==&s_preferences.effectOpacity[i].generic) {
@@ -355,24 +372,29 @@ static void Preferences_Event( void* ptr, int notification ) {
 		return;
 	}
 
-    if(id==AIM_SAVE-1){aimStatus[0]=0;return;}
-    if(id==AIM_SAVE || id==AIM_CLEAR){
+    if(id>=AIM_SAVE-1 && id<=AIM_CLEAR){
         int w=aimChoices[A_COUNT].curvalue;
-        if(w){
-            Aim_Assign(w,id==AIM_CLEAR);
-            Com_sprintf(aimStatus,sizeof(aimStatus),"%s: %s",aimWeapons[w],id==AIM_SAVE?"Saved":"Global");
-        }else Q_strncpyz(aimStatus,"Choose a weapon",sizeof(aimStatus));
+        if(w && id!=AIM_SAVE-1)Aim_Assign(w,id==AIM_CLEAR);
+        Preferences_ReadAim();
+        Preferences_UpdatePage();
         return;
     }
     if(id>=AIM_CTRL && id<AIM_CTRL+A_COUNT){
-        int k=id-AIM_CTRL;
+        int w=aimChoices[A_COUNT].curvalue, k=id-AIM_CTRL;
+        int enabled=k>=A_EdgeRed?A_Outline:A_Draw;
         float value=((menucommon_s*)ptr)->type==MTYPE_SLIDER?aimSliders[k].curvalue/aimRules[k].factor:aimChoices[k].curvalue;
-        trap_Cvar_SetValue(aimRules[k].key,value);
-        if(k>=A_EdgeRed){
-            trap_Cvar_Set("cg_crosshairOutline","1");aimChoices[A_Outline].curvalue=1;
-        }else if(k>=A_Red){
-            trap_Cvar_Set("cg_drawCrosshair","1");aimChoices[A_Draw].curvalue=1;
+        aimEdit[k]=Aim_Limit(k,value);
+        if(k>=A_Red)aimEdit[enabled]=1;
+        if(w){
+            char packed[AIM_BYTES];
+            if(!aimOwn)Aim_Assign(w,0);
+            Aim_Pack(aimEdit,packed);
+            trap_Cvar_Set(va("cg_aimProfile%d",w),packed);
+        }else{
+            trap_Cvar_SetValue(aimRules[k].key,aimEdit[k]);
+            if(k>=A_Red)trap_Cvar_SetValue(aimRules[enabled].key,1);
         }
+        Preferences_ReadAim();
         if(k==A_Pattern)Preferences_UpdatePage();
         return;
     }
@@ -555,13 +577,14 @@ Preferences_DrawCrosshairPreview
 */
 static void Preferences_DrawCrosshairPreview(void) {
         vec4_t color4;
-        color4[0]=Aim_Value(A_Red);color4[1]=Aim_Value(A_Green);color4[2]=Aim_Value(A_Blue);
+        color4[0]=aimEdit[A_Red];color4[1]=aimEdit[A_Green];color4[2]=aimEdit[A_Blue];
         color4[3]=1;
         {
             vec4_t panel={.24f,.27f,.31f,1};
             UI_FillRect(OVA_UI_CONTENT_LEFT,174,161,216,panel);
             UI_DrawString(133,184,"PREVIEW",UI_CENTER|UI_SMALLFONT,text_color_disabled);
-            if(*aimStatus)UI_DrawString(133,342,aimStatus,UI_CENTER|UI_SMALLFONT,text_color_normal);
+            UI_DrawString(133,210,aimWeapons[aimChoices[A_COUNT].curvalue],UI_CENTER|UI_SMALLFONT,text_color_normal);
+            UI_DrawString(133,342,aimOwn?"Weapon override":aimChoices[A_COUNT].curvalue?"Uses global":"Default for all",UI_CENTER|UI_SMALLFONT,text_color_normal);
             UI_DrawString(133,370,"PIXELS 1:1",UI_CENTER|UI_SMALLFONT,text_color_normal);
         }
         trap_R_SetColor(color4);
@@ -569,8 +592,8 @@ static void Preferences_DrawCrosshairPreview(void) {
         float px=133*uis.xscale+uis.bias,py=285*uis.yscale;
         float v[A_COUNT];
         int i;
-        for(i=0;i<A_COUNT;i++)v[i]=Aim_Value(i);
-        Aim_Draw(v,0,px,py,1,color4);
+        for(i=0;i<A_COUNT;i++)v[i]=aimEdit[i];
+        Aim_Draw(v,aimOwn,px,py,1,color4);
     }
     trap_R_SetColor(NULL);
 }
@@ -779,7 +802,6 @@ static void Preferences_MenuInit( void ) {
     s_preferences.firstControl=s_preferences.menu.nitems;
     memset(aimChoices,0,sizeof(aimChoices));
     memset(aimSliders,0,sizeof(aimSliders));
-    aimStatus[0]=0;
     for(i=0;i<(int)(sizeof(aimRows)/sizeof(aimRows[0]))+1;i++){
         int action=i>=(int)(sizeof(aimRows)/sizeof(aimRows[0]));
         int id=action?A_COUNT+i-(int)(sizeof(aimRows)/sizeof(aimRows[0])):aimRows[i].id;
@@ -788,7 +810,7 @@ static void Preferences_MenuInit( void ) {
         menucommon_s *item=pick?&aimChoices[id].generic:&aimSliders[id].generic;
         if(!action)UI_SetDefaultCvar(r->key,r->initial);
         item->type=pick?MTYPE_SPINCONTROL:MTYPE_SLIDER;
-        item->name=action?"Weapon slot":aimRows[i].title;
+        item->name=action?"Edit crosshair for":aimRows[i].title;
         item->flags=QMF_PULSEIFFOCUS|QMF_SMALLFONT;
         item->callback=Preferences_Event;
         item->id=action?AIM_SAVE-1:AIM_CTRL+id;
@@ -802,11 +824,12 @@ static void Preferences_MenuInit( void ) {
         }
         Menu_AddItem(&s_preferences.menu,item);
     }
+    Preferences_ReadAim();
     memset(aimCommit,0,sizeof(aimCommit));
     for(i=0;i<2;i++){
         menucommon_s *item=&aimCommit[i].generic;
         item->type=MTYPE_ACTION;item->flags=QMF_PULSEIFFOCUS|QMF_SMALLFONT;
-        item->name=i?"Use global for selected weapon":"Save for selected weapon";
+        item->name=i?"Remove override and use global":"Copy global to this weapon";
         item->callback=Preferences_Event;item->id=AIM_SAVE+i;
         Menu_AddItem(&s_preferences.menu,item);
     }

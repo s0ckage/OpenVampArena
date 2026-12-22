@@ -19,9 +19,18 @@ static void OVA_RailWeaponColor(refEntity_t *gun,centity_t *cent,playerState_t *
     int i;
     memset(gun->shaderRGBA,255,sizeof(gun->shaderRGBA));
     if(weapon!=WP_RAILGUN)return;
-    OVA_OwnerColor(cent->currentState.clientNum,gun->shaderRGBA);
+    /* The OVA side strip already contains the green emitter colour.
+     * Only the colour-neutral QL rail skin needs the owner tint. */
+    if(!cg_weapons[weapon].ovaWeaponModel)
+        OVA_OwnerColor(cent->currentState.clientNum,gun->shaderRGBA);
     reload=(float)((cgs.ratFlags&RAT_FASTWEAPONS)?RAIL_RELOAD_FAST:RAIL_RELOAD_REGULAR);
     if(ps || cent->currentState.clientNum==cg.predictedPlayerState.clientNum) {
+        int persist=cg.predictedPlayerState.stats[STAT_PERSISTANT_POWERUP];
+        if(persist>0 && persist<bg_numItems && bg_itemlist[persist].giTag==PW_SCOUT)
+            reload=(int)(reload/1.5f);
+        else if((persist>0 && persist<bg_numItems && bg_itemlist[persist].giTag==PW_AMMOREGEN) ||
+                cg.predictedPlayerState.powerups[PW_HASTE]>cg.time)
+            reload=(int)(reload/1.3f);
         if(cg.predictedPlayerState.weapon==WP_RAILGUN &&
             cg.predictedPlayerState.weaponstate==WEAPON_FIRING)
             remaining=(float)cg.predictedPlayerState.weaponTime;

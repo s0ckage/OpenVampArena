@@ -288,6 +288,10 @@ static void OVA_PlayerEvent(void *ptr, int event) {
     if(id==OVA_OUTLINE_PAGE){OVA_OutlinePage(!ovaPlayers.showingOutlines);return;}
     if(id>=OVA_OUTLINE_FIRST && id<OVA_OUTLINE_FIRST+OVA_OUTLINE_COUNT) {
         int index=id-OVA_OUTLINE_FIRST;
+        if (index%3==2 && !ovaPlayers.outlines[index-2].curvalue) {
+            ovaPlayers.outlines[index].curvalue=trap_Cvar_VariableValue(ovaOutlineCvars[index])!=0;
+            return;
+        }
         selected=ovaPlayers.outlines[index].curvalue;
         if(index%3==1)trap_Cvar_Set(ovaOutlineCvars[index],ovaColorValues[selected]);
         else trap_Cvar_SetValue(ovaOutlineCvars[index],selected);
@@ -412,6 +416,10 @@ static void OVA_PlayerChoiceDraw(void *ptr) {
     if(s->curvalue<0 || s->curvalue>=s->numitems)return;
     if(id==0 || id==2 || id==4)value=ovaPlayers.display[s->curvalue];
     else value=s->itemnames[s->curvalue];
+    if (id>=OVA_OUTLINE_FIRST && id<OVA_OUTLINE_FIRST+OVA_OUTLINE_COUNT &&
+        (id-OVA_OUTLINE_FIRST)%3==2 && !ovaPlayers.outlines[id-OVA_OUTLINE_FIRST-2].curvalue) {
+        value="OFF";enabled=qfalse;color=text_color_disabled;
+    }
     colorChoice=OVA_PlayerColorLabel(id,swatch,valueLabel,sizeof(valueLabel));
     if(colorChoice)value=valueLabel;
     UI_MenuOptionText(s->generic.name,label,sizeof(label));
@@ -567,7 +575,7 @@ static void OVA_PlayerDraw(void) {
     item=Menu_ItemAtCursor(&ovaPlayers.menu);
     if(item && item->id>=OVA_OUTLINE_FIRST && item->id<OVA_OUTLINE_FIRST+OVA_OUTLINE_COUNT) {
         int index=item->id-OVA_OUTLINE_FIRST;
-        const char *caption=index%3==0?"Choose the outline width.":index%3==1?"Select the color swatch to edit RGB.":"Add a dark outer rim.";
+        const char *caption=index%3==0?"Choose the outline width.":index%3==1?"Select the color swatch to edit RGB.":"Add a dark outer edge when this outline is on.";
         UI_OVADrawSettingHelp(item,caption,ovaOutlineCvars[index],index%3==0?"off / thin / medium / thick":index%3==1?"palette / RGB":"off / on");
     } else if(item && item->id>=100 && item->id<109)
         UI_OVADrawSettingHelp(item,"Choose a color for this part of the model.",ovaBodyCvars[(item->id-100)/3][(item->id-100)%3],"inherit / palette / RGB");
@@ -672,7 +680,7 @@ static void OVA_BuildPlayerSettings(void) {
     ovaPlayers.record.string="MVP SHOWCASE";ovaPlayers.record.style=UI_CENTER|UI_SMALLFONT;ovaPlayers.record.color=color_white;
     Menu_AddItem(&ovaPlayers.menu,&ovaPlayers.record);
     {
-        static const char *labels[]={"Player:","Color:","Rim:","Weapon:","Color:","Rim:"};
+        static const char *labels[]={"Player outline:","Color:","Dark edge:","Weapon outline:","Color:","Dark edge:"};
         static const char *levels[]={"OFF","THIN","MEDIUM","THICK",NULL};
         static const char *toggle[]={"OFF","ON",NULL};
         for(i=0;i<OVA_OUTLINE_COUNT;i++) {

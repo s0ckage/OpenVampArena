@@ -41,7 +41,7 @@
 #endif
 
 #define MAX_OSPATH 1024
-#define VERSION "0.9.9.7"
+#define VERSION "0.9.9.8"
 typedef int qboolean;
 enum { qfalse, qtrue };
 #define Q_stricmp strcasecmp

@@ -28,11 +28,12 @@ void main() {
 	float soft = clamp(level - threshold + knee, 0.0, 2.0 * knee);
 	float excess = max(level - threshold, soft * soft / (4.0 * knee));
 	float emitter = smoothstep(max(0.0, threshold - knee), threshold + knee * 0.55, level);
-	float glow = max(0.90 * emitter, min(1.0, 1.6 * excess / max(level, 0.001)));
+	// Let near-white diffuse surfaces cross the knee without a full halo.
+    float glow = min(1.0, 0.28 * emitter + 1.3 * excess / max(level, 0.001));
 	if (base_modulate == 1)
 		base *= base;
 	else if (base_modulate != 0)
 		base *= luminance;
 	float peak = max(base.r, max(base.g, base.b));
-	out_color = vec4(base * (glow / (1.0 + 0.10 * max(0.0, peak - 1.0))), glow);
+	out_color = vec4(base * (glow / (1.0 + 0.38 * max(0.0, peak - 1.0))), glow);
 }

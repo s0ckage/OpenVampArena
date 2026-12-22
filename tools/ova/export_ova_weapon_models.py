@@ -84,6 +84,8 @@ def material_input(material):
 def weapon_shader(material, stem):
     shader = f'{ROOT}/{stem}_{material_name(material)}'
     shading = 'identity' if material_input(material)[3] else 'lightingDiffuse'
+    if shader == f'{ROOT}/railgun_cyan_emitter':
+        shading = 'entity'  # cgame supplies the current recharge level
     texture = f'{ROOT}/{stem}_baked.tga'
     if stem == 'machinegun' and bpy.context.scene.get('ova_machinegun_front') and shading == 'lightingDiffuse':
         stages = [

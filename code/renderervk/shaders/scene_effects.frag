@@ -73,6 +73,12 @@ float skyVisibility(vec2 uv) {
 float spatialPhase() {
     return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
 }
+// The screen-space edge of a roof should roll off over a few pixels.
+float skyRim(vec2 uv, vec2 texel) {
+    vec2 d = texel * 2.5;
+    return .25 * (skyVisibility(uv+d) + skyVisibility(uv-d) +
+                  skyVisibility(uv+vec2(d.x,-d.y)) + skyVisibility(uv+vec2(-d.x,d.y)));
+}
 float sunShaftVisibility(vec2 uv, vec2 ray) {
     float sum = 0.0, jitter = spatialPhase();
     for(int i=0; i<16; ++i) {
@@ -344,6 +350,15 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 		// establish an interval for a hit behind its silhouette.
 		if (scene < 32.0)
 			break;
+		// A pickup between the eye and a receding floor ray is not a
+		// receiver. Step past a short silhouette, then require a fresh
+		// visible interval before accepting any background intersection.
+		if (floorResponse > 0.5 && ray.z > 0.0 && scene + 2.0 < depth) {
+			inFront = false;
+			if (++occludedProbes > 4)
+				break;
+			continue;
+		}
 		if (point.z < scene) {
 			inFront = true;
 			occludedProbes = 0;
@@ -382,8 +397,13 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 			return base;
 		float thickness = min(12.0, 2.0 + scene * 0.012 + min(stepSpan * 0.035, 1.25));
 		float crossing = 1.0 - smoothstep(thickness * 0.30, thickness, point.z - scene);
-		if (crossing < 0.01)
+		if (crossing < 0.01) {
+			// A discontinuity can also fall inside the bisection interval.
+			// Skip its near side without treating it as a solid mirror hit.
+			if (floorResponse > 0.5 && ray.z > 0.0 && scene + 2.0 < depth)
+				continue;
 			return base;
+		}
         // Perspective-correct depth is affine on a single plane. Curvature
         // across opposite samples rejects silhouettes without rejecting steep walls.
         vec2 hx = vec2(texelSize.x, 0.0);
@@ -529,7 +549,7 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 		// dielectric floors the linear highlight alone loses all local
 		// contrast after grading. Blend a bounded fraction of the same
 		// valid hit, keeping the authored specular colour and probe mask.
-		float finish = floorResponse * high * replacementConfidence;
+		float finish = floorResponse * high * replacementConfidence * smoothstep(0.36, 0.89, roughnessResponse);
 		float spec = max(materialFresnel.r, max(materialFresnel.g, materialFresnel.b));
 		float reflectedFraction = finish * smoothstep(0.004, 0.045, spec) * (0.44 + 0.32 * grazing);
 		withSsr = mix(withSsr, clamp(reflectedLight, 0.58 * unreflected, unreflected + 0.38), reflectedFraction);
@@ -540,9 +560,9 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 	// Compress exceptional highlights uniformly across channels. Ordinary
 	// reflected objects keep their color, including darker silhouettes.
 	float baseLight = dot(base, vec3(0.2126, 0.7152, 0.0722));
-	float contrast = mix(0.23, 0.38, floorResponse) + baseLight * 0.30;
+	float contrast = mix(0.20, 0.25, floorResponse) + baseLight * 0.20;
 	float highlight = max(max(delta.r, delta.g), delta.b);
-	delta *= contrast / max(contrast, highlight);
+	delta *= contrast / (contrast + max(0.0, highlight));
 	// A nearby crossing or a depth silhouette is weak evidence for
 	// removing light from the receiver. Preserve positive reflected
 	// radiance while limiting the dark contact contour.
@@ -668,6 +688,7 @@ void main() {
 	vec3 color = out_color.rgb * 2.0;
 	float weight = 2.0;
 	uint focusSettings = camera.focusSettings;
+	float defocus = 0.0;
 	float focus = float(focusSettings & 127u) * 0.01;
 	if (focus > 0.0 && !isSkyDepth(centerDepth)) {
 		bool raceView = (focusSettings & (1u << 23)) != 0;
@@ -680,7 +701,7 @@ void main() {
 		float coc = max(0.0, 1.0 - focusDistance / distance);
 		float blurStart = max(focusDistance, 256.0);
 		float farFade = smoothstep(0.0, transitionDistance, distance - blurStart);
-		float radius = 27.5 * focus * (raceView ? 0.72 : 1.0) * coc * farFade;
+		float radius = 22.0 * focus * (raceView ? 0.72 : 1.0) * coc * farFade;
 		radius *= clamp(1.0 / (texel.y * 1080.0), 0.65, 1.7);
 		// Keep the line of aim clearer than the distant peripheral scene.
 		vec2 fromAim = (frag_tex_coord - 0.5) * vec2(texel.y / texel.x, 1.0);
@@ -688,6 +709,7 @@ void main() {
 		uint optics = focusSettings >> 24;
 		if (optics != 0u)
 			radius *= float(optics + 31u) * (1.0 / 128.0);
+		defocus = smoothstep(0.5, 1.35, radius);
 		if (radius >= 0.5) {
 #ifdef OVA_HALF_DOF_COMPOSITE
 			vec3 halfFocus;
@@ -770,7 +792,10 @@ void main() {
 			float radius = 18.0 * clamp(1.0 / (texel.y * 1080.0), 0.65, 1.7);
 			pixels *= min(1.0, radius / max(0.01, length(pixels)));
 			pixels *= (float(camera.focusMotion & 127u) * 0.01) * (movesModel ? smoothstep(48.0, 144.0, distance) : smoothstep(96.0, 480.0, distance));
-			if (dot(pixels, pixels) >= 0.25) {
+			// Motion taps read the original sharp scene. Fade them out as
+            // the aperture opens so panning cannot refocus the far field.
+            pixels *= 1.0 - defocus;
+            if (dot(pixels, pixels) >= 0.25) {
 				for (int i = 1; i <= 4; ++i)
 					accumulate(frag_tex_coord + pixels * texel * (0.25 * float(i)), distance, color, weight);
 			}
@@ -799,7 +824,7 @@ void main() {
 					soft += texture(sceneColor, uv).rgb * tapWeight;
 				softWeight += tapWeight;
 			}
-			out_color.rgb = mix(out_color.rgb, soft / softWeight, 0.65 * amount) * (1.0 - 0.58 * amount);
+			out_color.rgb = mix(out_color.rgb, soft / softWeight, 0.65 * amount * (1.0 - defocus)) * (1.0 - 0.58 * amount);
 		}
 	}
 	float rays = float((camera.atmosphere >> 16) & 255) * 0.01;
@@ -826,7 +851,8 @@ void main() {
 			float separation = distance - screenLight.z;
 			float softness = max(12.0, 0.045 * screenLight.z);
 			float geometry = smoothstep(-softness, 0.0, separation);
-			float visibility = screenLight.w * middle * geometry * smoothstep(0.02, 0.13, edge);
+			float visibility = screenLight.w * middle * geometry * smoothstep(0.02, 0.13, edge)
+                * (1.0 - smoothstep(.115, .17, radius));
 			if(visibility<.0001) continue;
             float shaft = 0.0;
 			float cone = 1.0 - smoothstep(0.035, 0.17, radius);
@@ -863,14 +889,17 @@ void main() {
 			uint packedSun = uint(camera.previousView[3].w);
 			vec3 sunRadiance = vec3(packedSun & 255u, (packedSun >> 8) & 255u,
 				(packedSun >> 16) & 255u) / 255.0;
-			if (rays > 0.0 && aperture > 0.0 && cone > 0.0 && distance > 256.0) {
+			float farMask = smoothstep(192.0, 384.0, distance);
+            float skyEdge = skyRim(frag_tex_coord, texel);
+            float shafts = mix(smoothstep(256.0, 960.0, distance), skyEdge, .34);
+            if (rays > 0.0 && aperture > 0.0 && cone > 0.0 && shafts > 0.0) {
 				float openSky = sunShaftVisibility(frag_tex_coord, ray);
 				// Normalize the Henyey-Greenstein lobe to unit forward response.
 				float angle = clamp(dot(normalize(eyePosition(frag_tex_coord, distance)), sunDirection), -1.0, 1.0);
 				float lobe = inversesqrt(1.3025 - 1.10 * angle);
 				float forwardScatter = 0.091125 * lobe * lobe * lobe;
 				out_color.rgb += sunRadiance * (0.67 * rays * aperture * cone * openSky)
-					* (0.50 + 0.50 * forwardScatter) * smoothstep(256.0, 960.0, distance);
+					* (0.50 + 0.50 * forwardScatter) * shafts;
 			}
 			if (flare > 0.0 && aperture > 0.0) {
                 aperture *= smoothstep(-.025,.065,edge);
@@ -883,7 +912,7 @@ void main() {
 				out_color.rgb += sunRadiance * (.28 * halo + vec3(.08,.135,.18)*ghost +
                     vec3(.14,.08,.035)*exp(-120.*abs(length(pixel+lensAxis*1.24)-.037)) +
                     vec3(.14,.16,.21)*exp(-abs(ray.y)*141.-abs(ray.x)*10.))
-					* flare * aperture * edge * aimFade * smoothstep(192.0, 384.0, distance);
+					* flare * aperture * edge * aimFade * mix(farMask, skyEdge, .25);
 			}
 		}
 	}

@@ -113,7 +113,7 @@ static void OVA_VideoCatalogLayout(void) {
 #define GRAPHICS(field,section) OVA_SectionRow(&s_graphicsoptions.field.generic,ovaGraphicsSection==(section),rows,&count)
     if(ovaDisplayPage) {
         DISPLAY(ratio);DISPLAY(mode);DISPLAY(refresh);DISPLAY(fs);DISPLAY(brightness);
-        DISPLAY(screensize);DISPLAY(fov);DISPLAY(consoleHeight);DISPLAY(consoleOpacity);
+        DISPLAY(screensize);DISPLAY(fov);DISPLAY(consoleHeight);DISPLAY(consoleOpacity);DISPLAY(consoleScale);
     } else {
         OVA_SectionRow(&ovaPreset.generic,ovaGraphicsSection==OVA_GRAPHICS_QUALITY,rows,&count);
         OVA_SectionRow(&ovaRenderer.generic,ovaGraphicsSection==OVA_GRAPHICS_PERFORMANCE,rows,&count);
@@ -201,6 +201,7 @@ static void OVA_VideoCatalogFooter(void) {
         HELP(screensize,"Set how much screen area the game view uses.","cg_viewsize","30 to 100"),
         HELP(fov,"Set the horizontal field of view.","cg_fov",NULL),
         HELP(consoleHeight,"Set the height of the console.","con_height","0.1 to 1"),
+        HELP(consoleScale,"Adjust the console font size.","con_scale","1.125 to 8"),
         HELP(consoleOpacity,"Set the opacity of the console background.","con_opacity","0 to 1"),
         HELP(tq,"Reduce texture detail. Above 2, smooth baked shadows within each surface.","r_picmip",NULL),
         HELP(geometry,"-3 HQ players, -2 HQ weapons, -1 original high detail weapons.","r_lodbias",NULL),

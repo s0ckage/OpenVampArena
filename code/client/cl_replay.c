@@ -1486,8 +1486,8 @@ void CL_LiveReplayTitle( void ) {
 	SCR_FillRect( x, 20, 196, 22, panel );
 	SCR_FillRect( x, 20, 196, 1, edge );
 	SCR_FillRect( x, 41, 196, 1, accent );
-	if ( playing ) SCR_DrawLabel( x + 53, 25, "MATCH HIGHLIGHT", colorWhite );
-    else SCR_DrawLabel( x + 18, 25, va("MATCH HIGHLIGHT  /  IN %i", (OVA_HIGHLIGHT_TITLE_LEAD_MS-elapsed+999)/1000), colorWhite );
+	if ( playing ) SCR_DrawLabelBox( x + 6, 25, 184, qtrue, "MATCH HIGHLIGHT", colorWhite );
+    else SCR_DrawLabelBox( x + 6, 25, 184, qtrue, va("MATCH HIGHLIGHT  /  IN %i", (OVA_HIGHLIGHT_TITLE_LEAD_MS-elapsed+999)/1000), colorWhite );
 
 	if ( !playing && elapsed >= REPLAY_TITLE_SLIDE ) {
 		const int round = replay.frags[replay.highlightFrag].round;
@@ -1512,7 +1512,7 @@ void CL_LiveReplayTitle( void ) {
 		SCR_DrawStringExt( (640 - width) / 2, 216, 12, player, ink, qtrue, qfalse );
 		if ( round > 0 ) {
 			const char *label = va( "ROUND %d", round );
-			SCR_DrawLabel( (640 - 6 * strlen(label)) / 2, 235, label, ink );
+			SCR_DrawLabelBox( 10, 235, 620, qtrue, label, ink );
 		}
 	}
 }
@@ -2277,7 +2277,7 @@ void CL_ReplayDraw( void ) {
 	if ( replay.live || !replay.file || replay.controlsHidden ) return;
 	SCR_FillRect( 68, 5, 504, replay.started ? (Replay_HasHighlight() ? 157 : 140) : 55, panel );
 	if ( !replay.started ) {
-		SCR_DrawStringExt( REPLAY_BAR_X, 16, 10, "Preparing replay timeline", colorWhite, qtrue, qfalse );
+		SCR_DrawLabel( REPLAY_BAR_X, 16, "Preparing replay timeline", colorWhite );
 		return;
 	}
 	current = (int)replay.position - replay.firstTime;
@@ -2338,8 +2338,7 @@ void CL_ReplayDraw( void ) {
 			re.SetColor( NULL );
 			SCR_FillRect( button->x + 1, button->y, button->width - 12, 1, buttonShine );
 			SCR_FillRect( button->x + 1, button->y + REPLAY_BUTTON_HEIGHT - 1, button->width - 12, 1, buttonShade );
-			SCR_DrawLabel( button->x + (button->width - 6 * (int)strlen( label )) / 2,
-				button->y + 1, label, enabled ? colorWhite : buttonDisabled );
+			SCR_DrawLabelBox( button->x + 5, button->y + 1, button->width - 10, qtrue, label, enabled ? colorWhite : buttonDisabled );
 		}
 	}
 	if ( replay.cursor ) {
