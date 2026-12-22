@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
 #include "tr_local.h"
+#include "../renderercommon/rocket_spray.h"
 #include "../renderercommon/ova_decal.h"
 #include <float.h>
 
@@ -238,6 +239,7 @@ static void R_AddSceneEntity( const refEntity_t *ent, qboolean intShaderTime ) {
 	}
 
 	backEndData->entities[r_numentities].e = *ent;
+	R_AdjustRocketSpray(&backEndData->entities[r_numentities].e);
 	backEndData->entities[r_numentities].lightingCalculated = qfalse;
 	backEndData->entities[r_numentities].intShaderTime = intShaderTime;
 
