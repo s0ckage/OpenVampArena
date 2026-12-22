@@ -1,10 +1,12 @@
-# OpenVampArena 0.9.9.6
+# OpenVampArena 0.9.9.7
 
 Standalone multiplayer FPS for Windows and Linux. Play Vamp Arena, Classic Arena or Race.
 
 ## Website
 
-[OpenVampArena website](https://openvamparena.95-156-225-8.sslip.io/) · [Downloads](https://github.com/s0ckage/OpenVampArena/releases)
+[OpenVampArena website](https://openvamparena.95-156-225-8.sslip.io/) | [Downloads](https://github.com/s0ckage/OpenVampArena/releases) | [OverQuake](https://github.com/s0ckage/OverQuake) for Quake Live
+
+Optional Quake Live Workshop items include [Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3860461630) and [Two Tone Flesh (Gibs)](https://steamcommunity.com/sharedfiles/filedetails/?id=3860922386) (public listing pending).
 
 ## Install the game
 
@@ -13,6 +15,13 @@ Standalone multiplayer FPS for Windows and Linux. Play Vamp Arena, Classic Arena
 3. Select **OpenArena** for the included assets and click **Play**. Join a server or select **Create Game** for local play.
 
 Use the **Update** archive for a new installation. For later releases, close the game and choose **Update** in the launcher. It downloads and verifies the matching package, preserves personal data and restarts the launcher. The download is a full package. The same archive supports automatic migration from the previous launcher. Do not unpack it over an existing installation. Private drafts are excluded from automatic updates.
+
+## Crosshair
+
+Open **Crosshair** in the launcher. Edit **Global** or select a weapon to override its settings. **Use global** removes that weapon's override. Save before starting the game.
+
+- Choose **Pixel cross** for length, thickness, gap, center dot and T shape. Set fill and outline colors, opacity and border width. Integer scale 1 to 4 keeps edges sharp.
+- Choose **Save PNG template** and edit the transparent image on its 28 by 28 grid. Paint the fill white and the border red. Leave out red for an automatic border. **Import PNG** reads a square image locally. The mask replaces the arm and dot geometry. Adjust color, opacity and scale in the editor. No image is uploaded.
 
 ## Host a dedicated server
 
@@ -35,7 +44,7 @@ cd ../OVA-Server
 ```
 
 - **Vamp Arena** starts with the commands above. For **Classic Arena**, change `OVA_COMPETITIVE` to `QL_VANILLA`.
-- **Race** uses `.\run-server.cmd race --port 27970` or `./run-server.sh race --port 27970`. For an installed course add `--map NAME`. For generated courses, [install q3map2](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.6/tools/ova/mapgen/RANDOM-MAPS.md) on the host first. Players joining a Race server need no compiler.
+- **Race** uses `.\run-server.cmd race --port 27970` or `./run-server.sh race --port 27970`. For an installed course add `--map NAME`. For generated courses, [install q3map2](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.7/tools/ova/mapgen/RANDOM-MAPS.md) on the host first. Players joining a Race server need no compiler.
 - **Network**. Allow inbound UDP on the chosen port and forward it if behind NAT. The default is `27960`. Players can use `connect HOST:27960` in the console.
 - **Settings**. For additional Arena instances add `+set net_port PORT +set fs_homepath PATH` before `+map`. For Race use `--port PORT --profile PATH`. Give each instance a separate writable profile outside the installation. Put `server.cfg` under `openvamparena/` in the profile and add `+exec server.cfg` before `+map` for Arena. Edit `race/votemaps.cfg` and `vamp-classic/votemaps.cfg` under `openvamparena/` to control voting.
 - **Updates**. Back up profiles, records and replays. Install into a new folder and start with the existing profile.
@@ -66,10 +75,18 @@ Back up profiles, vote lists, rankings, replays and service settings. Keep writa
 
 For servers using these maps, append `--pak00 "PATH/TO/baseq3/pak00.pk3"` to the installer command using your own local copy from Steam App 282440. Keep the resulting `-private-ql` directory beside the server and private. Use `+map campgrounds` in place of `+map slimefac`. Each player selects **Steam** in the launcher and prepares their own installation locally.
 
-[Build instructions](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.6/BUILD.md) | [GPL v2](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.6/COPYING.txt) | [Credits and asset licenses](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.6/THIRD-PARTY.md)
+[Build instructions](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.7/BUILD.md) | [GPL v2](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.7/COPYING.txt) | [Credits and asset licenses](https://github.com/s0ckage/OpenVampArena/blob/v0.9.9.7/THIRD-PARTY.md)
 
 [Architecture and release procedure](ARCHITECTURE.md)
 
 ## Administration and community statistics
 
 Use [server permissions](docs/ova/admin-panel.md) for pairing, gameplay moderation and recoverable arena rank resets. Players can check their role with !myperm. Create [community scoreboards](services/ovastats/EXTENSIONS.md) from the optional read-only export. See the [acknowledgement](LICENSES/MINO-CREDITS.txt).
+
+## Controls and profiles
+
+Use **Input** to bind movement, weapons and mouse buttons. Choose **CFG** to open the active game configuration or **Autoexec** to open or create your startup commands. Save edits in the text editor before making changes in the launcher.
+
+**Save as...** exports launcher preferences, local configuration, bindings, HUD settings and autoexec to a private `.ovaprofile` file. **Load...** backs up your current settings before restoring. Only load your own trusted files. They can contain personal paths, commands and passwords from your CFG. Keep them private.
+
+Project author and maintainer — **s0cke**

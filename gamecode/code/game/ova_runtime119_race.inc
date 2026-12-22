@@ -152,6 +152,7 @@ void OVA_RaceThink(gentity_t *ent,const vec3_t before,int fromTime,int beforeFla
     ovaRaceRun_t *run;
     if(g_gametype.integer!=GT_RACE || !ent->client || !ovaRaceCourse.valid)return;
     if(ovaRaceTimerMode) {
+        OVA_SweepRaceTimers(ent,before,fromTime,beforeFlags);
         if(!OVA_RaceTimerPlayer(ent) && ovaRaceTimerRuns[ent->s.number].active) {
             OVA_RaceTimerResetClient(ent,qtrue);OVA_RaceTimerNotify(ent);
         }

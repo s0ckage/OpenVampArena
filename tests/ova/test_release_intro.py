@@ -42,7 +42,9 @@ class TitleTests(unittest.TestCase):
     def test_provider_and_no_gore(self):
         setup = SCENE.split("static void IntroPrepare")[1].split("static void IntroRunner")[0]
         self.assertLess(setup.index("UI_OVAActiveProvider"), setup.index("ql-keel/default"))
-        self.assertIn("smarine/default", setup)
+        self.assertIn("gargoyle/default", setup)
+        self.assertLess(setup.index("ova/ql/models/players/keel/lower.md3"), setup.index("ql-keel/default"))
+        self.assertIn("keel?WP_SHOTGUN:WP_MACHINEGUN", setup)
         self.assertLess(setup.index("if(introGore)"), setup.index("impact/stain.tga"))
         self.assertIn("if(!introGore || size<1)return;", SCENE)
 

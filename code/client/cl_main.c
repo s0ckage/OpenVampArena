@@ -1176,6 +1176,8 @@ qboolean CL_MapLoading( void ) {
 	Con_Close();
 	Key_SetCatcher( 0 );
 
+	S_EndMenuIntro();
+
 	// if we are already connected to the local host, stay connected
 	if ( cls.state >= CA_CONNECTED && !Q_stricmp( cls.servername, "localhost" ) ) {
 		cls.state = CA_CONNECTED;		// so the connect screen is drawn
@@ -1767,6 +1769,8 @@ static void CL_Connect_f( void ) {
 		Com_Printf( S_COLOR_YELLOW "Bad server address - %s\n", server );
 		return;
 	}
+
+	S_EndMenuIntro();
 
 	// save arguments for reconnect
 	Q_strncpyz( args, Cmd_ArgsFrom( 1 ), sizeof( args ) );
@@ -4119,8 +4123,11 @@ void CL_Frame( int msec, int realMsec ) {
 		cl_qlStartupResultPending = qfalse;
 		CL_FinishQLPreparation( cl_qlStartupResult );
 	}
-	if ( cls.uiStarted && !cl_qlPreparing && !cl_qlStartupResultPending )
-		CL_NotifyLauncher( 'R' );
+	if ( cls.uiStarted && !cl_qlPreparing && !cl_qlStartupResultPending ) {
+		/* A progress panel and the main menu are not a rendered map. */
+		if ( !cls.launcherPreview || ( cls.cgameStarted && cls.state == CA_ACTIVE ) )
+			CL_NotifyLauncher( 'R' );
+	}
 
 #if defined(_WIN32) || defined(__linux__)
 	if ( cl_ovaFirstRunWindow && cl_ovaFirstRunWindow->integer && cls.uiStarted &&
@@ -5318,6 +5325,8 @@ void CL_Init( qboolean interactiveStartup ) {
 #if defined(_WIN32) || defined(__linux__)
 			CL_AcquireLauncherEndpoint();
 			if ( cl_launcherEndpoint ) {
+				const char *preview = getenv( "OVA_LAUNCHER_PREVIEW" );
+				cls.launcherPreview = preview && !strcmp( preview, "1" );
 
 				Cvar_Get( "ova_namePromptDone", "0", CVAR_ARCHIVE );
 				Cvar_Set( "ova_namePromptDone", "1" );

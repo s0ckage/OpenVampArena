@@ -15,6 +15,7 @@ qboolean G_AdminEliminationRestart(qboolean warmup) {
         level.intermissiontime || level.intermissionQueued ||
         (level.ovaRulesMatchStarted && (level.ovaRulesRankEligible || g_ranked.integer)))
         return qfalse;
+    if (level.ovaDuel.phase && !warmup) return qfalse;
     if (!warmup) {
         if (!level.warmupTime || g_ranked.integer) return qfalse;
         for (i = 0; i < level.maxclients; ++i) {
@@ -34,6 +35,7 @@ static qboolean OVA_CheckMatchWarmup(void) {
     gclient_t *cl;
     if(g_gametype.integer!=GT_ELIMINATION || !level.warmupTime || level.intermissiontime)return qfalse;
     if(level.restarted)return qtrue; /* Exactly one queued restart. */
+    if(OVA_WarmupDuel())return qtrue;
     if(level.ovaQueueDirty)OVA_FinalizeRoundRoster();else OVA_QueueRoundBoundary();
     for(i=0;i<level.maxclients;i++) {
         cl=&level.clients[i];

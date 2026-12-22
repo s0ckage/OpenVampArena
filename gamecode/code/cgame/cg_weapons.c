@@ -2052,6 +2052,8 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 	weapon_t	weaponNum;
 	weaponInfo_t	*weapon;
 	centity_t	*nonPredictedCent;
+    qboolean enemyFlash;
+    float flashLightScale=1.0f;
 	orientation_t	lerped;
 
 	weaponNum = cent->currentState.weapon;
@@ -2194,6 +2196,20 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
         VectorCopy( gun.origin, flash.origin );
         AxisCopy( gun.axis, flash.axis );
     }
+    /* Fade only the other team's cosmetic flare near the camera. Preserve
+     * the flash tag, shots, weapon timing, beam, and the viewer's own light. */
+    enemyFlash=!ps && cg.snap && cent->currentState.clientNum!=cg.snap->ps.clientNum &&
+        cg.snap->ps.persistant[PERS_TEAM]!=TEAM_SPECTATOR &&
+        (!CG_IsTeamGametype() || team!=cg.snap->ps.persistant[PERS_TEAM]);
+    if(enemyFlash && cg_muzzleFlash.integer) {
+        float farFactor=Com_Clamp(0,1,(Distance(cg.refdef.vieworg,flash.origin)-48)/232.0f);
+        float energy=.48f+.32f*farFactor;
+        int channel;
+        flash.radius*=.62f+.23f*farFactor;
+        for(channel=0;channel<3;channel++)flash.shaderRGBA[channel]=(byte)(flash.shaderRGBA[channel]*energy);
+        flash.shaderRGBA[3]=(byte)(flash.shaderRGBA[3]*(.75f+.15f*farFactor));
+        flashLightScale=.54f+.26f*farFactor;
+    }
     if ( cg_muzzleFlash.integer && flash.customShader ) trap_R_AddRefEntityToScene( &flash );
 
 	if ( ps || cg.renderingThirdPerson ||
@@ -2205,10 +2221,14 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 		CG_SpawnRailTrail( cent, flash.origin );
 
 		if ( cg_muzzleFlash.integer && (weapon->flashDlightColor[0] || weapon->flashDlightColor[1] || weapon->flashDlightColor[2]) ) {
-			int radius = 180;
+			float radius = 180;
 			/* Keep rapid plasma flashes tight, especially beside the first-person camera. */
 			if ( weaponNum == WP_PLASMAGUN ) radius = ps ? 96 : 128;
-			trap_R_AddLightToScene( flash.origin, (radius + (rand()&31)) * CG_RaceActorVisualScale(cent->currentState.clientNum), weapon->flashDlightColor[0],
+			if (weaponNum == WP_ROCKET_LAUNCHER) {
+                float u=Com_Clamp(0,1,(float)(cg.time-cent->muzzleFlashTime)/MUZZLE_FLASH_TIME);
+                radius=(ps?150.f:195.f)*(1.f-.45f*u*u*(3.f-2.f*u));
+            } else radius+=rand()&31;
+            trap_R_AddLightToScene( flash.origin, radius * flashLightScale * CG_RaceActorVisualScale(cent->currentState.clientNum), weapon->flashDlightColor[0],
 				weapon->flashDlightColor[1], weapon->flashDlightColor[2] );
 		}
 	}

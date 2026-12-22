@@ -170,6 +170,18 @@ if ((Test-Path -LiteralPath $launcherRecipe -PathType Leaf) -and !$BetaAssetDire
         Copy-Item -LiteralPath (Join-Path $launcherBuild $name) -Destination $binary -Recurse
     }
     $artifacts += 'openvamparena-launcher.x64.exe', 'SDL264.dll'
+    # Use the game's bundled Vorbis decoder and SDL import library.
+    $soundRecipe = Join-Path $launcherBuild 'audio.cmd'
+    @"
+@echo off
+call "$vs\VC\Auxiliary\Build\vcvars64.bat" >nul
+if errorlevel 1 exit /b 1
+cl /nologo /std:c11 /O2 /MT /LD /I"$source\code\libsdl\include\SDL2" /I"$source\code\libvorbis\include" /I"$source\code\libogg\include" /Fo"$launcherBuild\weapon_audio.obj" /Fe"$binary\ova-audition.x64.dll" "$PSScriptRoot\launcher\weapon_audio.c" "$binary\libvorbis.lib" "$binary\libogg.lib" "$launcherBuild\SDL264.lib" /link /IMPLIB:"$launcherBuild\ova-audition.lib"
+"@ | Set-Content -Encoding ascii -LiteralPath $soundRecipe
+    & $soundRecipe
+    if ($LASTEXITCODE) { throw 'Weapon preview audio build failed.' }
+    $artifacts += 'ova-audition.x64.dll'
+
     $profileMigration = 'tools/ova/copy_legacy_profile.py'
     $null = New-Item -ItemType Directory -Path (Join-Path $binary 'tools/ova') -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launcher/copy_legacy_profile.py') -Destination (Join-Path $binary $profileMigration)

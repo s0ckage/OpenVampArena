@@ -48,9 +48,10 @@ const int demo_protocols[] = { 66, 67, OLD_PROTOCOL_VERSION, NEW_PROTOCOL_VERSIO
 #define MIN_COMHUNKMEGS		48
 #define DEF_COMHUNKMEGS		56
 #else
-/* Allow the map, renderer and engine state alongside older 128 MiB CGAME modules. */
-#define MIN_COMHUNKMEGS		256
-#define DEF_COMHUNKMEGS		256
+/* Peak includes a 128 MiB cgame plus transient BSP, skin and sound loads.
+ * Retain room for a second transient upload even with an older 256 MiB cfg. */
+#define MIN_COMHUNKMEGS		320
+#define DEF_COMHUNKMEGS		320
 #endif
 
 #ifdef USE_MULTI_SEGMENT
@@ -4304,8 +4305,18 @@ void Com_Init( char *commandLine ) {
 		Com_ExecuteCfg( qfalse );
 		Com_StartupVariable( "fs_qlpath" );
 		Com_StartupVariable( "ova_launcherConfigSource" );
+		/* Load the selected renderer's Custom graphics before merging a
+		 * partial CFG. Keep other renderers and non-visual settings intact. */
+		Com_StartupVariable( "cl_renderer" );
+		Cvar_Get( GFX_SCHEMA, "0", CVAR_ARCHIVE );
+		Cvar_Get( GFX_ID, "-1", CVAR_ARCHIVE );
+		Cvar_Get( GFX_BACKEND, "0", CVAR_ARCHIVE );
+		Gfx_Apply( GFX_CUSTOM, qtrue );
 		if ( cfgBackupFailed || !CL_ApplyLauncherConfigImport() )
 			exit( 3 );
+		Cvar_Set( GFX_SCHEMA, GFX_VERSION );
+		Cvar_Set( "ova_pendingImportPicmip", "-1" );
+		Gfx_SaveCustom( Gfx_Backend() );
 		exit( Com_WriteConfigToFile( Com_ProfileConfigName() ) ? 0 : 1 );
 	}
 #endif

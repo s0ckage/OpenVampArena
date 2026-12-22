@@ -1394,8 +1394,8 @@ void GLimp_Init( glconfig_t *config )
 		Com_Printf( "...WGL_EXT_swap_control not found\n" );
 	}
 
-	// show main window after all initializations
-	ShowWindow( g_wv.hWnd, SW_SHOW );
+	if ( !cls.launcherPreview )
+		ShowWindow( g_wv.hWnd, SW_SHOW );
 
 	IN_Init();
 
@@ -1528,8 +1528,8 @@ qboolean VKimp_Init( glconfig_t *config )
 	config->driverType = GLDRV_ICD;
 	config->hardwareType = GLHW_GENERIC;
 
-	// show main window after all initializations
-	ShowWindow( g_wv.hWnd, SW_SHOW );
+	if ( !cls.launcherPreview )
+		ShowWindow( g_wv.hWnd, SW_SHOW );
 
 	IN_Init();
 

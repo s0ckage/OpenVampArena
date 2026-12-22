@@ -95,7 +95,6 @@ void OVA_BloodPool(const vec3_t point,const vec3_t normal,float radius);
 #define	GIANT_WIDTH			32
 #define	GIANT_HEIGHT		48
 
-#define	NUM_CROSSHAIRS		66 /* Dot65 and Rectangle66 */
 
 #define TEAM_OVERLAY_MAXNAME_WIDTH	12
 #define TEAM_OVERLAY_MAXLOCATION_WIDTH	16
@@ -1248,9 +1247,6 @@ typedef struct {
 	qhandle_t	selectShader;
 	qhandle_t	viewBloodShader;
 	qhandle_t	tracerShader;
-	qhandle_t	crosshairShader[NUM_CROSSHAIRS];
-	qhandle_t	crosshairOutlineShader[NUM_CROSSHAIRS];
-	qboolean	crosshairRegistered[NUM_CROSSHAIRS];
 	qhandle_t	lagometerShader;
 	qhandle_t	backTileShader;
 	qhandle_t	noammoShader;
@@ -1948,15 +1944,7 @@ extern vmCvar_t cg_drawPlayerAwards;
 extern	vmCvar_t		cg_drawFollowPosition;
 extern	vmCvar_t		cg_drawTeamOverlay;
 extern	vmCvar_t		cg_teamOverlayUserinfo;
-extern	vmCvar_t		cg_crosshairX;
-extern	vmCvar_t		cg_crosshairY;
-extern	vmCvar_t		cg_crosshairHit;
-extern	vmCvar_t		cg_crosshairHitTime;
-extern	vmCvar_t		cg_crosshairHitColor;
-extern	vmCvar_t		cg_crosshairHitStyle;
-extern	vmCvar_t		cg_crosshairSize;
 extern vmCvar_t cg_crosshairAlpha;
-extern	vmCvar_t		cg_crosshairHealth;
 extern	vmCvar_t		cg_drawStatus;
 extern	vmCvar_t		cg_draw2D;
 extern	vmCvar_t		cg_animSpeed;
@@ -2301,34 +2289,6 @@ extern  vmCvar_t                cg_picmipBackup;
 //Cvar to adjust the size of the fragmessage
 extern	vmCvar_t		cg_fragmsgsize;
 
-extern	vmCvar_t		cg_crosshairPulse;
-extern	vmCvar_t		cg_differentCrosshairs;
-extern	vmCvar_t		cg_ch1;
-extern	vmCvar_t		cg_ch1size;
-extern	vmCvar_t		cg_ch2;
-extern	vmCvar_t		cg_ch2size;
-extern	vmCvar_t		cg_ch3;
-extern	vmCvar_t		cg_ch3size;
-extern	vmCvar_t		cg_ch4;
-extern	vmCvar_t		cg_ch4size;
-extern	vmCvar_t		cg_ch5;
-extern	vmCvar_t		cg_ch5size;
-extern	vmCvar_t		cg_ch6;
-extern	vmCvar_t		cg_ch6size;
-extern	vmCvar_t		cg_ch7;
-extern	vmCvar_t		cg_ch7size;
-extern	vmCvar_t		cg_ch8;
-extern	vmCvar_t		cg_ch8size;
-extern	vmCvar_t		cg_ch9;
-extern	vmCvar_t		cg_ch9size;
-extern	vmCvar_t		cg_ch10;
-extern	vmCvar_t		cg_ch10size;
-extern	vmCvar_t		cg_ch11;
-extern	vmCvar_t		cg_ch11size;
-extern	vmCvar_t		cg_ch12;
-extern	vmCvar_t		cg_ch12size;
-extern	vmCvar_t		cg_ch13;
-extern	vmCvar_t		cg_ch13size;
 
 extern	vmCvar_t                cg_crosshairColorRed;
 extern	vmCvar_t                cg_crosshairColorGreen;
@@ -2400,7 +2360,8 @@ enum {
     OVA_HUD_SCORES, OVA_HUD_RACE, OVA_HUD_SPEED, OVA_HUD_FPS, OVA_HUD_NETGRAPH,
     OVA_HUD_RADAR, OVA_HUD_KILLFEED, OVA_HUD_CHAT, OVA_HUD_FOLLOW, OVA_HUD_VOTE,
     OVA_HUD_NOTICE, OVA_HUD_CROSSHAIR, OVA_HUD_WEAPON_PROMPT, OVA_HUD_TARGET_NAME,
-    OVA_HUD_REWARD, OVA_HUD_ACCURACY, OVA_HUD_DAMAGE, OVA_HUD_ARMOR, OVA_HUD_ALIVE_RED, OVA_HUD_ALIVE_BLUE, OVA_HUD_COUNT
+    OVA_HUD_REWARD, OVA_HUD_ACCURACY, OVA_HUD_DAMAGE, OVA_HUD_ARMOR, OVA_HUD_ALIVE_RED, OVA_HUD_ALIVE_BLUE,
+    OVA_HUD_HP_LOSS, OVA_HUD_HP_GAIN, OVA_HUD_COUNT
 };
 
 void trap_OVA_HudTransform(float scale, float x, float y);
@@ -2424,7 +2385,6 @@ int CG_HudTextAlignment(int element);
 void CG_HudEditorDraw(void);
 qboolean CG_HudEditorActive(void);
 void CG_DrawHudSample(int element, int health);
-void CG_DrawHudHealthFeedback(qboolean preview);
 float CG_HudElementOpacity(int element);
 void CG_HudHealthColor(int health, vec4_t color);
 void CG_RankRunFrame( void );
@@ -2544,6 +2504,8 @@ void CG_DrawTopBottom(float x, float y, float w, float h, float size);
 void CG_DrawRectAspect( float x, float y, float width, float height, float size, const float *color );
 void CG_DrawCorners( float x, float y, float width, float height, float cornerlength, float thickness, const float *color );
 float CG_HeightToWidth(float h);
+void CG_DrawNotice(float x,float y,const char *text,const float *base,
+    qboolean force,qboolean shadow,float cw,float ch,int maxChars);
 qboolean CG_OVADisplayString(float x,float y,const char *text,const float *color,float height,float maxWidth,int align);
 qboolean CG_OVADisplayControlLabel(float x, float y, const char *text, const float *color,
                                    float height, float maxWidth);
@@ -2578,7 +2540,6 @@ void CG_AddLagometerSnapshotInfo( snapshot_t *snap );
 void CG_CenterPrint( const char *str, int y, int charWidth );
 void CG_DrawHead( float x, float y, float w, float h, int clientNum, vec3_t headAngles );
 void CG_DrawActive( stereoFrame_t stereoView );
-int CG_RegisterCrosshair( int crosshair );
 qboolean CG_OVARoundMvpActive(void);
 qboolean CG_OVAMatchPresentationActive(void);
 qboolean CG_OVAPresentationActive(void);
@@ -3212,6 +3173,15 @@ int CG_HudStatAt(int i);
 extern vmCvar_t cg_showWarmup;
 extern vmCvar_t cg_showPreRound;
 extern vmCvar_t cg_liveBar;
+extern vmCvar_t cg_crosshairPattern, cg_crosshairT;
+extern vmCvar_t cg_crosshairScale;
+extern vmCvar_t cg_crosshairThickness;
+extern vmCvar_t cg_crosshairGap;
+extern vmCvar_t cg_crosshairLength;
+extern vmCvar_t cg_crosshairDot;
+extern vmCvar_t cg_crosshairDotSize;
+extern vmCvar_t cg_crosshairDotAlpha;
+extern vmCvar_t cg_crosshairOutlineThickness;
 extern vmCvar_t cg_crosshairOutline;
 extern vmCvar_t cg_crosshairOutlineAlpha;
 extern vmCvar_t cg_crosshairEdgeRed;

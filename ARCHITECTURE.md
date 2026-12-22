@@ -154,3 +154,101 @@ The desktop waits for events when idle. Active work and interaction resume norma
 ## Mesh surface lookup
 
 The three native renderers retain a small table of surface indices per skin. Its lifetime is the zero-initialized skin allocation. Skin lists stay immutable. Each hit requires an exact name match, because another model or detail level can reuse an ordinal. A miss follows the original first-match order and default shader fallback.
+
+## Desktop language and preferences
+
+The flag menu and F9 select System, English, German, French, Italian or Spanish.
+System reads the Windows display language or the Linux message locale, with
+English as fallback. The SDL launcher stores the preference in launcher.toml.
+An unfinished first run retains setup_pending so that a language change cannot
+accept an asset choice. Renderer and graphics preset selections survive closing
+the launcher before Play. Preset identifiers, server data, user input and file
+paths stay independent of the display language.
+
+## Title playback and proportional text
+
+The first local map load or a resolved connection consumes the one-shot title
+and stops its stream. A failed address parse leaves playback alone. Returning
+to the menu preserves unrelated music and keeps the title stopped.
+The console, chat, votes and announcements use the OVA Noto Sans Regular
+source under the SIL Open Font License from ova10.pk3. The offline generator
+checks its digest and licence. It builds shared advances, a hinted atlas for
+screen text and a padded atlas for mipmapped arena boards. Preserve colour
+spans, fallback glyphs and independent HUD styling.
+
+## Elimination practice
+
+Use bot_enable 1, bot_minplayers 0 and bot_practiceOpponent 1 on a map with
+working bot navigation. A lone team player gets an opponent on the other side.
+Two human team players remove it. A successful Kick Player vote for a bot is
+bound to its connection serial. The lone player's dismissal expires when
+they leave active play or a second player joins. No map file or player profile
+is changed.
+
+During open warmup exactly three connected humans on teams enter 1v1 rotation.
+An existing voluntary spectator stays a spectator. Initial seating follows
+connection order. The latest arrival waits. A round respawns both players and
+uses the current Elimination equipment, preparation duration and time limit.
+At timeout compare remaining team health. A draw repeats the pairing.
+The loser observes and the winner faces the waiting player. No match start,
+match points, rating update or change to the live match clock occurs.
+
+Allow normalwarmup in g_voteNames to enable rotation. The two active players
+can vote through Call Vote > Normal Warmup. An accepted ballot suppresses
+rotation until the population falls below three. Leaving the trio ends the
+duel, including on a fourth arrival. Validate connection serials and duel
+generation before applying delayed votes. Team and vote authority stay on the
+server. Race, match play and ordinary spectator voting rules are unchanged.
+
+## Race courses and memory
+
+The course generator and server agree on revision 75. Preserve older map IDs
+for existing installations. Test each player's finish segment separately and
+reject teleports. The client reserves 320 MiB by default to cover map and
+renderer peaks. A map change must release transient data before the next load.
+A server uses its own limit. Asset selection belongs to the launcher. Offer
+Quake Live models only when the local asset set is active and validated.
+
+## Graphics profile round trip
+
+Keep named values in code/qcommon/graphics_profile.inc. Launchers select a
+profile by identifier. Competitive minimises optional passes. Balanced keeps
+weapon detail with a simplified world. Visibility reduces distracting effects.
+Normal retains materials without cinematic focus blur. Cinema selects the
+supported high-quality passes on the active backend. Preserve depth access
+on Vulkan when choosing antialiasing. Keep input, movement, prediction, hit
+registration, networking and display resolution independent.
+
+A changed managed value selects Custom. Capture current or latched values at
+configuration save and before leaving Custom. Each renderer has a separate
+archive slot. Avoid snapshots of intermediate presets during startup.
+An import is consumed once. A later explicit preset wins for display while
+the imported Custom values remain available. Read the game choice back after
+a session. A launcher selection made before play survives unrelated edits.
+
+The MIT desktop editor is shared as a standalone file. Synchronise the
+reviewed source at packaging time. The rotating preview uses model surfaces,
+skins and a common scale for each category. It approximates lighting. Use the
+separate local engine preview for renderer effects. Keep preview configuration,
+captures and imported assets outside distributed files.
+
+## Pixel crosshairs and lighting
+
+The launcher and the game store a global crosshair and optional weapon slots.
+The P format carries twenty bounded fixed-point fields in table order. Each
+optional 28 by 28 mask uses 196 hex characters in a separate local variable.
+Only the launcher reads PNGs. The game decodes at most 280 nonoverlapping
+horizontal spans and caches the last valid pair. It falls back to the pixel
+cross for invalid masks. The menu and HUD share the same whole-pixel drawing
+code. Update the field table, editor and contract tests together.
+
+Rocket light intensity follows elapsed time and distance from the eye.
+The Vulkan material generator limits abrupt height changes while preserving
+continuous grooves. Keep these operations independent of movement, aiming,
+network timing and damage.
+
+## Desktop profiles and previews
+
+The launcher and the game share the active profile. Input changes replace only affected bindings. Local exports use an allowlist of profile files and restore through temporary files with a prior backup. Profile data never belongs in release archives. Graphics preset IDs follow the engine's enumeration. Keys and renderer changes are independent.
+
+The desktop preview uses an isolated SDL context and a GLSL 1.20 lighting pass with normal, roughness and specular channels. Diffuse-only models use locally derived channels. The fixed lighting fallback remains available. Preview bounds are cached by package identity, size and modification time. No model data is cached in the bounds file. The preview uses studio lighting and does not run the map's postprocessing pipeline.

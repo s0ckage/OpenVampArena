@@ -626,8 +626,8 @@ static void OVA_BuildArenaDisplay( const ovaAdvertisement_t *ad, ovaArenaDisplay
         ovaTextCursor_t cursor;
         ovaTextGlyph_t glyph;
         const float maxWidth = 0.9f - margin;
-        float cellHeight = row == 0 ? 0.19f : 0.23f;
-        float advanceScale = ad->height / ad->width * cellHeight * 0.8f;
+        float cellHeight = row == 0 ? 0.235f : 0.265f;
+        float advanceScale = ad->height / ad->width * cellHeight;
         float lineAdvance = 0.0f, pen, rowWidth;
         int count;
         OVA_TextBegin( &cursor, line, OVA_TEXT_STATIC );

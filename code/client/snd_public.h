@@ -33,6 +33,7 @@ qboolean S_CaptureEffectTail( qboolean fallback );
 
 void S_StartBackgroundTrack( const char *intro, const char *loop );
 void S_StopBackgroundTrack( void );
+void S_EndMenuIntro( void );
 
 // cinematics and voice-over-network will send raw samples
 // 1.0 volume will be direct output of source samples

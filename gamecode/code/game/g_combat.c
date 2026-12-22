@@ -2039,6 +2039,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 #endif
 
 	if (G_IsElimTeamGT()) {
+        if(level.ovaDuel.phase && level.ovaDuel.phase!=OVA_DUEL_LIVE && mod!=MOD_TELEFRAG)return;
         if(g_gametype.integer==GT_ELIMINATION && mod!=MOD_TELEFRAG && (level.ovaRoundCountdown || level.warmupTime>0)) {
             /* A practice shot can propel only its own shooter. Keep normal
              * self-impulse without applying damage or recording a hit. */

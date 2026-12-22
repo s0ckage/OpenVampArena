@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #define SDL_MAIN_HANDLED
+#ifndef OVA_DEFAULT_PORTABLE
+#define OVA_DEFAULT_PORTABLE 0
+#endif
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +17,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
 #include "../../../code/win32/ova_folder_picker.h"
@@ -37,7 +41,7 @@
 #endif
 
 #define MAX_OSPATH 1024
-#define VERSION "0.9.9.6"
+#define VERSION "0.9.9.7"
 typedef int qboolean;
 enum { qfalse, qtrue };
 #define Q_stricmp strcasecmp
@@ -317,6 +321,8 @@ static void detectSteam(char *found) {
 #endif
 }
 
+#include "launcher_strings.h"
+
 enum { OA, QL };
 enum { VULKAN, GL2, GL1 };
 static const char *renderers[]={"Vulkan","OpenGL 2","OpenGL 1"};
@@ -325,7 +331,7 @@ static const char *providerNames[]={"OpenArena","Quake Live"};
 static const char *providerCvars[]={"oa","ql"};
 typedef struct {
     int provider, renderer, prepareQL, quality, qualityChanged;
-    int disableChecks, minimizeClose, startSmall;
+    int disableChecks, minimizeClose, startSmall, language, setupPending;
     unsigned favorites;
     char favoriteAddress[OVA_MASTER_SERVER_COUNT][32];
     char qlPath[MAX_OSPATH], name[OVA_NAME_RAW_CAPACITY];
@@ -359,11 +365,18 @@ static int loadSettings(const char *path,settings_t *s) {
         if(!strncmp(line,"start_minimized = ",18))s->startSmall=!strncmp(line+18,"true",4);
         if(sscanf(line,"quality = %d",&s->quality)==1 && (s->quality<0 || s->quality>5))s->quality=3;
         if(!strncmp(line,"apply_quality = ",16))s->qualityChanged=!strncmp(line+16,"true",4);
+        if(!strncmp(line,"setup_pending = ",16))s->setupPending=!strncmp(line+16,"true",4);
         unsigned favorites;
         if(sscanf(line,"favorites = %u",&favorites)==1)s->favorites=favorites&63u;
         const char *value=strchr(line,'"');
         if(!value)continue;
         ++value;
+        if(!strncmp(line,"language = ",11)) {
+            for(int i=0;i<=5;i++){
+                size_t len=strlen(languageCodes[i]);
+                if(!strncmp(value,languageCodes[i],len) && value[len]=='"')s->language=i;
+            }
+        }
         if(!strncmp(line,"provider = ",11))s->provider=!strncmp(value,"ql\"",3)?QL:OA;
         if(!strncmp(line,"renderer = ",11))for(int i=VULKAN;i<=GL1;++i) {
             size_t len=strlen(rendererCvars[i]);
@@ -398,9 +411,10 @@ static int saveSettings(const char *path,const settings_t *s) {
 #endif
     if(snprintf(temp,sizeof(temp),"%s.%lu.tmp",path,id)>=(int)sizeof(temp))return 0;
     escapeToml(safePath,sizeof(safePath),s->qlPath);
-    int length=snprintf(text,sizeof(text),"provider = \"%s\"\nrenderer = \"%s\"\nql_path = \"%s\"\nprepare_ql = %s\nfavorites = %u\nquality = %d\napply_quality = %s\ndisable_updates = %s\nminimize_close = %s\nstart_minimized = %s\n",
+    int length=snprintf(text,sizeof(text),"provider = \"%s\"\nrenderer = \"%s\"\nql_path = \"%s\"\nprepare_ql = %s\nfavorites = %u\nquality = %d\napply_quality = %s\ndisable_updates = %s\nminimize_close = %s\nstart_minimized = %s\nlanguage = \"%s\"\nsetup_pending = %s\n",
         providerCvars[s->provider],rendererCvars[s->renderer],safePath,s->prepareQL?"true":"false",s->favorites,s->quality,s->qualityChanged?"true":"false",
-        s->disableChecks?"true":"false",s->minimizeClose?"true":"false",s->startSmall?"true":"false");
+        s->disableChecks?"true":"false",s->minimizeClose?"true":"false",s->startSmall?"true":"false",
+        languageCodes[s->language],s->setupPending?"true":"false");
     if(length<0||(size_t)length>=sizeof(text))return 0;
     for(unsigned i=0;i<SDL_arraysize(s->favoriteAddress);++i) {
         if(!s->favoriteAddress[i][0])continue;
@@ -535,7 +549,7 @@ static void drawGlyph(SDL_Texture *atlas,unsigned int c,int x,int y,const float 
     SDL_RenderCopy(screen,atlas,&src,&dst);
 }
 
-static void text(SDL_Texture *atlas,int x,int y,const char *message,int limit,Uint8 r,Uint8 g,Uint8 b) {
+static void rawText(SDL_Texture *atlas,int x,int y,const char *message,int limit,Uint8 r,Uint8 g,Uint8 b) {
     const unsigned char *widths=atlas==smallFont?smallAdvance:textAdvance;
     const float color[4]={r/255.f,g/255.f,b/255.f,1};
 
@@ -547,6 +561,9 @@ static void text(SDL_Texture *atlas,int x,int y,const char *message,int limit,Ui
         x+=advance;
         limit-=advance;
     }
+}
+static void text(SDL_Texture *atlas,int x,int y,const char *message,int limit,Uint8 r,Uint8 g,Uint8 b) {
+    rawText(atlas,x,y,tr(message),limit,r,g,b);
 }
 
 static int nameWidth(const char *name,int bytes) {
@@ -593,6 +610,7 @@ static void controlPlate(SDL_Rect box,int selected,int enabled,int focused) {
     if(enabled&&focused)fill((SDL_Rect){box.x,box.y+box.h-2,box.w,2},238,83,62);
 }
 static void button(SDL_Rect box,const char *label,int selected,int enabled,int focused) {
+    label=tr(label);
     /* 1 selects an option, 2 is the main action. */
     if(selected==2&&enabled) {
         if(inside(box,pointerX,pointerY))fill(box,251,100,75);
@@ -603,15 +621,30 @@ static void button(SDL_Rect box,const char *label,int selected,int enabled,int f
     const char *glyph=label;
     while(*glyph)width+=smallAdvance[atlasGlyph(OVA_TextScalar(&glyph))];
     int accent=selected==1&&enabled;
-    text(smallFont,box.x+SDL_max(5,(box.w-width)/2),box.y+(box.h-24)/2,
+    rawText(smallFont,box.x+SDL_max(5,(box.w-width)/2),box.y+(box.h-24)/2,
          label,box.w-9,!enabled?132:accent?255:244,!enabled?137:accent?179:244,!enabled?148:accent?165:246);
+}
+static void nameColorButton(SDL_Rect box,int index,int focused) {
+    const float white[4]={1,1,1,1};
+    float ink[4];
+    const char label[2]={(char)('0'+index),0};
+    const int numberWidth=smallAdvance[(unsigned char)label[0]];
+    const int gap=7, size=16;
+    const int left=box.x+(box.w-numberWidth-gap-size)/2;
+    const int chip=left+numberWidth+gap, top=box.y+(box.h-size)/2;
+
+    controlPlate(box,0,1,focused);
+    rawText(smallFont,left,box.y+(box.h-24)/2,label,numberWidth,244,244,246);
+    OVA_TextInk(OVA_PALETTE_INK|index,white,1,ink);
+    fill((SDL_Rect){chip-1,top-1,size+2,size+2},101,106,116);
+    fill((SDL_Rect){chip,top,size,size},(Uint8)(ink[0]*255),(Uint8)(ink[1]*255),(Uint8)(ink[2]*255));
 }
 static void inputBox(SDL_Rect box,const char *value,const char *prompt,int focused) {
     if(focused)fill(box,238,83,62);
     else fill(box,56,60,69);
     fill((SDL_Rect){box.x+1,box.y+1,box.w-2,box.h-2},16,17,21);
     int active=value&&*value;
-    text(smallFont,box.x+9,box.y+(box.h-24)/2,active?value:prompt,box.w-18,
+    rawText(smallFont,box.x+9,box.y+(box.h-24)/2,active?value:tr(prompt),box.w-18,
          active?244:160,active?244:167,active?246:181);
 }
 static void section(int x,int y,const char *title) {
@@ -659,16 +692,16 @@ static void drawRoster(const OvaServerStatus *server,const OvaServerRoster *rost
     const SDL_Rect panel={x,y,w,height};
 
     fill(panel,20,23,31);
-    text(font,x+12,y+8,server->hostname,w-25,245,238,238);
+    rawText(font,x+12,y+8,server->hostname,w-25,245,238,238);
     rosterTime(clock,sizeof(clock),roster->seconds);
     if(result>0) {
-        if(roster->phase==0)snprintf(line,sizeof(line),"%s  |  Match %s",server->map,clock);
+        if(roster->phase==0)snprintf(line,sizeof(line),"%s  |  %s %s",server->map,tr("Match"),clock);
         else if(roster->phase==1 && roster->seconds>0)
-            snprintf(line,sizeof(line),"%s  |  Warmup %s",server->map,clock);
-        else snprintf(line,sizeof(line),"%s  |  %s",server->map,roster->phase==1?"Warmup":
-                      roster->phase==2?"Intermission":"Match status unavailable");
-    } else snprintf(line,sizeof(line),"%s  |  %s",server->map,result<0?"Server details unavailable":"Loading players");
-    text(smallFont,x+12,y+34,line,w-25,190,188,198);
+            snprintf(line,sizeof(line),"%s  |  %s %s",server->map,tr("Warmup"),clock);
+        else snprintf(line,sizeof(line),"%s  |  %s",server->map,tr(roster->phase==1?"Warmup":
+                      roster->phase==2?"Intermission":"Match status unavailable"));
+    } else snprintf(line,sizeof(line),"%s  |  %s",server->map,tr(result<0?"Server details unavailable":"Loading players"));
+    rawText(smallFont,x+12,y+34,line,w-25,190,188,198);
     if(result<=0)return;
     if(!roster->count) {
         text(smallFont,x+12,y+63,"No players connected",w-25,222,223,229);
@@ -684,7 +717,7 @@ static void drawRoster(const OvaServerStatus *server,const OvaServerRoster *rost
         const OvaServerPlayer *player=&roster->players[scroll+i];
         const int row=y+82+i*ROSTER_ROW_HEIGHT;
         if(!(i&1))fill((SDL_Rect){x+4,row,w-8,ROSTER_ROW_HEIGHT},30,32,42);
-        text(smallFont,x+12,row,player->name,168,239,241,244);
+        rawText(smallFont,x+12,row,player->name,168,239,241,244);
         text(smallFont,x+188,row,player->team>=0 && player->team<4?teams[player->team]:"-",87,
             player->team==1?250:199,player->team==2?218:190,player->team==2?255:196);
         snprintf(line,sizeof(line),"%d",player->score);
@@ -697,7 +730,7 @@ static void drawRoster(const OvaServerStatus *server,const OvaServerRoster *rost
         text(smallFont,x+432,row,clock,66,224,228,234);
     }
     if(roster->count>count) {
-        snprintf(line,sizeof(line),"%d-%d / %d   Scroll for more",scroll+1,scroll+count,roster->count);
+        snprintf(line,sizeof(line),tr("%d-%d / %d   Scroll for more"),scroll+1,scroll+count,roster->count);
         text(smallFont,x+12,y+81+count*ROSTER_ROW_HEIGHT,line,w-25,184,180,190);
     }
 }
@@ -742,7 +775,7 @@ typedef struct {
     SDL_Rect box;
     int w,h;
 } headerArt_t;
-static headerArt_t wordmark={.box={30,18,465,70}};
+static headerArt_t wordmark={.box={20,39,188,28}};
 static headerArt_t rocket={.box={LAUNCHER_WIDTH-527,0,527,214}};
 
 static void loadHeader(headerArt_t *art,const char *base,const char *name) {
@@ -805,23 +838,27 @@ static void drawHeader(headerArt_t *art) {
 }
 
 enum { SELECT_OA,SELECT_QL,SELECT_VK,SELECT_GL2,SELECT_GL1,
-    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_BALANCED,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,CONFIG_INFO,ASSET_INFO,EDIT_NAME,EDIT_PLAYER,EDIT_HUD,EDIT_WEAPONS,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
+    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_BALANCED,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,EDIT_PLAYER,EDIT_HUD,EDIT_WEAPONS,EDIT_AIM,EDIT_PREVIEW,EDIT_INPUT,EDIT_EXPORT,EDIT_RESTORE,EDIT_CONFIG,EDIT_AUTOEXEC,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
     NAME_COLOR_0, NAME_COLOR_9=NAME_COLOR_0+9, NAME_RGB, NAME_FACE, NAME_SHADE, NAME_BACKGROUND,
     NAME_CLEAR_BG, NAME_CLEAR_STYLE, NAME_STEADY, NAME_FLASH_B=NAME_STEADY+4, CONTROL_COUNT };
 static const SDL_Rect boxes[CONTROL_COUNT]={
     [SELECT_OA]={37,191,175,33}, [SELECT_QL]={216,191,175,33},
-    [FIELD_STEAM]={37,228,205,33}, [DETECT_STEAM]={246,228,67,33}, [BROWSE]={317,228,36,33},
+    [FIELD_STEAM]={37,228,229,33}, [DETECT_STEAM]={270,228,80,33}, [BROWSE]={354,228,37,33},
     [FIELD_NAME]={PAGE_MARGIN,170,PAGE_WIDTH,42},
-    [IMPORT_QL_CONFIG]={37,459,276,33}, [BROWSE_QL_CONFIG]={317,459,36,33},
-    [CONFIG_INFO]={357,459,34,33}, [ASSET_INFO]={357,228,34,33},
-    [EDIT_NAME]={37,525,104,33},[EDIT_PLAYER]={145,525,64,33},
-    [EDIT_HUD]={213,525,88,33},[EDIT_WEAPONS]={305,525,86,33},
-    [QUALITY]={37,294,115,33},[QUALITY_BALANCED]={156,294,116,33},[QUALITY_VISIBILITY]={276,294,115,33},
-    [QUALITY_NORMAL]={37,331,115,33},[QUALITY_CINEMA]={156,331,116,33},[QUALITY_CUSTOM]={276,331,115,33},
-    [SELECT_VK]={37,395,115,33},[SELECT_GL2]={156,395,116,33},[SELECT_GL1]={276,395,115,33},
-    [OPEN_CONFIG]={282,107,112,33},[OPEN_SITE]={399,107,110,33},[UPDATE_CLIENT]={910,648,130,33},
+    [QUALITY]={37,292,115,33},[QUALITY_BALANCED]={156,292,116,33},[QUALITY_VISIBILITY]={276,292,115,33},
+    [QUALITY_NORMAL]={37,329,115,33},[QUALITY_CINEMA]={156,329,116,33},[QUALITY_CUSTOM]={276,329,115,33},
+    [SELECT_VK]={37,393,115,33},[SELECT_GL2]={156,393,116,33},[SELECT_GL1]={276,393,115,33},
+    [EDIT_INPUT]={561,107,95,33},
+    [EDIT_EXPORT]={661,107,96,33},
+    [EDIT_RESTORE]={762,107,87,33},
+    [EDIT_CONFIG]={854,107,67,33},
+    [EDIT_AUTOEXEC]={926,107,96,33},
+    [EDIT_PREVIEW]={37,433,143,33}, [IMPORT_QL_CONFIG]={184,433,166,33}, [BROWSE_QL_CONFIG]={354,433,37,33},
+    [EDIT_PLAYER]={37,495,175,33}, [EDIT_WEAPONS]={216,495,175,33},
+    [EDIT_HUD]={37,532,175,33}, [EDIT_AIM]={216,532,175,33},
+    [OPEN_CONFIG]={311,107,130,33},[OPEN_SITE]={446,107,110,33},[UPDATE_CLIENT]={910,648,130,33},
     [PLAY]={37,PRIMARY_ACTION_Y,354,40},
-    [TAB_HOME]={20,107,62,33}, [TAB_NAME]={87,107,94,33}, [TAB_BROWSER]={186,107,91,33},
+    [TAB_HOME]={20,107,87,33}, [TAB_NAME]={112,107,112,33}, [TAB_BROWSER]={229,107,77,33},
     [REFRESH]={929,168,94,33}, [JOIN]={915,PRIMARY_ACTION_Y,108,40},
     [DIRECT_IP]={SERVER_COLUMN,PRIMARY_ACTION_Y,472,40},
     [FAVORITE]={SERVER_COLUMN,510,116,33}, [FILTER]={707,168,112,33}, [SORT]={824,168,100,33},
@@ -942,7 +979,7 @@ static int launch(const char *base, char **extra, int extraCount, const settings
 #endif
     if(extraCount>210 || snprintf(exe,sizeof(exe),"%s%s",base,binary)>=(int)sizeof(exe))return 0;
     arguments[n++]=exe;
-    int portable=0,explicitBase=0;
+    int portable=OVA_DEFAULT_PORTABLE,explicitBase=0;
 #ifdef _WIN32
     snprintf(binaryDir,sizeof(binaryDir),"%sbin",base);
 #else
@@ -967,9 +1004,8 @@ static int launch(const char *base, char **extra, int extraCount, const settings
     arguments[n++]="+set";arguments[n++]=key;arguments[n++]=quoted[values++]; \
 } while(0)
     {
-        static const char *const names[]={"custom","competitive","cinema","normal","visibility","balanced"};
         static const char *const explicitNames[]={"!custom","!competitive","!cinema","!normal","!visibility","!balanced"};
-        SET("ova_launcherQuality",state->qualityChanged?explicitNames[state->quality]:names[state->quality]);
+        SET("ova_launcherQuality",explicitNames[state->quality]);
     }
     SET("ova_launcherProvider",providerCvars[state->provider]);
     if(endpoint&&*endpoint)SET("ova_launcherEndpoint",endpoint);
@@ -1067,8 +1103,11 @@ static int checkOAAssets(const char *base) {
     return readablePK3(path);
 }
 
+static const char *assetReceipt(assetState_t state) {
+    return state==ASSETS_FULL?"full":state==ASSETS_BASE?"base":NULL;
+}
 static int assetsReady(int provider,int oaReady,assetState_t quakeLive,const ovaQLWorker_t *worker) {
-    return provider==OA?oaReady:!worker->process&&(quakeLive==ASSETS_FULL||quakeLive==ASSETS_BASE);
+    return provider==OA?oaReady:!worker->process&&assetReceipt(quakeLive)!=NULL;
 }
 
 static const char *assetPhase(int provider,int oaReady,assetState_t quakeLive,const ovaQLWorker_t *worker) {
@@ -1094,6 +1133,29 @@ static const char *assetPhase(int provider,int oaReady,assetState_t quakeLive,co
 
 static int validEndpoint(const char *endpoint) {
     return OVA_ValidLauncherAddress(endpoint,128);
+}
+
+// Keep the user's active asset choice intact. Only this connection may
+// temporarily use OA when a QL user joins an OpenArena server.
+typedef enum { MATCH_ASSETS, USE_INCLUDED_OA, NEED_QL } joinPolicy_t;
+static joinPolicy_t joinPolicy(int provider,const OvaServerStatus *server) {
+    if(!server || !server->provider || server->state!=OVA_SERVER_ONLINE)return MATCH_ASSETS;
+    if(!strcmp(server->provider,"ql"))return provider==QL?MATCH_ASSETS:NEED_QL;
+    return provider==QL?USE_INCLUDED_OA:MATCH_ASSETS;
+}
+
+static const OvaServerStatus *joinTarget(int selected,const char *direct,int count,
+                                        const OvaServerStatus *servers,const char *const *addresses) {
+    if(selected>=0)return selected<count?&servers[selected]:NULL;
+    if(!direct[0] || !validEndpoint(direct))return NULL;
+    const char *port=strrchr(direct,':');
+    const size_t len=(size_t)(port-direct);
+    const int number=atoi(port+1);
+    for(int i=0;i<count;i++) {
+        if(servers[i].port==number && strlen(addresses[i])==len && !strncmp(addresses[i],direct,len))
+            return &servers[i];
+    }
+    return NULL; // Unlisted endpoints still use the selected provider and the game's join checks.
 }
 
 static int favoriteSlot(const settings_t *state,const char *address,unsigned port) {
@@ -1134,30 +1196,11 @@ static void folderButton(int id,int enabled,int focus) {
     fill((SDL_Rect){x+2,y+5,14,6},50,51,61);
 }
 
-static void infoButton(int id) {
-    const SDL_Rect box=boxes[id];
-    controlPlate(box,0,1,0);
-    text(font,box.x+box.w/2-3,box.y+(box.h-22)/2,"i",16,240,240,243);
-}
-
-static void homeHelp(void) {
-    const int assets=inside(boxes[ASSET_INFO],pointerX,pointerY);
-    const int config=inside(boxes[CONFIG_INFO],pointerX,pointerY);
-    if(!assets && !config)return;
-    const int y=boxes[assets?ASSET_INFO:CONFIG_INFO].y;
-    fill((SDL_Rect){502,y,512,70},33,35,45);
-    text(smallFont,513,y+6,assets?"OpenArena is included with OVA.":"Imports compatible keys, mouse, HUD, and game settings.",433,240,240,243);
-    text(smallFont,513,y+27,assets?"Install Quake Live locally through Steam.":"OVA keeps its graphics, renderer, and audio settings.",475,240,240,243);
-    text(smallFont,513,y+48,assets?"Detect or choose a folder to start asset preparation.":"The folder button lets you pick the exact CFG file.",433,240,240,243);
-}
-
 typedef enum { SETUP_DONE, SETUP_ASSETS, SETUP_CONFIG, SETUP_IMPORTING, SETUP_NAME } setupStep_t;
 
 static int visibleControl(int control,int tab,int portable,setupStep_t setup,int qlReady) {
-    // Help hotspots never take click or Tab focus.
-    if(control==CONFIG_INFO || control==ASSET_INFO)return 0;
     if(control==SELECT_QL&&!qlReady)return 0;
-    if((control>=TAB_HOME&&control<=TAB_BROWSER)||control==OPEN_CONFIG||control==OPEN_SITE||control==UPDATE_CLIENT)
+    if((control>=EDIT_INPUT&&control<=EDIT_AUTOEXEC)||(control>=TAB_HOME&&control<=TAB_BROWSER)||control==OPEN_CONFIG||control==OPEN_SITE||control==UPDATE_CLIENT)
         return setup==SETUP_DONE;
     if(tab==TAB_NAME)
         return control==FIELD_NAME||control==SAVE_NAME||(portable&&setup==SETUP_DONE&&control==IMPORT_PROFILE)||control>=NAME_COLOR_0;
@@ -1178,31 +1221,44 @@ static void qualityButtons(int current,int focus) {
     }
 }
 
+static const SDL_Rect menuToggle={789,36,148,34};
+static const SDL_Rect languageBox={953,36,84,34};
 static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint32 now) {
     static int last=-1;
     static Uint32 since;
+    if(tab<0){last=-1;since=now;return;}
     static const char *const tip[CONTROL_COUNT]={
-        [SELECT_OA]="Play with the included OpenArena assets.",
-        [SELECT_QL]="Use assets from your local Quake Live installation.",
-            [SELECT_VK]="Use Vulkan for modern effects and low latency.",
-        [SELECT_GL2]="Use OpenGL 2 for broader hardware compatibility.",
-        [SELECT_GL1]="Use the classic OpenGL renderer on older hardware.",
+        [SELECT_OA]="Use the included assets. Red servers require Quake Live and cannot be joined.",
+        [SELECT_QL]="Use local Quake Live assets. Grey OpenArena servers are still playable.",
+        [SELECT_VK]="Use Vulkan for modern effects and low latency.",
+        [SELECT_GL2]="Try this renderer if Vulkan is unstable or unavailable.",
+        [SELECT_GL1]="Compatibility mode for older GPUs. Some effects are unavailable.",
         [FIELD_STEAM]="Enter the path to your local base game installation.",
         [DETECT_STEAM]="Find Quake Live and prepare its assets locally.",
         [BROWSE]="Choose your base game installation folder.",
         [FIELD_NAME]="Edit your name. Select text to apply a color or effect.",
-        [PLAY]="Start the game and open the main menu.",
-        [UPDATE_CLIENT]="Check GitHub for a client update.",
+        [EDIT_PLAYER]="Compare your model, teammates and enemies. Set colours and outlines for each group.",
+        [EDIT_AIM]="Set a pixel crosshair or load a local PNG. Each weapon can have its own sight.",
+        [EDIT_HUD]="Move and resize on-screen displays such as health and ammo before playing.",
+        [EDIT_WEAPONS]="Choose a model and sound per weapon. Listen before saving or apply a source to all compatible weapons.",
+        [EDIT_INPUT]="Bind movement, weapons and mouse buttons before playing.",
+        [EDIT_EXPORT]="Save launcher settings, binds, HUD, graphics and autoexec to a profile file.",
+        [EDIT_RESTORE]="Restore a trusted profile after backing up your current settings.",
+        [EDIT_CONFIG]="Open the active game configuration in a text editor.",
+        [EDIT_AUTOEXEC]="Open autoexec.cfg for commands run at startup. Create it if missing.",
+        [EDIT_PREVIEW]="Render a local map with this profile. Your settings stay unchanged.",
+        [PLAY]="Open the main menu with this renderer and profile. Use Join to enter a server directly.",
+        [UPDATE_CLIENT]="Check for the latest signed version and install it directly without intermediate updates.",
         [OPEN_CONFIG]="Open the folder containing your game settings.",
         [OPEN_SITE]="Open the official website.",
-        [IMPORT_QL_CONFIG]="Import compatible settings from your latest Quake Live CFG.",
+        [IMPORT_QL_CONFIG]="Import compatible CFG settings into Custom. Use the folder to pick a file instead of the latest CFG.",
         [BROWSE_QL_CONFIG]="Choose the exact game CFG file to import.",
         [TAB_HOME]="Choose your assets, renderer and graphics profile.",
         [TAB_NAME]="Edit your player name, colors and animation.",
         [TAB_BROWSER]="Search servers by name, map, mode or asset provider.",
         [REFRESH]="Request current map, player count and ping for each server.",
-        [JOIN]="Connect to the entered address or the selected server.",
-        [DIRECT_IP]="Enter a host and port. Direct connections use the Home assets.",
+        [JOIN]="Connect to the selected server or address. Grey is playable. Red requires Quake Live.",
+        [DIRECT_IP]="Enter host or IP and port, for example localhost:27960.",
         [FAVORITE]="Add or remove the selected server from your favorites.",
         [FILTER]="Switch between all servers and your favorites.",
         [SORT]="Switch between sorting by mode and by ping.",
@@ -1224,36 +1280,39 @@ static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint
         [NAME_STEADY+4]="Flash the text in the opposite timing phase."
     };
     static const char *const profiles[]={
-        "Restore your custom graphics for this renderer.",
-        "Use simple textures and disable post-processing.",
-        "Use the highest quality lighting and effects.",
-        "Use detailed textures and balanced effects.",
-        "Combine simple textures with balanced effects.",
-        "Use the previous Competitive settings with selected effects."
+        "Restore the graphics you last edited or imported for this renderer.",
+        "Maximise FPS. Simple surfaces and no optional screen effects.",
+        "Full lighting and depth effects. Use Vulkan for the most effects. Costs more FPS.",
+        "Detailed textures and reflections without lens blur.",
+        "Bright surfaces without motion blur, depth blur or reflections.",
+        "Keep simple map textures but add weapon detail and dynamic lights."
     };
     int i=-1;
-    if(pointerX>=0 && tab==TAB_HOME && (inside(boxes[CONFIG_INFO],pointerX,pointerY) ||
-                                       inside(boxes[ASSET_INFO],pointerX,pointerY))) {
-        last=-1;
-        homeHelp();
-        return;
-    }
     for(int c=0;c<CONTROL_COUNT;c++){
         if((visibleControl(c,tab,portable,setup,qlReady) || (c==SELECT_QL && tab==TAB_HOME)) &&
             inside(boxes[c],pointerX,pointerY)){i=c;break;}
     }
+    if(inside(languageBox,pointerX,pointerY))i=CONTROL_COUNT;
+    if(inside(menuToggle,pointerX,pointerY))i=CONTROL_COUNT+1;
     if(i!=last){last=i;since=now;return;}
     if(i<0 || now-since<350)return;
-    const char *line=tip[i];
+    const char *line=i==CONTROL_COUNT?"Choose a language or follow the system. Your choice is saved. Shortcut F9.":
+        i==CONTROL_COUNT+1?"Set update checks, startup and what happens when you close the launcher.":tip[i];
     if(i==SELECT_QL && !qlReady)line="Detect Quake Live or choose a folder to prepare these assets.";
     if(i>=NAME_COLOR_0 && i<=NAME_COLOR_9)line="Apply this color to the selected part of your name.";
     if(qualityControl(i))line=profiles[qualityId[i-QUALITY]];
     if(!line)return; // Server rows already show the live roster on hover.
-    const SDL_Rect box=boxes[i];
+    const SDL_Rect box=i==CONTROL_COUNT?languageBox:i==CONTROL_COUNT+1?menuToggle:boxes[i];
     const int h=qualityControl(i)?58:36;
     int w=24;
-    for(const char *p=line;*p;p++)w+=smallAdvance[atlasGlyph((unsigned char)*p)];
-    if(qualityControl(i))w=SDL_max(w,497);
+    line=tr(line);
+    for(const char *p=line;*p;)w+=smallAdvance[atlasGlyph(OVA_TextScalar(&p))];
+    if(qualityControl(i)){
+        int subWidth=24;
+        for(const char *p=tr("Custom graphics are saved automatically per renderer.");*p;)
+            subWidth+=smallAdvance[atlasGlyph(OVA_TextScalar(&p))];
+        w=SDL_max(w,subWidth);
+    }
     int x=SDL_max(10,SDL_min(box.x+(box.w-w)/2,LAUNCHER_WIDTH-w-10));
     int y=box.y-h-7;
     if(y<10)y=box.y+box.h+7;
@@ -1332,10 +1391,10 @@ static const char *gameProfileName(const char *directory) {
     return legacy ? "q3config.cfg" : OVA_PROFILE_CFG;
 }
 
-/* The engine reads the last archived name in this same profile; keep its other bytes. */
-static int storeProfileName(const char *directory,const char *name) {
+/* Preserve other settings, binds, comments and line endings. */
+static int storeProfileSetting(const char *directory,const char *key,const char *name) {
     char parent[MAX_OSPATH],path[MAX_OSPATH],temp[MAX_OSPATH],block[4096],setting[OVA_NAME_RAW_CAPACITY+20];
-    if(!*directory||!OVA_TextValidate(name,OVA_NAME_RAW_CAPACITY-1,OVA_NAME_VISIBLE_LIMIT,0))return 0;
+    if(!*directory)return 0;
     Q_strncpyz(parent,directory,sizeof(parent));
     char *separator=strrchr(parent,'/');
     if(!separator)return 0;
@@ -1357,13 +1416,21 @@ static int storeProfileName(const char *directory,const char *name) {
     }
     int ok=1;
     if(source) {
-        size_t count;
-        while((count=fread(block,1,sizeof(block),source))>0)
-            if(SDL_RWwrite(target,block,1,count)!=count){ok=0;break;}
-        if(ferror(source))ok=0;
+        int continuation=0;
+        while(fgets(block,sizeof(block),source)) {
+            const size_t bytes=strlen(block);
+            char command[16],variable[96];
+            int complete=bytes && block[bytes-1]=='\n';
+            int replace=!continuation && (complete||feof(source)) && !strchr(block,';') &&
+                sscanf(block,"%15s %95s",command,variable)==2 &&
+                !SDL_strcasecmp(command,"seta") && !SDL_strcasecmp(variable,key);
+            continuation=!complete;
+            if(!replace && SDL_RWwrite(target,block,1,bytes)!=bytes){ok=0;break;}
+        }
+        if(ferror(source)||(continuation&&SDL_RWwrite(target,"\n",1,1)!=1))ok=0;
         fclose(source);
     }
-    const int count=snprintf(setting,sizeof(setting),"\nseta name \"%s\"\n",name);
+    const int count=snprintf(setting,sizeof(setting),"seta %s \"%s\"\n",key,name);
     if(ok)ok=count>0&&(size_t)count<sizeof(setting)&&SDL_RWwrite(target,setting,1,(size_t)count)==(size_t)count;
     if(SDL_RWclose(target)<0)ok=0;
     if(ok)return atomicConfigReplace(temp,path);
@@ -1385,6 +1452,11 @@ static int openWebsite(void) {
 #endif
 }
 
+static int storeProfileName(const char *directory,const char *name) {
+    return OVA_TextValidate(name,OVA_NAME_RAW_CAPACITY-1,OVA_NAME_VISIBLE_LIMIT,0) &&
+        storeProfileSetting(directory,"name",name);
+}
+
 static void loadGameProfile(const char *directory,settings_t *state,int useLastProvider) {
     char path[MAX_OSPATH],line[1024];
     if(snprintf(path,sizeof(path),"%s/%s",directory,gameProfileName(directory))>=(int)sizeof(path))return;
@@ -1395,7 +1467,8 @@ static void loadGameProfile(const char *directory,settings_t *state,int useLastP
         if(!state->qualityChanged) {
             /* OVA stores these same IDs. Button order is independent. */
             int preset;
-            if(sscanf(line,"seta ova_graphicsPreset \"%d",&preset)==1 && preset>=0 && preset<6)
+            if(!SDL_strncasecmp(line,"seta ova_graphicsPreset ",24) &&
+               sscanf(line+24,"\"%d",&preset)==1 && preset>=0 && preset<6)
                 state->quality=preset;
         }
         if(useLastProvider) {
@@ -1480,8 +1553,26 @@ static int finishLayout(const char *base) {
 #endif
 }
 
+#ifdef _WIN32
+static HANDLE updateProcess;
+static int updateActive(void) {
+    if(!updateProcess)return 0;
+    if(WaitForSingleObject(updateProcess,0)==WAIT_TIMEOUT)return 1;
+    CloseHandle(updateProcess);updateProcess=NULL;
+    return 0;
+}
+#else
+static pid_t updateProcess;
+static int updateActive(void) {
+    if(updateProcess<=0)return 0;
+    if(waitpid(updateProcess,NULL,WNOHANG)==0)return 1;
+    updateProcess=0;
+    return 0;
+}
+#endif
 static int checkClientUpdates(const char *base,int startup,int portable) {
     char path[MAX_OSPATH];
+    if(updateActive())return 1;
     packagePath(base,"runtime/update_client.py",path,sizeof(path));
 #ifdef _WIN32
     char py[MAX_OSPATH],opts[MAX_OSPATH+96];
@@ -1489,7 +1580,11 @@ static int checkClientUpdates(const char *base,int startup,int portable) {
     snprintf(opts,sizeof(opts),"-I -B \"%s\" --launcher-pid %lu%s%s",path,(unsigned long)GetCurrentProcessId(),
              startup?" --startup":"",portable?" --portable":"");
     wchar_t *program=wide(py),*args=wide(opts);
-    int ok=program && args && (INT_PTR)ShellExecuteW(NULL,L"open",program,args,NULL,SW_HIDE)>32;
+    SHELLEXECUTEINFOW info={0};
+    info.cbSize=sizeof(info);info.fMask=SEE_MASK_NOCLOSEPROCESS;
+    info.lpVerb=L"open";info.lpFile=program;info.lpParameters=args;info.nShow=SW_HIDE;
+    int ok=program && args && ShellExecuteExW(&info);
+    if(ok)updateProcess=info.hProcess;
     SDL_free(program);SDL_free(args);
     return ok;
 #else
@@ -1497,41 +1592,76 @@ static int checkClientUpdates(const char *base,int startup,int portable) {
     snprintf(id,sizeof(id),"%ld",(long)getpid());
     pid_t action=fork();
     if(action==0){
-        pid_t child=fork();
-        if(child==0){
-            char *args[]={"python3","-I","-B",path,"--launcher-pid",id,NULL,NULL,NULL};
-            int n=6;
-            if(startup)args[n++]="--startup";
-            if(portable)args[n++]="--portable";
-            execvp(args[0],args);
-            _exit(1);
-        }
-        _exit(child<0);
+        char *args[]={"python3","-I","-B",path,"--launcher-pid",id,NULL,NULL,NULL};
+        int n=6;
+        if(startup)args[n++]="--startup";
+        if(portable)args[n++]="--portable";
+        execvp(args[0],args);
+        _exit(1);
     }
-    int status=0;
-    return action>0 && waitpid(action,&status,0)==action && WIFEXITED(status) && WEXITSTATUS(status)==0;
+    updateProcess=action;
+    return action>0;
 #endif
 }
 enum { MENU_UPDATES,MENU_CLOSE,MENU_MINIMIZED,
 #ifdef _WIN32
-       MENU_WINDOWS,MENU_STEAM,
+       MENU_WINDOWS,
 #endif
        MENU_CHECK,MENU_EXIT,MENU_COUNT };
-static const SDL_Rect menuToggle={741,26,171,36};
-static SDL_Rect menuItem(int i){return (SDL_Rect){677,68+38*i,346,36};}
+static SDL_Rect languageItem(int i){return (SDL_Rect){817,76+36*i,220,34};}
+static void languageMenu(int open,int row,int preference) {
+    static const char *const abbreviations[]={"","EN","DE","FR","IT","ES"};
+    int x=languageBox.x+10,y=languageBox.y+10;
+    controlPlate(languageBox,open,1,0);
+    /* Original small flag marks. No reliance on OS emoji fonts. */
+    fill((SDL_Rect){x-1,y-1,26,18},75,79,87);
+    if(uiLanguage==1) {
+        fill((SDL_Rect){x,y,24,16},24,49,104);
+        for(int i=0;i<24;i++) {
+            for(int j=0;j<2;j++){
+                int top=j?13-i*13/23:i*13/23;
+                fill((SDL_Rect){x+i,y+top,1,3},244,245,250);
+                fill((SDL_Rect){x+i,y+top+1,1,1},204,43,54);
+            }
+        }
+        fill((SDL_Rect){x,y+5,24,6},244,245,250);
+        fill((SDL_Rect){x+9,y,6,16},244,245,250);
+        fill((SDL_Rect){x,y+6,24,4},194,30,57);
+        fill((SDL_Rect){x+10,y,4,16},194,30,57);
+    } else if(uiLanguage==2 || uiLanguage==5) {
+        fill((SDL_Rect){x,y,24,16},196,31,38);
+        if(uiLanguage==2)fill((SDL_Rect){x,y,24,5},13,13,15);
+        fill((SDL_Rect){x,y+(uiLanguage==2?11:4),24,uiLanguage==2?5:8},255,195,19);
+    } else {
+        if(uiLanguage==3)fill((SDL_Rect){x,y,8,16},19,59,154);
+        else fill((SDL_Rect){x,y,8,16},12,146,91);
+        fill((SDL_Rect){x+8,y,8,16},250,250,250);
+        fill((SDL_Rect){x+16,y,8,16},210,36,53);
+    }
+    rawText(smallFont,x+30,y-4,abbreviations[uiLanguage],24,244,244,246);
+    for(int i=0;i<4;i++)fill((SDL_Rect){x+57+i,y+6+i,8-i*2,1},220,222,227);
+    if(!open)return;
+    fill((SDL_Rect){812,71,230,224},14,15,18);
+    for(int i=0;i<6;i++)button(languageItem(i),languageNames[i],i==preference,1,row==i);
+}
+
+static SDL_Rect menuItem(int i){return (SDL_Rect){677,76+38*i,346,36};}
 static void launcherMenu(int open,int row,const settings_t *state,int mode) {
+#ifndef _WIN32
+    (void)mode;
+#endif
     button(menuToggle,open?"Launcher   -":"Launcher   +",open,1,0);
     if(!open)return;
     static const char *labels[MENU_COUNT]={"Check updates on startup","Minimize on close","Start minimized",
 #ifdef _WIN32
-        "Start with Windows","Start with Steam",
+        "Start with Windows",
 #endif
         "Check for updates","Exit launcher"};
-    fill((SDL_Rect){672,63,356,38*MENU_COUNT+8},22,23,30);
+    fill((SDL_Rect){672,71,356,38*MENU_COUNT+8},22,23,30);
     for(int i=0;i<MENU_COUNT;i++) {
         int on=i==MENU_UPDATES?!state->disableChecks:i==MENU_CLOSE?state->minimizeClose:i==MENU_MINIMIZED?state->startSmall:
 #ifdef _WIN32
-            i==MENU_WINDOWS?mode==1:i==MENU_STEAM?mode==2:
+            i==MENU_WINDOWS?mode==1:
 #endif
             0;
         SDL_Rect area=menuItem(i);
@@ -1567,7 +1697,7 @@ int main(int argc,char **argv) {
 #ifdef _WIN32
     const HRESULT com=CoInitializeEx(NULL,COINIT_APARTMENTTHREADED);
 #endif
-    int portable=0;
+    int portable=OVA_DEFAULT_PORTABLE;
     for(int i=1;i<argc;++i)if(!strcmp(argv[i],"--portable"))portable=1;
     char *base=SDL_GetBasePath(),*prefs=portable?NULL:launcherPreferencesPath();
     char config[MAX_OSPATH],install[MAX_OSPATH]="",status[128]="",selectedConfig[MAX_OSPATH]="";
@@ -1575,7 +1705,7 @@ int main(int argc,char **argv) {
     settings_t state={0};
     state.quality=3;
     child_t child={0};
-    int running=0,done=0,result=0,focus=PLAY,tab=TAB_HOME;
+    int restoring=0,running=0,done=0,result=0,focus=PLAY,tab=TAB_HOME;
     int filtered=0,sortPing=0,selected=-1,page=0;
     int rosterResult=0,rosterScroll=0;
     Uint32 rosterSince=0;
@@ -1609,7 +1739,9 @@ int main(int argc,char **argv) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"OpenVampArena","The launcher settings path is too long.",NULL);
         return 1;
     }
-    setupStep_t setup=loadSettings(config,&state)?SETUP_DONE:SETUP_ASSETS;
+    setupStep_t setup=loadSettings(config,&state)&&!state.setupPending?SETUP_DONE:SETUP_ASSETS;
+    state.setupPending=setup!=SETUP_DONE;
+    uiLanguage=state.language?state.language:systemLanguage();
     char profileDirectory[MAX_OSPATH]="",qlDraft[MAX_OSPATH];
     if(configFolder(base,portable,profileDirectory,sizeof(profileDirectory)))
         loadGameProfile(profileDirectory,&state,1);
@@ -1639,7 +1771,6 @@ int main(int argc,char **argv) {
     int masterComplete=0,count=0;
     Uint32 interactiveUntil=0;
     ovaQLWorker_t qlWorker={0},profileCopy={0},editor={0};
-    int nameEditor=0;
     assetState_t qlAssets=ASSETS_CHECK;
     const int oaReady=checkOAAssets(base);
     char package[MAX_OSPATH],legacyMaps[MAX_OSPATH];
@@ -1654,7 +1785,7 @@ int main(int argc,char **argv) {
         }
     }
     Uint32 nextAssetCheck=0;
-    int menuOpen=0,menuRow=0,checkPending=!state.disableChecks;
+    int langOpen=0,langRow=0,menuOpen=0,menuRow=0,checkPending=!state.disableChecks;
 #ifdef _WIN32
     loginMode=launcherLoginMode(portable);
 #endif
@@ -1669,16 +1800,22 @@ int main(int argc,char **argv) {
                 SDL_Delay(35);
                 continue;
             }
-            if(code==OVA_QL_WORKER_READY && nameEditor){
-                settings_t edited=state;
-                loadGameProfile(profileDirectory,&edited,0);
-                Q_strncpyz(state.name,edited.name,sizeof(state.name));
-                nameCursor=(int)strlen(state.name);
-                nameSelection=-1;
-                nameChanged=0;
-            }
             if(code!=OVA_QL_WORKER_READY)
                 Q_strncpyz(status,"Editor unavailable. Check the desktop runtime and profile.",sizeof(status));
+            if(restoring && code==OVA_QL_WORKER_READY) {
+                loadSettings(config,&state);
+                loadGameProfile(profileDirectory,&state,0);
+                uiLanguage=state.language?state.language:systemLanguage();
+                char restored[MAX_OSPATH]="";
+                if(!resolveSteam(state.qlPath,restored))detectSteam(restored);
+                if(strcmp(restored,install)) {
+                    OVA_QLWorkerCancel(&qlWorker);
+                    Q_strncpyz(install,restored,sizeof(install));
+                    Q_strncpyz(qlDraft,restored,sizeof(qlDraft));
+                    qlAssets=ASSETS_CHECK;
+                }
+            }
+            restoring=0;
             SDL_RaiseWindow(window);
         }
 #ifdef _WIN32
@@ -1773,7 +1910,7 @@ int main(int argc,char **argv) {
         }
         const int lastPage=visibleCount?(visibleCount-1)/6:0;
         page=SDL_min(page,lastPage);
-        int activate=-1;
+        int activate=-1,editRequest=-1;
         int consentChoice=-1;
         while(wake||SDL_PollEvent(&ev)) {
             wake=0;
@@ -1783,6 +1920,42 @@ int main(int argc,char **argv) {
                 done=1;break;
             }
             if(running)continue;
+            if((ev.type==SDL_KEYDOWN && ev.key.keysym.sym==SDLK_F9 && !ev.key.repeat) ||
+               (ev.type==SDL_MOUSEBUTTONDOWN && ev.button.button==SDL_BUTTON_LEFT &&
+                inside(languageBox,ev.button.x,ev.button.y))) {
+                langOpen=!langOpen;langRow=state.language;menuOpen=0;continue;
+            }
+            if(langOpen) {
+                int choice=-1;
+                if(ev.type==SDL_WINDOWEVENT && ev.window.event==SDL_WINDOWEVENT_FOCUS_LOST)langOpen=0;
+                if(ev.type==SDL_KEYDOWN) {
+                    switch(ev.key.keysym.sym) {
+                        case SDLK_ESCAPE:langOpen=0;break;
+                        case SDLK_DOWN:langRow=(langRow+1)%6;break;
+                        case SDLK_UP:langRow=(langRow+5)%6;break;
+                        case SDLK_RETURN:case SDLK_KP_ENTER:choice=langRow;break;
+                    }
+                } else if(ev.type==SDL_MOUSEBUTTONDOWN) {
+                    if(ev.button.button==SDL_BUTTON_LEFT)
+                        for(int i=0;i<6;i++)if(inside(languageItem(i),ev.button.x,ev.button.y))choice=i;
+                    langOpen=0;
+                } else if(ev.type==SDL_MOUSEMOTION) {
+                    for(int i=0;i<6;i++)if(inside(languageItem(i),ev.motion.x,ev.motion.y))langRow=i;
+                }
+                if(choice>=0) {
+                    settings_t edited=state;
+                    edited.language=choice;
+                    if(saveSettings(config,&edited)) {
+                        state.language=choice;
+                        uiLanguage=choice?choice:systemLanguage();
+                    } else {
+                        statusKind=-1;
+                        Q_strncpyz(status,"Could not save launcher settings.",sizeof(status));
+                    }
+                    langOpen=0;
+                }
+                continue;
+            }
             if(setup==SETUP_DONE) {
                 int choose=-1;
                 int click=ev.type==SDL_MOUSEBUTTONDOWN && ev.button.button==SDL_BUTTON_LEFT;
@@ -1808,8 +1981,8 @@ int main(int argc,char **argv) {
                     if(choose==MENU_EXIT){done=1;break;}
                     if(choose==MENU_CHECK){activate=UPDATE_CLIENT;menuOpen=0;}
 #ifdef _WIN32
-                    if(choose==MENU_WINDOWS || choose==MENU_STEAM){
-                        int mode=choose==MENU_WINDOWS?1:2;
+                    if(choose==MENU_WINDOWS){
+                        int mode=1;
                         if(!launcherSetLogin(loginMode==mode?0:mode,portable))
                             Q_strncpyz(status,"Could not save this startup option.",sizeof(status));
                         loginMode=launcherLoginMode(portable);
@@ -1908,7 +2081,7 @@ int main(int argc,char **argv) {
                 if(!ev.key.repeat&&(key==SDLK_RETURN||key==SDLK_KP_ENTER))activate=focus==DIRECT_IP?JOIN:focus==FIELD_NAME&&setup==SETUP_NAME?SAVE_NAME:focus;
                 if(field && key==SDLK_BACKSPACE){eraseText(field);if(focus==FIELD_NAME)nameChanged=1;if(focus==SEARCH){page=0;selected=-1;}}
                 if(field && key==SDLK_v && (ev.key.keysym.mod&KMOD_CTRL)) {
-                    char *clip=SDL_GetClipboardText();if(clip){appendText(field,size,clip);SDL_free(clip);if(focus==FIELD_NAME)nameChanged=1;if(focus==SEARCH){page=0;selected=-1;}}
+                    char *clip=SDL_GetClipboardText();if(clip){if(focus==DIRECT_IP)selected=-1;appendText(field,size,clip);SDL_free(clip);if(focus==FIELD_NAME)nameChanged=1;if(focus==SEARCH){page=0;selected=-1;}}
                 }
             }
             if(ev.type==SDL_TEXTINPUT) {
@@ -1952,15 +2125,10 @@ int main(int argc,char **argv) {
         if(activate>=0) {
             if(activate!=SAVE_NAME)statusKind=0;
             focus=activate;
-            if(activate>=EDIT_NAME&&activate<=EDIT_WEAPONS) {
-                const char *pages[]={"name","player","hud","weapons"};
-                const char *provider=playProvider==QL && qlReady && Sys_QLPathReadable(install) ? install : NULL;
-                nameEditor=activate==EDIT_NAME;
-                if(nameEditor && nameChanged) {tab=TAB_NAME;focus=FIELD_NAME;continue;}
-                if(!profileCopy.process && !OVA_EditorStart(&editor,package,profileDirectory,
-                    gameProfileName(profileDirectory),pages[activate-EDIT_NAME],provider))
-                    Q_strncpyz(status,"Could not open the profile editor.",sizeof(status));
-                continue;
+            if(activate>=EDIT_PLAYER && activate<=EDIT_AUTOEXEC) {
+                /* Present focus and remove hover overlays before starting a modal child. */
+                editRequest=activate;
+                activate=-1;
             }
             if(activate>=TAB_HOME&&activate<=TAB_BROWSER)tab=activate;
             if(activate==REFRESH) {
@@ -1981,30 +2149,27 @@ int main(int argc,char **argv) {
                     const int row=order[index];
                     selected=row;
                     direct[0]=0;
-                    if(servers[row].provider&&servers[row].state==OVA_SERVER_ONLINE) {
-                        const int provider=!strcmp(servers[row].provider,"ql")?QL:OA;
-                        if(provider==QL&&!qlReady)
-                            Q_strncpyz(status,"Prepare Quake Live assets before joining this server.",sizeof(status));
-                        else {
-                            state.provider=provider;
-                            status[0]=0;
-                            saveSettings(config,&state);
-                        }
-                    }
+                    status[0]=0;
+                    if(ev.type==SDL_MOUSEBUTTONDOWN && ev.button.clicks==2)activate=JOIN;
                 }
             }
             if(activate==FAVORITE&&selected>=0&&selected<count) {
                 if(toggleFavorite(&state,selected,addresses[selected],servers[selected].port))saveSettings(config,&state);
                 else Q_strncpyz(status,"The favourites list is full.",sizeof(status));
             }
+            int launchProvider=state.provider;
             if(activate==JOIN) {
-                if(selected>=0&&selected<count&&servers[selected].state==OVA_SERVER_ONLINE) {
-                    int provider=!strcmp(servers[selected].provider,"ql")?QL:OA;
-                    if(assetsReady(provider,oaReady,qlAssets,&qlWorker)) {
-                        state.provider=provider;
-                        snprintf(endpoint,sizeof(endpoint),"%s:%u",addresses[selected],servers[selected].port);
-                        activate=PLAY;
-                    } else Q_strncpyz(status,"Prepare the server assets before joining.",sizeof(status));
+                const OvaServerStatus *target=joinTarget(selected,direct,count,servers,addresses);
+                const joinPolicy_t policy=joinPolicy(state.provider,target);
+                if(policy==NEED_QL) {
+                    Q_strncpyz(status,"Select Quake Live on Home to join this server.",sizeof(status));
+                    statusKind=-1;
+                    continue;
+                }
+                if(policy==USE_INCLUDED_OA)launchProvider=OA;
+                if(selected>=0 && target && target->state==OVA_SERVER_ONLINE) {
+                    snprintf(endpoint,sizeof(endpoint),"%s:%u",addresses[selected],target->port);
+                    activate=PLAY;
                 } else if(selected<0&&validEndpoint(direct)) {
                     Q_strncpyz(endpoint,direct,sizeof(endpoint));
                     activate=PLAY;
@@ -2034,7 +2199,7 @@ int main(int argc,char **argv) {
                 packagePath(base,"userdata",portableProfile,sizeof(portableProfile));
                 importingConfig=1;
                 if(OVA_QLConfigImportStart(&profileCopy,package,install[0]?install:NULL,
-                                           portable?portableProfile:NULL,selectedConfig[0]?selectedConfig:NULL)) {
+                                           portable?portableProfile:NULL,selectedConfig[0]?selectedConfig:NULL,rendererCvars[state.renderer])) {
                     statusKind=0;
                     Q_strncpyz(status,"Reading and importing compatible settings...",sizeof(status));
                 } else {
@@ -2083,7 +2248,9 @@ int main(int argc,char **argv) {
                     Q_strncpyz(status,"Check the player name, formatting and length.",sizeof(status));
                 else if(storeProfileName(profileDirectory,state.name)) {
                     nameChanged=0;
+                    state.setupPending=0;
                     if(setup==SETUP_NAME&&!saveSettings(config,&state)) {
+                        state.setupPending=1;
                         statusKind=-1;
                         Q_strncpyz(status,"Could not save launcher settings.",sizeof(status));
                     } else {
@@ -2100,7 +2267,12 @@ int main(int argc,char **argv) {
             if(qualityControl(activate)){
                 state.quality=qualityId[activate-QUALITY];
                 state.qualityChanged=1;
-                saveSettings(config,&state);
+                char id[12];
+                snprintf(id,sizeof(id),"%d",state.quality);
+                if(!saveSettings(config,&state)||!storeProfileSetting(profileDirectory,"ova_graphicsPreset",id)) {
+                    statusKind=-1;
+                    Q_strncpyz(status,"Could not save launcher settings.",sizeof(status));
+                }
             }
             if(activate==UPDATE_CLIENT){
                 int ok=checkClientUpdates(base,0,portable);
@@ -2115,7 +2287,13 @@ int main(int argc,char **argv) {
                 status[0]=0;
                 saveSettings(config,&state);
             }
-            if(activate>=SELECT_VK&&activate<=SELECT_GL1)state.renderer=activate-SELECT_VK;
+            if(activate>=SELECT_VK&&activate<=SELECT_GL1) {
+                state.renderer=activate-SELECT_VK;
+                if(!saveSettings(config,&state)||!storeProfileSetting(profileDirectory,"cl_renderer",rendererCvars[state.renderer])) {
+                    statusKind=-1;
+                    Q_strncpyz(status,"Could not save launcher settings.",sizeof(status));
+                }
+            }
             if(activate==DETECT_STEAM||activate==BROWSE||activate==FIELD_STEAM) {
                 char path[MAX_OSPATH]="",candidate[MAX_OSPATH]="";
                 const int automatic=activate==DETECT_STEAM;
@@ -2146,6 +2324,7 @@ int main(int argc,char **argv) {
             }
             if(activate==PLAY) {
                 settings_t gameSettings=state;
+                gameSettings.provider=launchProvider;
                 if(profileCopy.process) {
                     Q_strncpyz(status,"Wait for the portable profile copy to finish.",sizeof(status));
                 } else if(!assetsReady(gameSettings.provider,oaReady,qlAssets,&qlWorker)) {
@@ -2154,7 +2333,7 @@ int main(int argc,char **argv) {
                     Q_strncpyz(status,"Check the player name, formatting and length.",sizeof(status));
                     tab=TAB_NAME;
                     focus=FIELD_NAME;
-                } else if(launch(base,argv+1,argc-1,&gameSettings,install,nameChanged,endpoint,qlAssets==ASSETS_FULL?"full":"base",&child)) {
+                } else if(launch(base,argv+1,argc-1,&gameSettings,install,nameChanged,endpoint,assetReceipt(qlAssets),&child)) {
                     if(gameSettings.provider==OA)OVA_QLWorkerCancel(&qlWorker);
                     running=1;
                     SDL_HideWindow(window);
@@ -2188,7 +2367,7 @@ int main(int argc,char **argv) {
         SDL_RenderClear(screen);
         drawHeader(&wordmark);
         drawHeader(&rocket);
-        text(smallFont,940,35,VERSION,78,207,211,219);
+        text(smallFont,228,44,VERSION,76,207,211,219);
         if(setup==SETUP_ASSETS||setup==SETUP_CONFIG||setup==SETUP_IMPORTING) {
             const int assets=setup==SETUP_ASSETS, importing=setup==SETUP_IMPORTING;
             fill(consentPanel,28,29,36);
@@ -2214,6 +2393,7 @@ int main(int argc,char **argv) {
                     }
                 }
             }
+            languageMenu(langOpen,langRow,state.language);
             SDL_RenderPresent(screen);
             SDL_Delay(16);
             continue;
@@ -2245,10 +2425,15 @@ int main(int argc,char **argv) {
         }
         if(setup==SETUP_NAME)text(font,PAGE_MARGIN,115,"Player Name",455,240,240,243);
         else {
-            button(boxes[TAB_HOME],"Home",tab==TAB_HOME,1,focus==TAB_HOME);
-            button(boxes[TAB_NAME],"Name style",tab==TAB_NAME,1,focus==TAB_NAME);
+            button(boxes[TAB_HOME],"Overview",tab==TAB_HOME,1,focus==TAB_HOME);
+            button(boxes[TAB_NAME],"Player Name",tab==TAB_NAME,1,focus==TAB_NAME);
             button(boxes[TAB_BROWSER],"Servers",tab==TAB_BROWSER,1,focus==TAB_BROWSER);
             button(boxes[OPEN_CONFIG],"Config folder",0,1,focus==OPEN_CONFIG);
+            button(boxes[EDIT_INPUT],"Input",0,!profileCopy.process,focus==EDIT_INPUT);
+            button(boxes[EDIT_EXPORT],"Save as...",0,!profileCopy.process,focus==EDIT_EXPORT);
+            button(boxes[EDIT_RESTORE],"Load...",0,!profileCopy.process,focus==EDIT_RESTORE);
+            button(boxes[EDIT_CONFIG],"CFG",0,!profileCopy.process,focus==EDIT_CONFIG);
+            button(boxes[EDIT_AUTOEXEC],"Autoexec",0,!profileCopy.process,focus==EDIT_AUTOEXEC);
             button(boxes[OPEN_SITE],"OVA Website",0,1,focus==OPEN_SITE);
             button(boxes[UPDATE_CLIENT],"Update client",0,1,focus==UPDATE_CLIENT);
         }
@@ -2275,15 +2460,8 @@ int main(int argc,char **argv) {
             text(smallFont,PAGE_MARGIN,228,"Preview",160,197,188,195);
             fill((SDL_Rect){PAGE_MARGIN,254,PAGE_WIDTH,52},28,29,36);
             drawNamePreview(state.name,PAGE_MARGIN+11,265,PAGE_WIDTH-35,now);
-            for(int i=0;i<10;i++) {
-                const SDL_Rect swatch=boxes[NAME_COLOR_0+i];
-                const unsigned int ink=OVA_PALETTE_INK|i;
-                float color[4], baseColor[4]={1,1,1,1};
-                char label[2]={(char)('0'+i),0};
-                OVA_TextInk(ink,baseColor,1,color);
-                button(swatch,label,0,1,focus==NAME_COLOR_0+i);
-                fill((SDL_Rect){swatch.x+24,swatch.y+8,13,18},(Uint8)(color[0]*255),(Uint8)(color[1]*255),(Uint8)(color[2]*255));
-            }
+            for(int i=0;i<10;i++)
+                nameColorButton(boxes[NAME_COLOR_0+i],i,focus==NAME_COLOR_0+i);
             button(boxes[NAME_RGB],nameHex[0]?nameHex:"Six-digit RGB",0,1,focus==NAME_RGB);
             button(boxes[NAME_FACE],"Text",nameInkTarget==NAME_FACE,1,focus==NAME_FACE);
             button(boxes[NAME_SHADE],"Shadow",nameInkTarget==NAME_SHADE,1,focus==NAME_SHADE);
@@ -2296,13 +2474,13 @@ int main(int argc,char **argv) {
             if(portable&&setup==SETUP_DONE)button(boxes[IMPORT_PROFILE],"Import Portable Profile",0,!profileCopy.process,focus==IMPORT_PROFILE);
         } else if(tab==TAB_HOME) {
             section(37,165,"GAME ASSETS");
-            section(37,268,"GRAPHICS PROFILE");
-            section(37,369,"RENDERER");
-            section(37,433,"CONFIGURATION");
-            section(37,499,"PLAYER");
+            section(37,265,"GRAPHICS PROFILE");
+            button(boxes[EDIT_PREVIEW],"Map preview",0,!profileCopy.process,focus==EDIT_PREVIEW);
+            section(37,366,"RENDERER");
+            section(37,470,"PERSONALISE");
             button(boxes[SELECT_OA],providerNames[OA],playProvider==OA,1,focus==SELECT_OA);
             button(boxes[SELECT_QL],providerNames[QL],playProvider==QL,qlReady,focus==SELECT_QL);
-            button(boxes[EDIT_NAME],"Player Name",0,!profileCopy.process,focus==EDIT_NAME);
+            button(boxes[EDIT_AIM],"Crosshair",0,!profileCopy.process,focus==EDIT_AIM);
             button(boxes[EDIT_PLAYER],"Player",0,!profileCopy.process,focus==EDIT_PLAYER);
             button(boxes[EDIT_HUD],"HUD Editor",0,!profileCopy.process,focus==EDIT_HUD);
             button(boxes[EDIT_WEAPONS],"Weapons",0,!profileCopy.process,focus==EDIT_WEAPONS);
@@ -2318,13 +2496,11 @@ int main(int argc,char **argv) {
             inputBox(boxes[FIELD_STEAM],shown,"Quake Live folder",focus==FIELD_STEAM);
             button(boxes[DETECT_STEAM],"Detect",0,1,focus==DETECT_STEAM);
             folderButton(BROWSE,1,focus);
-            infoButton(ASSET_INFO);
             for(int i=0;i<=GL1;++i)button(boxes[SELECT_VK+i],renderers[i],state.renderer==i,1,focus==SELECT_VK+i);
             qualityButtons(state.quality,focus);
             button(boxes[IMPORT_QL_CONFIG],profileCopy.process&&importingConfig?"Importing config...":*selectedConfig?"Import selected CFG":"Import CFG",
                    0,!profileCopy.process,focus==IMPORT_QL_CONFIG);
             folderButton(BROWSE_QL_CONFIG,!profileCopy.process,focus);
-            infoButton(CONFIG_INFO);
             button(boxes[PLAY],"Play",2,!profileCopy.process&&assetsReady(playProvider,oaReady,qlAssets,&qlWorker),focus==PLAY);
         }
         if(tab!=TAB_NAME) {
@@ -2348,7 +2524,7 @@ int main(int argc,char **argv) {
             section(690,216,"Map");
             section(801,216,"Mode");
             section(893,216,"Players");
-            section(962,216,"Ping");
+            section(972,216,"Ping");
             if(!visibleCount) {
                 const char *empty=filtered?"No favourite servers":*search?"No matching servers":
                     masterComplete?"No servers found":"Looking for servers...";
@@ -2365,7 +2541,10 @@ int main(int argc,char **argv) {
                 const int y=box.y+9;
                 char line[175];
                 snprintf(line,sizeof(line),"%s%s",isFavorite(&state,i,addresses[i],server->port)?"* ":"",server->hostname);
-                text(smallFont,446,y,line,238,244,244,246);
+                const joinPolicy_t policy=joinPolicy(state.provider,server);
+                const SDL_Color ink=policy==NEED_QL?(SDL_Color){255,115,111,255}:
+                    policy==USE_INCLUDED_OA?(SDL_Color){153,160,172,255}:(SDL_Color){244,244,246,255};
+                rawText(smallFont,446,y,line,238,ink.r,ink.g,ink.b);
                 if(server->state==OVA_SERVER_ONLINE) {
                     const size_t mapLength=strlen(server->map);
                     const char *map=server->map;
@@ -2373,33 +2552,39 @@ int main(int argc,char **argv) {
                         snprintf(line,sizeof(line),"Race #%s",map+mapLength-6);
                         map=line;
                     }
-                    text(smallFont,690,y,map,106,212,215,224);
+                    rawText(smallFont,690,y,map,106,ink.r,ink.g,ink.b);
                     const char *mode=!strcmp(server->mode,"classic")?"Classic":
                                      !strcmp(server->mode,"vamp")?"Vamp":"Race";
                     snprintf(line,sizeof(line),"%s / %s",!strcmp(server->provider,"ql")?"QL":"OA",mode);
-                    text(smallFont,801,y,line,87,212,215,224);
+                    rawText(smallFont,801,y,line,87,ink.r,ink.g,ink.b);
                     snprintf(line,sizeof(line),"%d/%d",server->clients,server->max_clients);
-                    text(smallFont,893,y,line,68,244,244,246);
+                    rawText(smallFont,893,y,line,68,ink.r,ink.g,ink.b);
                     snprintf(line,sizeof(line),"%d ms",server->ping_ms);
-                    text(smallFont,962,y,line,60,171,177,189);
+                    rawText(smallFont,972,y,line,50,ink.r,ink.g,ink.b);
                 } else text(smallFont,690,y,server->state==OVA_SERVER_PENDING?"Checking server":"No response",265,171,177,189);
             }
             button(boxes[FAVORITE],selected>=0&&selected<count&&isFavorite(&state,selected,addresses[selected],servers[selected].port)
                    ?"Unfavourite":"Favourite",0,selected>=0&&selected<count,focus==FAVORITE);
-            if(selected>=0&&selected<count&&servers[selected].state==OVA_SERVER_ONLINE) {
+            const OvaServerStatus *target=joinTarget(selected,direct,count,servers,addresses);
+            const joinPolicy_t policy=joinPolicy(state.provider,target);
+            if(policy==NEED_QL)
+                text(smallFont,565,514,"Select Quake Live on Home to join this server.",lastPage?370:449,255,115,111);
+            else if(policy==USE_INCLUDED_OA)
+                text(smallFont,565,514,"This match will use OpenArena assets.",lastPage?370:449,180,188,200);
+            else if(target && target->state==OVA_SERVER_ONLINE) {
                 char detail[120];
-                snprintf(detail,sizeof(detail),"%s   /   %s",servers[selected].map,servers[selected].pure?"Pure":"Open");
-                text(smallFont,565,514,detail,lastPage?370:449,171,177,189);
+                snprintf(detail,sizeof(detail),"%s   /   %s",target->map,target->pure?"Pure":"Open");
+                rawText(smallFont,565,514,detail,lastPage?370:449,171,177,189);
             }
             if(lastPage) {
                 button(boxes[PREV_PAGE],"<",0,page>0,focus==PREV_PAGE);
                 button(boxes[NEXT_PAGE],">",0,page<lastPage,focus==NEXT_PAGE);
             }
-            const int joinProvider=selected>=0&&servers[selected].provider
-                ? (!strcmp(servers[selected].provider,"ql")?QL:OA):state.provider;
+            const int joinProvider=policy==USE_INCLUDED_OA?OA:state.provider;
             section(SERVER_COLUMN,548,"CONNECT  /  HOST OR HOST:PORT");
-            button(boxes[JOIN],"Join server",2,!profileCopy.process&&assetsReady(joinProvider,oaReady,qlAssets,&qlWorker)&&
-                ((selected>=0&&servers[selected].state==OVA_SERVER_ONLINE)||
+            button(boxes[JOIN],"Join server",2,policy!=NEED_QL&&!profileCopy.process&&
+                assetsReady(joinProvider,oaReady,qlAssets,&qlWorker)&&
+                ((selected>=0&&target&&target->state==OVA_SERVER_ONLINE)||
                  (selected<0&&validEndpoint(direct))),focus==JOIN);
             inputBox(boxes[DIRECT_IP],direct,"Direct address",focus==DIRECT_IP);
         }
@@ -2411,22 +2596,42 @@ int main(int argc,char **argv) {
         const char *label=progressProvider==QL&&!install[0]?
             "base game installation missing. Use Detect or choose a folder.":
             assetPhase(progressProvider,oaReady,qlAssets,&qlWorker);
+        label=tr(label);
         if(percent)snprintf(phase,sizeof(phase),"%s   %d%%",label,percent);
         else Q_strncpyz(phase,label,sizeof(phase));
-        if(pending) {
+        const int checking=updateActive();
+        if(pending || checking) {
             fill((SDL_Rect){20,633,1020,3},40,43,50);
-            const int length=percent?1020*percent/100:128;
-            const int offset=percent?0:(int)(now%1800)*(1020-length)/1800;
+            const int length=pending&&percent?1020*percent/100:128;
+            const int offset=pending&&percent?0:(int)(now%1800)*(1020-length)/1800;
             fill((SDL_Rect){20+offset,633,length,3},238,83,62);
         }
         text(smallFont,20,*status?639:652,phase,870,readyAssets?145:171,readyAssets?223:177,readyAssets?190:189);
         text(smallFont,20,664,status,870,statusKind<0?235:statusKind>0?160:205,
              statusKind<0?143:statusKind>0?223:204,statusKind<0?151:statusKind>0?177:214);
-        if(!menuOpen && !running && !setupPopup && SDL_GetMouseFocus()==window)launcherHelp(tab,portable,setup,qlReady,now);
-        if(!menuOpen && hover>=0 && now-rosterSince>=350)
+        if(editRequest<0 && !langOpen && !menuOpen && !running && !setupPopup && SDL_GetMouseFocus()==window)
+            launcherHelp(tab,portable,setup,qlReady,now);
+        else launcherHelp(-1,portable,setup,qlReady,now);
+        if(editRequest<0 && !langOpen && !menuOpen && hover>=0 && now-rosterSince>=350)
             drawRoster(&servers[hover],&roster,rosterResult,rosterScroll,pointerX,pointerY);
         if(setup==SETUP_DONE)launcherMenu(menuOpen,menuRow,&state,loginMode);
+        languageMenu(langOpen,langRow,state.language);
         SDL_RenderPresent(screen);
+        if(editRequest>=0) {
+            const char *pages[]={"player","hud","weapons","crosshair","preview","input","export","restore","config","autoexec"};
+            const char *preset="Custom";
+            for(int k=0;k<6;k++)if(qualityId[k]==state.quality)preset=qualityLabels[k];
+            const char *provider=state.provider==QL && qlReady && Sys_QLPathReadable(install) ? install : NULL;
+            if(editRequest==EDIT_EXPORT&&!saveSettings(config,&state)){
+                Q_strncpyz(status,"Could not save launcher settings.",sizeof(status));
+                continue;
+            }
+            restoring=editRequest==EDIT_RESTORE;
+            if(!profileCopy.process && !OVA_EditorStart(&editor,package,profileDirectory,
+                gameProfileName(profileDirectory),pages[editRequest-EDIT_PLAYER],preset,rendererCvars[state.renderer],provider,provider?assetReceipt(qlAssets):NULL,languageCodes[uiLanguage]))
+                Q_strncpyz(status,"Could not open the profile editor.",sizeof(status));
+            continue;
+        }
         SDL_Delay((SDL_GetWindowFlags(window)&SDL_WINDOW_MINIMIZED)?120:16);
     }
     OVA_RosterStop(rosterQuery);

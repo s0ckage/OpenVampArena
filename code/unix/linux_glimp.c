@@ -1656,7 +1656,7 @@ int GLW_SetMode( int mode, const char *modeFS, qboolean fullscreen, qboolean vul
 
 	XSetWMNormalHints( dpy, win, &sizehints );
 
-	XMapWindow( dpy, win );
+	if ( !cls.launcherPreview ) XMapWindow( dpy, win );
 
 	wmDeleteEvent = XInternAtom( dpy, "WM_DELETE_WINDOW", True );
 	if ( wmDeleteEvent == BadValue )
@@ -1705,13 +1705,13 @@ int GLW_SetMode( int mode, const char *modeFS, qboolean fullscreen, qboolean vul
 
 	Key_ClearStates();
 
-	if ( fullscreen )
+	if ( fullscreen && !cls.launcherPreview )
 	{
 		XSetInputFocus( dpy, win, RevertToParent, CurrentTime );
 	}
 
 //	XSync( dpy, False );
-	while ( window_exposed == qfalse )
+	while ( !cls.launcherPreview && window_exposed == qfalse )
 	{
 		HandleEvents();
 	}

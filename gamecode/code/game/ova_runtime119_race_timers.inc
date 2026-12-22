@@ -9,9 +9,11 @@ static int ovaRaceTimerTriggerSlot[MAX_GENTITIES];
 static int ovaRaceTimerWait[OVA_RACE_TIMER_LIMIT][MAX_CLIENTS];
 static int ovaRaceTimerMode,ovaRaceTimerTargets,ovaRaceTimerCheckpoints;
 static int ovaRaceTimerRequiredCheckpoints;
+static qboolean ovaGeneratedTimers;
 static qboolean ovaRaceTimerHasHaste;
 
 static void OVA_RaceTimerMapReset(void) {
+    ovaGeneratedTimers=qfalse;
     memset(ovaRaceTimerRuns,0,sizeof(ovaRaceTimerRuns));
     memset(ovaRaceTimerKind,0,sizeof(ovaRaceTimerKind));
     memset(ovaRaceTimerCheckpoint,0,sizeof(ovaRaceTimerCheckpoint));
@@ -130,6 +132,11 @@ static qboolean OVA_RaceTimerInit(void) {
     if(starts!=1 || finishes!=1)G_Error("OVA Race: legacy adapter requires one unambiguous start and finish");
     if(ovaRaceTimerRequiredCheckpoints && ovaRaceTimerRequiredCheckpoints!=ovaRaceTimerCheckpoints)
         G_Error("OVA Race: wrong number of ordered checkpoint targets");
+    {
+        char map[MAX_QPATH];
+        trap_Cvar_VariableStringBuffer("mapname",map,sizeof(map));
+        ovaGeneratedTimers=!Q_strncmp(map,"ova_gen_",8);
+    }
     ovaRaceTimerMode=1;ovaRaceCourse.valid=1;
     G_LogPrintf("OVA_RACE_TIMERS: valid targets=%i triggers=%i required checkpoints=%i; per-player waits\n",
         ovaRaceTimerTargets,slot,ovaRaceTimerRequiredCheckpoints);
@@ -152,4 +159,40 @@ static void OVA_RaceTimerResetClient(gentity_t *ent,qboolean keepBest) {
     OVA_RaceTimerReset(&ovaRaceTimerRuns[client],keepBest);
     if(ovaRaceTimerHasHaste && ent->client)ent->client->ps.powerups[PW_HASTE]=0;
     for(i=0;i<OVA_RACE_TIMER_LIMIT;i++)ovaRaceTimerWait[i][client]=0;
+}
+
+/* A long user command may cross an entire thin timer brush before the normal
+ * end-position touch. Test only generated course timing volumes, in travel
+ * order, with the same collision hull. Never bridge a teleport or respawn. */
+static void OVA_SweepRaceTimers(gentity_t *ent,const vec3_t before,int from,int flags) {
+    vec3_t d,lo,hi,pos;
+    int i,j,n,count,ids[OVA_RACE_TIMER_LIMIT];
+    float length;
+    if(!ovaGeneratedTimers || !OVA_RaceTimerPlayer(ent) ||
+       ((flags^ent->client->ps.eFlags)&EF_TELEPORT_BIT) ||
+       ent->client->ps.commandTime<=from)return;
+    VectorSubtract(ent->client->ps.origin,before,d);
+    length=VectorLength(d);
+    if(length<32 || length>1024)return;
+    for(j=0;j<3;j++) {
+        lo[j]=MIN(before[j],ent->client->ps.origin[j])+ent->r.mins[j];
+        hi[j]=MAX(before[j],ent->client->ps.origin[j])+ent->r.maxs[j];
+    }
+    count=trap_EntitiesInBox(lo,hi,ids,OVA_RACE_TIMER_LIMIT);
+    for(i=0;i<count;) {
+        if(!ovaRaceTimerTriggerSlot[ids[i]])ids[i]=ids[--count];
+        else i++;
+    }
+    n=(int)(length/16)+1;
+    for(i=1;i<n && count;i++) {
+        VectorMA(before,(float)i/n,d,pos);
+        VectorAdd(pos,ent->r.mins,lo);
+        VectorAdd(pos,ent->r.maxs,hi);
+        for(j=0;j<count;) {
+            gentity_t *gate=g_entities+ids[j];
+            if(!trap_EntityContact(lo,hi,gate)){j++;continue;}
+            ids[j]=ids[--count];
+            OVA_RaceTimerTrigger(gate,ent);
+        }
+    }
 }

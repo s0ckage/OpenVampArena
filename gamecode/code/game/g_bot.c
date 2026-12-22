@@ -665,10 +665,29 @@ int G_CountBotPlayers( int team ) {
 G_CheckMinimumPlayers
 ===============
 */
+/* A successful kick vote belongs to this connection, not its slot.
+ * Automatic removals when another player joins never set this marker. */
+void OVA_DismissPracticeBot(int target) {
+    int i;
+    if(target<0 || target>=level.maxclients || !(g_entities[target].r.svFlags&SVF_BOT))return;
+    if(bot_practiceOpponent.integer && g_gametype.integer==GT_ELIMINATION) {
+        for(i=0;i<level.maxclients;i++) {
+            gclient_t *cl=level.clients+i;
+            if(cl->pers.connected==CON_CONNECTED && !(g_entities[i].r.svFlags&SVF_BOT) &&
+               (cl->sess.sessionTeam==TEAM_RED || cl->sess.sessionTeam==TEAM_BLUE)) {
+                level.ovaPracticeDismissed=cl->pers.ovaClientInstanceSerial;
+                break;
+            }
+        }
+    }
+    trap_DropClient(target,"Practice opponent dismissed");
+}
+
 /* Opt-in private-server practice opponent. Existing bot_minplayers remains
  * unchanged when disabled, and Race/other modes never use this policy. */
 static qboolean OVA_CheckPracticeOpponent(void) {
     int i,humans=0,bots=0,occupied=0,firstBot=-1,humanTeam=TEAM_FREE;
+    unsigned int humanSerial=0;
     int desiredTeam;gclient_t *client;
     static int nextCheck;
     trap_Cvar_Update(&bot_practiceOpponent);
@@ -684,11 +703,13 @@ static qboolean OVA_CheckPracticeOpponent(void) {
             bots++;if(firstBot<0)firstBot=i;
         } else if(client->pers.connected==CON_CONNECTED &&
                   (client->sess.sessionTeam==TEAM_RED || client->sess.sessionTeam==TEAM_BLUE)) {
-            humans++;humanTeam=client->sess.sessionTeam;
+            humans++;humanTeam=client->sess.sessionTeam;humanSerial=client->pers.ovaClientInstanceSerial;
         }
     }
     /* Count connecting bots to prevent duplicate addbot commands. Spectators
      * never suppress the opponent; dead/eliminated team members still do. */
+    if(humans!=1 || level.ovaPracticeDismissed!=humanSerial)level.ovaPracticeDismissed=0;
+    if(!bots && level.ovaPracticeDismissed)return qtrue;
     desiredTeam=humans==1 && humanTeam==TEAM_BLUE?TEAM_RED:TEAM_BLUE;
     if(humans>=2 || bots>1) {
         for(i=0;i<g_maxclients.integer;i++) {

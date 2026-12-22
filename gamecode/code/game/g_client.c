@@ -1425,7 +1425,7 @@ static void OVA_EliminationGrenadeAmmo(gclient_t *client) {
     if(g_gametype.integer!=GT_ELIMINATION || level.intermissiontime ||
        client->pers.connected!=CON_CONNECTED || client->sess.sessionTeam==TEAM_SPECTATOR ||
        !(client->ps.stats[STAT_WEAPONS]&(1<<WP_GRENADE_LAUNCHER)))return;
-    if(!level.ovaVisualRoundActive && (level.warmupTime || level.ovaRoundCountdown) &&
+    if(!level.ovaVisualRoundActive && level.ovaDuel.phase!=OVA_DUEL_LIVE && (level.warmupTime || level.ovaRoundCountdown) &&
        g_elimination_grenade.integer>0)
         client->ps.ammo[WP_GRENADE_LAUNCHER]=-1;
     else if(client->ps.ammo[WP_GRENADE_LAUNCHER]==-1)

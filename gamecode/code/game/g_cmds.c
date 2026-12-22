@@ -1266,6 +1266,7 @@ Cmd_Kill_f
 =================
 */
 void Cmd_Kill_f( gentity_t *ent ) {
+    if(level.ovaDuel.phase && level.ovaDuel.phase!=OVA_DUEL_LIVE)return;
 	if ( (ent->client->sess.sessionTeam == TEAM_SPECTATOR) || ent->client->isEliminated ) {
 		return;
 	}
@@ -1641,6 +1642,10 @@ void SetTeam_Force( gentity_t *ent, char *s, gentity_t *by, qboolean tryforce ) 
 			team = TEAM_SPECTATOR;
 		}
 	}
+    if(level.ovaDuel.phase && !force && team!=client->sess.sessionTeam && team!=TEAM_SPECTATOR) {
+        trap_SendServerCommand(ent-g_entities,"cp \"1v1 Warmup\nWinner stays. Next player rotates in.\"");
+        return;
+    }
     OVA_TeamQueuePolicy(ent,&team,&specState,&specGroup,force);
 	// override decision if limiting the players
 	if ( (g_gametype.integer == GT_TOURNAMENT)
@@ -2808,6 +2813,10 @@ void SendReadymask( int clientnum ) {
 }
 
 void Cmd_Ready_f( gentity_t *ent ) {
+    if(level.ovaDuel.phase) {
+        trap_SendServerCommand(ent-g_entities,"cp \"1v1 Warmup\nCall Vote > Normal Warmup to ready up\"");
+        return;
+    }
 	if (level.warmupTime != -1) {
 		return;
 	}
@@ -3964,7 +3973,7 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 	} else if ( !Q_stricmp( arg1, "randommap" ) ) {
 	} else if ( !Q_stricmp( arg1, "clientkick" ) ) {
     } else if ( !Q_stricmp( arg1, "moveplayer" ) ) {
-	} else if ( !Q_stricmp( arg1, "g_doWarmup" ) ) {
+	} else if ( !Q_stricmp( arg1, "g_doWarmup" ) || !Q_stricmp(arg1,"normalwarmup") ) {
     } else if ( !Q_stricmp(arg1,"elimination_activewarmup") || !Q_stricmp(arg1,"g_maxTeamSize") ||
                   !Q_stricmp(arg1,"g_preroundShooting") || !Q_stricmp(arg1,"g_ovaBalanceEnable") || !Q_stricmp(arg1,"g_teamBalance") || !Q_stricmp(arg1,"g_teleMissiles") || !Q_stricmp(arg1,"g_pushGrenades") ) {
 	} else if ( !Q_stricmp( arg1, "timelimit" ) ) {
@@ -3991,7 +4000,9 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 		return;
         }
 
-    if(!OVA_ValidateRoundVote(ent,arg1,arg2))return;
+    if(!Q_stricmp(arg1,"normalwarmup")) {
+        if (!level.ovaDuel.phase || trap_Argc()!=2) return;
+    } else if(!OVA_ValidateRoundVote(ent,arg1,arg2))return;
     if(!Q_stricmp(arg1,"randommap")) {
         if (g_gametype.integer != GT_RACE || !G_MapGenerationAvailable() || !G_AllowRaceGeneration(arg2)) {
             trap_SendServerCommand(ent-g_entities,"print \"This course is not enabled by the Race server.\n\"");
@@ -4018,7 +4029,12 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 	level.voteLightAllowed = qtrue;
 	level.votePassRatio = -1;
 
-    if(!Q_stricmp(arg1,"elimination_activewarmup")) {
+    if(!Q_stricmp(arg1,"normalwarmup")) {
+        level.ovaDuel.voteEpoch=level.ovaDuel.epoch;
+        Q_strncpyz(level.voteString,"normalwarmup",sizeof(level.voteString));
+        Q_strncpyz(level.voteDisplayString,"Return to normal warmup?",sizeof(level.voteDisplayString));
+        level.voteLightAllowed=qfalse;
+    } else if(!Q_stricmp(arg1,"elimination_activewarmup")) {
         i=atoi(arg2); /* Already parsed and range-checked before vote mutations. */
         Com_sprintf(level.voteString,sizeof(level.voteString),"elimination_activewarmup %i",i);
         Com_sprintf(level.voteDisplayString,sizeof(level.voteDisplayString),"Pre-round countdown: %i seconds (next round)",i);
@@ -4201,7 +4217,10 @@ void Cmd_CallVote_f( gentity_t *ent ) {
         /* Public votes treat admins like every other player. */
 
                 level.voteKickClient = i;
-                if(g_voteBan.integer<1) {
+                if(g_entities[i].r.svFlags&SVF_BOT) {
+                    level.voteMoveSerial=level.clients[i].pers.ovaClientInstanceSerial;
+                    Q_strncpyz(level.voteString,"dismissbot",sizeof(level.voteString));
+                } else if(g_voteBan.integer<1) {
                     Com_sprintf( level.voteString, sizeof( level.voteString ), "clientkick_game \"%d\"", i );
                 } else {
                     Com_sprintf( level.voteString, sizeof( level.voteString ), "!ban \"%d\" \"%dm\" \"Banned by public vote\"", i, g_voteBan.integer );

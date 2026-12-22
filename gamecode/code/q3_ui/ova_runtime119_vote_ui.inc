@@ -2,7 +2,7 @@
 #include "ova_phasea_choice_menu.h"
 #define OVA_VOTE_COUNT(a) ((int)(sizeof(a)/sizeof((a)[0])))
 #include "ova_runtime119_preround_values.h"
-static struct {menuframework_s menu;menutext_s title,options[12],back,empty;int allowed,reason;qboolean randomMap;} ovaVoteMenu;
+static struct {menuframework_s menu;menutext_s title,options[13],back,empty;int allowed,reason;qboolean randomMap;} ovaVoteMenu;
 #include "ova_beta092_vote_status.h"
 static struct {
     menuframework_s menu;menutext_s title,values[8],back;
@@ -47,7 +47,7 @@ static void OVA_VoteValueMenu(int kind) {
     OVA_VoteText(&ovaVoteValues.back,"BACK",435,100,OVA_VoteBack);Menu_AddItem(&ovaVoteValues.menu,&ovaVoteValues.back);OVA_ChoiceMenu(&ovaVoteValues.menu,&ovaVoteValues.title,-1);UI_PushMenu(&ovaVoteValues.menu);
 }
 static void OVA_VoteEvent(void *ptr,int event) {
-    const int flags[]={VF_map,VF_map_restart,VF_clientkick,VF_preround,VF_teamSize,VF_preroundShooting,VF_balance,VF_autoBalance,VF_autoEven,VF_teleMissiles,VF_pushGrenades,VF_moveplayer};
+    const int flags[]={VF_map,VF_map_restart,VF_clientkick,VF_preround,VF_teamSize,VF_preroundShooting,VF_balance,VF_autoBalance,VF_autoEven,VF_teleMissiles,VF_pushGrenades,VF_moveplayer,VF_normalWarmup};
     int reason,id=((menucommon_s *)ptr)->id;
     if(event!=QM_ACTIVATED || id<0 || id>=OVA_VOTE_COUNT(flags))return;
     if(!(OVA_VoteAvailability(&reason)&flags[id]) &&
@@ -65,18 +65,19 @@ static void OVA_VoteEvent(void *ptr,int event) {
     case 9:OVA_VoteValueMenu(5);break;
     case 10:OVA_VoteValueMenu(6);break;
     case 11:UI_VoteMovePlayerMenu();break;
+    case 12:trap_Cmd_ExecuteText(EXEC_APPEND,"callvote normalwarmup\n");UI_ForceMenuOff();break;
     }
 }
 static void OVA_RebuildVoteMenu(int allowed,int reason) {
-    static const char *labels[]={"VOTE MAP","RESTART MAP","KICK PLAYER","PREROUND SECONDS","TEAM SIZE","PREROUND SHOOTING","BALANCE TEAMS NOW","AUTO BALANCE","AUTO EVEN TEAMS","SHOOT THROUGH TELEPORTERS","JUMPPAD GRENADES","MOVE PLAYER"};
-    const int flags[]={VF_map,VF_map_restart,VF_clientkick,VF_preround,VF_teamSize,VF_preroundShooting,VF_balance,VF_autoBalance,VF_autoEven,VF_teleMissiles,VF_pushGrenades,VF_moveplayer};
+    static const char *labels[]={"VOTE MAP","RESTART MAP","KICK PLAYER","PREROUND SECONDS","TEAM SIZE","PREROUND SHOOTING","BALANCE TEAMS NOW","AUTO BALANCE","AUTO EVEN TEAMS","SHOOT THROUGH TELEPORTERS","JUMPPAD GRENADES","MOVE PLAYER","NORMAL WARMUP"};
+    const int flags[]={VF_map,VF_map_restart,VF_clientkick,VF_preround,VF_teamSize,VF_preroundShooting,VF_balance,VF_autoBalance,VF_autoEven,VF_teleMissiles,VF_pushGrenades,VF_moveplayer,VF_normalWarmup};
     int i,row=0;
     memset(&ovaVoteMenu,0,sizeof(ovaVoteMenu));ovaVoteMenu.menu.wrapAround=qtrue;
     ovaVoteMenu.allowed=allowed;ovaVoteMenu.reason=reason;
     ovaVoteMenu.randomMap=UI_CanVoteRandomMap(reason);
     OVA_VoteText(&ovaVoteMenu.title,"CALL VOTE",40,-1,0);ovaVoteMenu.title.generic.flags=QMF_INACTIVE;Menu_AddItem(&ovaVoteMenu.menu,&ovaVoteMenu.title);
     for(i=0;i<OVA_VOTE_COUNT(labels);i++)if((allowed&flags[i]) || (i==0 && ovaVoteMenu.randomMap)){
-        OVA_VoteText(&ovaVoteMenu.options[i],labels[i],82+row++*28,i,OVA_VoteEvent);
+        OVA_VoteText(&ovaVoteMenu.options[i],labels[i],77+row++*26,i,OVA_VoteEvent);
         Menu_AddItem(&ovaVoteMenu.menu,&ovaVoteMenu.options[i]);
     }
     if(!row){OVA_VoteText(&ovaVoteMenu.empty,OVA_VoteReason(reason),190,-1,0);ovaVoteMenu.empty.generic.flags=QMF_INACTIVE;Menu_AddItem(&ovaVoteMenu.menu,&ovaVoteMenu.empty);}

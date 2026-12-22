@@ -1,7 +1,7 @@
 The desktop artwork is supplied by the project owner. The following MIT
 license applies to desktop_editor.py, stage_desktop.py and test_desktop_editor.py.
 
-Copyright (c) 2026 s0ckage
+Copyright (c) 2026 s0cke
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

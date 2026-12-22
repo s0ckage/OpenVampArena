@@ -194,7 +194,6 @@ static int CL_ReadImportConfig(const char *path, qboolean apply) {
 	cursor = source;
 	if (!source) return 0;
 	CL_ImportComments(source);
-	Com_FilterOldFile(path, source, qtrue);
 	/* The 0.9.7.6 importer first excludes commands shadowed by aliases. */
 	while (CL_NextImportLine(&cursor, line, sizeof(line))) {
 		const char *rest = OVA_InputToken(line, command, sizeof(command));
@@ -206,6 +205,25 @@ static int CL_ReadImportConfig(const char *path, qboolean apply) {
 		if (aliasCount == ARRAY_LEN(aliases)) { Z_Free(source); return 0; }
 		Q_strncpyz(aliases[aliasCount++], name, sizeof(name));
 	}
+	/* External scripts must not drive the renderer. Extract only bounded
+	 * numeric visual settings as data before stripping script commands. */
+	cursor = source;
+	while (CL_NextImportLine(&cursor, line, sizeof(line))) {
+		const char *scan = filtered;
+		if (!OVA_FilterInputLine(line, filtered, sizeof(filtered), aliases, aliasCount) ||
+		    Q_stricmpn(filtered, "seta r_", 7)) continue;
+		COM_ParseExt(&scan, qfalse);
+		Q_strncpyz(key, COM_ParseExt(&scan, qfalse), sizeof(key));
+		Q_strncpyz(value, COM_ParseExt(&scan, qfalse), sizeof(value));
+		if (!Q_stricmp(key,"r_enableBloom")) Q_strncpyz(key,"r_bloom",sizeof(key));
+		if (!Q_stricmp(key,"r_bloomBrightThreshold")) Q_strncpyz(key,"r_bloom_threshold",sizeof(key));
+		if (apply) {
+			Cvar_Get(key, value, CVAR_ARCHIVE);
+			Cvar_Set2(key, value, qfalse);
+		}
+		++imported;
+	}
+	Com_FilterOldFile(path, source, qtrue);
 	cursor = source;
 	while (CL_NextImportLine(&cursor, line, sizeof(line))) {
 		const char *scan = line, *setting;
@@ -220,11 +238,6 @@ static int CL_ReadImportConfig(const char *path, qboolean apply) {
 			(setting = legacyLine ? key : CL_ImportSetting(key, value)) != NULL) {
 			if (apply) {
 				const char *useValue = value;
-				if (!Q_stricmp(setting,"r_picmip") && Cvar_VariableIntegerValue("ova_launcherConfigImport")) {
-                    /* The import subprocess exits before the initial profile is applied. */
-                    setting = "ova_pendingImportPicmip";
-                    Cvar_Get(setting, "-1", CVAR_ARCHIVE);
-                }
                 Cvar_Get(setting, useValue, CVAR_ARCHIVE);
 				Cvar_Set2(setting, useValue, qfalse);
 				if (!Q_stricmp(setting,"model")) {
@@ -424,10 +437,6 @@ static int CL_ApplySelectedConfig(qboolean includeSibling) {
     if (total > 0) {
         Cvar_Get("ova_graphicsPreset","0",CVAR_ARCHIVE);
         Cvar_Set("ova_graphicsPreset","0");
-    }
-    if (total > 0 && !Q_stricmp(Cvar_VariableString("cl_ovaImportAvailable"),"Quake Live")) {
-        Cvar_Get("com_maxfps", "250", CVAR_ARCHIVE);
-        Cvar_Set2("com_maxfps", "0", qfalse);
     }
 	return total;
 }

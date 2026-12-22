@@ -919,6 +919,13 @@ typedef struct {
     qboolean ovaReadyStart;
     unsigned int ovaLastManMask;
     qboolean ovaSuppressLastStanding;
+    /* Warmup only. Slots must still belong to the same connection. */
+    struct {
+        int phase, until, lastCue, loser, slot[3];
+        unsigned int serial[3], epoch, voteEpoch;
+        qboolean disabled;
+    } ovaDuel;
+    unsigned int ovaPracticeDismissed;
     int ovaQueueNext,ovaTeamSizeLock;
     qboolean ovaQueueAdmission,ovaQueueDirty;
     qboolean ovaTaunts;
@@ -1358,7 +1365,10 @@ extern vmCvar_t g_maxTeamSize;
 int OVA_MaxTeamSize(void);
 void OVA_InitTeamQueue(void);
 void OVA_RosterMatchClock(qboolean active);
+enum { OVA_DUEL_OFF, OVA_DUEL_PREPARE, OVA_DUEL_LIVE, OVA_DUEL_RESULT };
 qboolean OVA_FreeJoinWarmup(void);
+void OVA_NormalWarmupVote(void);
+void OVA_DismissPracticeBot(int target);
 void OVA_QueueRoundBoundary(void);
 void OVA_FinalizeRoundRoster(void);
 void OVA_LockMatchTeamSize(void);

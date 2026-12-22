@@ -545,6 +545,16 @@
     }
   },
   "gamecode_assets": {
+    "gfx/openvamparena/ui/ova_board.tga": {
+      "origin": "Noto Sans Regular from OVA ova10.pk3. See licenses/ova_unicode_supplement/NotoSans-Regular-OFL.txt. Rasterized by tools/ova/build_console_font.py for world signage.",
+      "sha256": "ef2c1b041846ce600c90e383b2c22b8e0435a7545849e1508eb98c610258fdfb",
+      "terms": "SIL Open Font License 1.1"
+    },
+    "gfx/openvamparena/ui/ova_sans.tga": {
+      "origin": "Noto Sans Regular from OVA ova10.pk3, fonts/NotoSans-Regular.ttf. See licenses/ova_unicode_supplement/NotoSans-Regular-OFL.txt. Rasterized by tools/ova/build_console_font.py.",
+      "sha256": "a17b242f5ab0bf5bf1c5bcc7f4c7bd65263e108811b7c650e754f3afb6ee42bf",
+      "terms": "SIL Open Font License 1.1"
+    },
     "scripts/ova_radar_backplate.shader": {
       "origin": "Original OpenVampArena rear panel material for the Race speed display.",
       "sha256": "5d63cc08a51247b3b067bc3c92198b92f0c8e98b3f6c72d98239e75227af3b18",
@@ -2037,7 +2047,7 @@
     },
     "scripts/ova_live_arena_displays.shader": {
       "origin": "OVA arena display shaders in gamecode/assets, including the curved-display material using OVA branding before the first page",
-      "sha256": "4d8fb09181fe966ca51922a049ce82eeb29c06af07bb0a4f3164dd3fdc9fa7c0",
+      "sha256": "ed0b0a9f31a3996fc8da48bded97c225a9e036ca97515e7f65656e67672db6b5",
       "terms": "OVA source distribution"
     },
     "scripts/ova_oa_bfg.shader": {
@@ -2507,7 +2517,7 @@
     },
     "models/ova/oa/bfg/bfg_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "9a1d4b012d0bd0e768d2f7c553c9afc5dbbdac8a477c1221d9b88cc07d0bb7c3",
+      "sha256": "6486ac4ac2b83bb4ab4407454d57ca0e02ecf8579929582b4b42f298e9f72e96",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/gauntlet/gauntlet_barrel_hq.md3": {
@@ -2517,27 +2527,27 @@
     },
     "models/ova/oa/gauntlet/gauntlet_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "fcf87a42a916b5c65a9204af19b3acbd811817ba214c843a456a761d82495b26",
+      "sha256": "a1cca924dd607067de7979ce5c553afec7d4b6d0a7397f0c0c0a0d2f56c8c07c",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/grapple/grapple_barrel_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "70bee45ef360baae3b75a11ed192b394872c0305cf517d51e48a5ccf5c5c5c00",
+      "sha256": "5b4c50598c5426fd2b988b2952d96a3ce8e82f92c66085e3da3fc007cffae6c3",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/grapple/grapple_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "1fba864d89194d5392a5fe2914133457eaa1a968c986e54d96e8d7b284afea5d",
+      "sha256": "0162f6a414a8a699d7a90852111b0ddcba1a106ba2b8eb9e2d1a344eaf8a3d18",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/grenadel/grenadel_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "1b2ca8017b9aa81cf2c0a4268266a53647a92b8f7a2210324ed0e97da51f6e64",
+      "sha256": "f3093307885c9d11e962632614db8ecf8ac75ef7571f85f0761585dab7521e3e",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/lightning/lightning_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "986e54900416efa7f90b845c5deb75b1faff6c26227ec78af32c68940a3f9cd0",
+      "sha256": "16a202c77d86c3edb5dab8c639b3f5097261c002c74467d2d263e3d2af0faa9c",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/machinegun/machinegun_barrel_hq.md3": {
@@ -2547,37 +2557,37 @@
     },
     "models/ova/oa/machinegun/machinegun_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "d02c64c4b9073cc108b8866468c8c9c6395cb3eecb005eff5bc88f0999cfbe68",
+      "sha256": "51ebc4cbe6db757f378ffbf2a5fa74fb88815efd678964fa8006354f44c6d097",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/nailgun/nailgun_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "8412aeac79a817d09097f9360b8595fd0293b7e8f6fe6808a66eff176c198fe9",
+      "sha256": "f9d3ae1afa5433c71b55410279dcb5a438c7e2ecb9b04e4fc08c6f9bd66a6a34",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/plasma/plasma_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "144ceb5d8f4a75002b597b76850cfd353ff760bdd436d1b0c4b938aeb279f2fe",
+      "sha256": "1452a5bec9f8e454f14a5f30295cc71a69f602827e8ebf4a854b5986b2f858cc",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/proxmine/proxmine_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "b860953c330ce7e9e6fb2da0f5b0bff904389e69d7edef09407fb87812387013",
+      "sha256": "9fb1e2314693fe25057b1315255e75219cd8254e909452a85c37a6c98d6afcea",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/railgun/railgun_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "bc401d4f429ee6ccddba6651cd9ee99ff0a7b074ae44699d5b5e972f2e55f803",
+      "sha256": "83cd8c4460fb4d1a16340f53812aafa2075e2949474492008a28241cf3fe4cf2",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/rocketl/rocketl_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "a5852c552ce46a4379d879b233984fdc6935874bdbe4470e40d6b4648f8c10f6",
+      "sha256": "03b5a577ef5feaacc20a44882a35ca717092fe83a6b06c9155931e7670823bca",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/shotgun/shotgun_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "5d0bb572f352a6d964b23909e733c72a0302b32d88a360e4fcdd30a382b92134",
+      "sha256": "f2a9f0372eb481123fea284bb859f2416481b5fa9ff7ef9d803071106276d56b",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/vulcan/vulcan_barrel_hq.md3": {
@@ -2587,52 +2597,52 @@
     },
     "models/ova/oa/vulcan/vulcan_hq.md3": {
       "origin": "OpenArena weapon with locally bevelled edges.",
-      "sha256": "b5710c9b2afa46600458d479b0f0e21beb807b12910c1c179d8e480554818b69",
+      "sha256": "bcd6e2e8b46f93ee4c93115740233b7cf478388103c33dd5e2f42d316233e059",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/gauntlet_barrel_hq.md3": {
       "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "c0063423f75ddca7e13c3cda1b3e8bc8438611ac4284d667ebb6bb6ac5fb0e41",
+      "sha256": "5b590b074c316feddd911f34096cc205dca019aff6b3d53b14b6520ecdc006e3",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/gauntlet_hq.md3": {
       "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "4ca3d90cd658ced78092df675883b60f9a86e0476f4cab4ea54788d1b35a62a6",
+      "sha256": "c756f334e631db03ee65a40f8408dede63e15a66a253bca65167f78095c16bf2",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/grenadel_hq.md3": {
       "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "5c7d310bae94b39d7415e5a81467b4ce00205d1068148221f16f36c84ec22aad",
+      "sha256": "a670bb97e8330e731b4bdf37507c6b2e682b7171e9d7dcc06b29d949609810e8",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/lightning_hq.md3": {
       "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "e7bc405675ca2b947e96a8194fa5a36a7468a7e46a42499de4713a7bc95cd01d",
+      "sha256": "ffa3c398e5278595a4714096cabadb72ebaf555ed765b9c4070b1339bb8c0a2e",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/machinegun_hq.md3": {
       "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "4b3afc17d6156d21aef3522209984543eef5b2b152eeb2162997ece64e3418b2",
+      "sha256": "36e9e3764b396c2c63f231a012fb37204301fa7d143a4005a4f07271a69c143e",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/plasma_hq.md3": {
       "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "42e887017aab8888854a882f84a41272c42153d0d5d41617aaef4248c58d6295",
+      "sha256": "bc0fdf34e991ec2bb7f1046289fbaf2ee6c710dbf91acd6f16b8600f6cdc9a6b",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/railgun_hq.md3": {
       "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "3d992d341a2783268b0030d07abc932543de4c1debb77a7360524e415a76a570",
+      "sha256": "f21f0e079e440a7a06f224047a757145d9efbf7253f14551ad560b27d02795db",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/rocketl_hq.md3": {
       "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "ca21533fe86fec7ac98a9ca649dfc12fd7b3de12a38bc9954ec98e3e0050f793",
+      "sha256": "6e253b6314cdb4e88121437f2674f58df14a52a1d388d9d09850163880e42d99",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/shotgun_hq.md3": {
       "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "4606f069e38bd8866b39f5e714dd6d4d281b978c8eb808a7d0eb26d7edb9024c",
+      "sha256": "6fd69185a36101d8aad3c3ea5f914375ae27b39b986ea822fa61dd90c10e402f",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "scripts/ova_hq.shader": {

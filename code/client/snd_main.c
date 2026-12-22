@@ -161,10 +161,22 @@ S_StopBackgroundTrack
 */
 void S_StopBackgroundTrack( void )
 {
-	/* Game VM level initialization stops map music. The title stream is
-	 * independent. Explicit stopmusic still calls the backend directly. */
+	/* UI reloads must not cut the one-shot title short. */
 	if( !s_ovaIntroPlaying && si.StopBackgroundTrack ) {
 		si.StopBackgroundTrack( );
+	}
+}
+
+
+/* A validated join or local map ends the menu session, including a direct
+ * launch before the UI could start its music. Leave normal map audio alone. */
+void S_EndMenuIntro( void )
+{
+	if ( Cvar_VariableIntegerValue( "ova_startupIntroState" ) < 2 )
+		Cvar_Set( "ova_startupIntroState", "2" );
+	if ( s_ovaIntroPlaying && si.StopBackgroundTrack ) {
+		si.StopBackgroundTrack();
+		Com_DPrintf( "OVA_INTRO_MUSIC stopped for game\n" );
 	}
 }
 

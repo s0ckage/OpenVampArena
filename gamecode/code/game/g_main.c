@@ -571,7 +571,7 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &g_allowVote, "g_allowVote", "1", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qfalse },
         { &g_maxvotes, "g_maxVotes", MAX_VOTE_COUNT, CVAR_ARCHIVE, 0, qfalse },
         { &g_voteRepeatLimit, "g_voteRepeatLimit", "0", CVAR_ARCHIVE, 0, qfalse },
-        { &g_voteNames, "g_voteNames", "/map_restart/nextmap/map/randommap/clientkick/g_doWarmup/timelimit/fraglimit/capturelimit/shuffle/bots/botskill/votenextmap/elimination_activewarmup/balance/g_maxTeamSize/g_preroundShooting/g_ovaBalanceEnable/g_teamBalance/g_teleMissiles/g_pushGrenades/moveplayer/", CVAR_ARCHIVE, 0, qfalse }, //clientkick g_doWarmup timelimit fraglimit
+        { &g_voteNames, "g_voteNames", "/map_restart/nextmap/map/randommap/clientkick/g_doWarmup/timelimit/fraglimit/capturelimit/shuffle/bots/botskill/votenextmap/elimination_activewarmup/balance/g_maxTeamSize/g_preroundShooting/g_ovaBalanceEnable/g_teamBalance/g_teleMissiles/g_pushGrenades/moveplayer/normalwarmup/", CVAR_ARCHIVE, 0, qfalse }, //clientkick g_doWarmup timelimit fraglimit
         { &g_voteBan, "g_voteBan", "0", CVAR_ARCHIVE, 0, qfalse },
         { &g_voteKickProtectAdmins, "g_voteKickProtectAdmins", "0", CVAR_ARCHIVE, 0, qfalse },
         { &g_voteGametypes, "g_voteGametypes", "/0/1/3/4/5/6/7/8/9/10/11/12/", CVAR_SYSTEMINFO | CVAR_ARCHIVE, 0, qfalse },
@@ -1613,6 +1613,9 @@ static qboolean OVA_MovementRuleValue(const char *name,char *value,int size);
 #include "ova_runtime119_rule_profiles.inc"
 #include "ova_runtime119_movement-config.inc"
 #include "ova_runtime119_team_queue.inc"
+static void G_PublishVoteFlags(void);
+static int OVA_PreRoundMillis(void);
+#include "ova_warmup_duel.inc"
 #include "ova_runtime119_match_warmup.inc"
 #include "ova_beta090_mvp_pose_game.inc"
 #include "ova_runtime119_round_mvp.inc"
@@ -1676,6 +1679,7 @@ static void G_PublishVoteFlags(void) {
     for (i=0;i<(int)(sizeof(votes)/sizeof(votes[0]));++i) {
         if (allowedVote(votes[i].name)) flags |= votes[i].flag;
     }
+    if (level.ovaDuel.phase && allowedVote("normalwarmup")) flags |= VF_normalWarmup;
     trap_Cvar_Set("voteflags",va("%i",flags));
     trap_Cvar_Update(&g_voteflags);
 }
@@ -5242,6 +5246,7 @@ CheckElimination
 =============
 */
 void CheckElimination(void) {
+    if(level.ovaDuel.phase && level.warmupTime==-1 && !level.intermissiontime)return;
     if(OVA_CheckRoundTransition())return;
 	if ( level.numPlayingClients < 1 ) {
 		if( G_IsElimTeamGT() &&

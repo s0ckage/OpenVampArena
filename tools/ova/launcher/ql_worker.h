@@ -29,13 +29,14 @@ int OVA_QLWorkerStart(ovaQLWorker_t *worker, const char *packageRoot,
     const char *installation, const char *legacyMapDirectory, int verifyOnly);
 
 int OVA_EditorStart(ovaQLWorker_t *worker,const char *packageRoot,const char *profileDir,
-                    const char *profile,const char *page,const char *installation);
+                    const char *profile,const char *page,const char *preset,const char *renderer,
+                    const char *installation,const char *receipt,const char *language);
 
 /* Copies an explicitly selected legacy profile into an existing portable root. */
 int OVA_PortableProfileCopyStart(ovaQLWorker_t *worker,const char *packageRoot,
     const char *source,const char *destination);
 int OVA_QLConfigImportStart(ovaQLWorker_t *worker,const char *packageRoot,
-    const char *installation,const char *portableProfile,const char *source);
+    const char *installation,const char *portableProfile,const char *source,const char *renderer);
 
 /* Poll periodically until a terminal result. Progress is unavailable for verify-only jobs. */
 ovaQLWorkerResult_t OVA_QLWorkerPoll(ovaQLWorker_t *worker);

@@ -2,18 +2,32 @@
 #define OVA_NAME_RENDER
 #include "../qcommon/ova_name_style.h"
 #include "ova_rx097_unicode_atlas.h"
+#include "ova_sans.h"
+static qhandle_t ovaTextSans;
 static unsigned int OVA097_CGDecode(const char **cursor){return OVA_TextScalar(cursor);}
 static qhandle_t ova097CgUnicodeShaders[OVA097_UNICODE_PAGE_COUNT];
 static const ova097UnicodeGlyph_t *ova975Ascii[128];
 void CG_RegisterUnicodeShader(void){
     int i;
+    ovaTextSans=trap_R_RegisterShaderNoMip(OVA_SANS_ATLAS);
     OVA097_LoadVMSupplement();
     for (i = 0; i < (ova097SupplementCount ? OVA097_UNICODE_PAGE_COUNT : 1); ++i)
         ova097CgUnicodeShaders[i] = trap_R_RegisterShaderNoMip(ova097UnicodePageNames[i]);
     for(i=0;i<128;i++)ova975Ascii[i]=OVA097_UnicodeGlyph(i);
 }
 static void OVA975_Glyph(float x,float y,float cw,float ch,const ova097UnicodeGlyph_t *g){
-    float w,h;if(!g || !g->h || !ova097CgUnicodeShaders[g->page])return;
+    float w,h,uv[4];
+    if(!g || !g->h)return;
+    if(ovaTextSans && g->code<256) {
+        float ax=x,ay=y;
+        w=cw;h=ch;
+        CG_AdjustFrom640(&ax,&ay,&w,&h);
+        if(OVA_SansQuad(g->code,&ax,&ay,&w,&h,uv)) {
+            trap_R_DrawStretchPic(ax,ay,w,h,uv[0],uv[1],uv[2],uv[3],ovaTextSans);
+            return;
+        }
+    }
+    if(!ova097CgUnicodeShaders[g->page])return;
     OVA097_GlyphCell(g,cw,ch,&x,&y,&w,&h);CG_AdjustFrom640(&x,&y,&w,&h);
     trap_R_DrawStretchPic(x,y,w,h,g->x/OVA097_UNICODE_ATLAS_WIDTH,g->y/OVA097_UNICODE_ATLAS_HEIGHT,
         (g->x+g->w)/OVA097_UNICODE_ATLAS_WIDTH,(g->y+g->h)/OVA097_UNICODE_ATLAS_HEIGHT,ova097CgUnicodeShaders[g->page]);
@@ -26,7 +40,7 @@ int CG_UnicodeStrlen(const char *text){return OVA_TextVisible(text);}
 int CG_FitName(char *out,int capacity,const char *name,int limit,qboolean plain){
     return OVA_TextClip(out,capacity,name,limit,plain);
 }
-enum { OVA_GLYPH_SHADOW = 1, OVA_GLYPH_BACKGROUND = 2, OVA_GLYPH_PALETTE_ONLY = 4 };
+enum { OVA_GLYPH_SHADOW = 1, OVA_GLYPH_BACKGROUND = 2, OVA_GLYPH_PALETTE_ONLY = 4, OVA_GLYPH_FLOW = 8 };
 static int OVA975_PrepareGlyphs(const char *text,ovaPreparedGlyph_t *glyphs,int capacity,unsigned int phase,int *styleFlags){
     ovaTextCursor_t cursor;ovaTextGlyph_t glyph;int n=0;
     OVA_TextBegin(&cursor,text,phase);*styleFlags=0;
@@ -81,18 +95,28 @@ static void OVA975_DrawRun(const ovaPreparedGlyph_t *glyphs,int count,int styleF
     const int keep = OVA975_KeptGlyphs(count, limit);
     const int shown = limit > 0 && count > limit ? limit : count;
     int pass,i;
-    float offset=ch/28.f,alpha,lastColor[4],color[4],opacity=1;int lastPulse=-1,inkValid=0;
+    float offset=MAX(1.0f/cgs.screenYScale,ch/24.f),alpha,lastColor[4],color[4],opacity=1;int lastPulse=-1,inkValid=0;
     const ova097UnicodeGlyph_t *dot=ova975Ascii['.'];
+    float step=cw*2,span=0,pen;
+    qboolean flow=(styleFlags & (OVA_GLYPH_PALETTE_ONLY|OVA_GLYPH_FLOW))!=0;
+    if (flow) {
+        float room=(styleFlags&OVA_GLYPH_PALETTE_ONLY) ? SCREEN_WIDTH-x-4 : shown*cw;
+        for(i=0;i<shown;i++)span+=OVA_SansWidth(i<keep?glyphs[i].ink.scalar:'.');
+        if (span>0 && span*step>room) step=room/span;
+        if (!(styleFlags&OVA_GLYPH_PALETTE_ONLY)) x+=(room-span*step)*.5f;
+    }
     if (!force && (styleFlags & OVA_GLYPH_BACKGROUND))
         OVA975_DrawBackgrounds(glyphs, keep, x, y, cw, ch, base[3]);
     for(pass=0;pass<2;pass++){
         if(!pass && (!shadow && (force || !(styleFlags & OVA_GLYPH_SHADOW))))continue;
-        inkValid=0;lastPulse=-1;
+        inkValid=0;lastPulse=-1;pen=x;
         for(i=0;i<shown;i++){
             const ovaPreparedGlyph_t *g=i<keep?&glyphs[i]:NULL;
             const ova097UnicodeGlyph_t *atlas=g?g->atlasGlyph:dot;
             unsigned int ink=force || !g?OVA_NO_INK:pass?g->ink.face:g->ink.shade;
             int pulse=g?g->ink.pulse & pulseMask:0;
+            float left=pen,advance=flow?OVA_SansWidth(g?g->ink.scalar:'.')*step:cw;
+            pen+=advance;
             if(!atlas || !atlas->h)continue;
             if((styleFlags & OVA_GLYPH_PALETTE_ONLY) && ink < OVA_PALETTE_INK) ink=OVA_NO_INK;
             if(!pass && !shadow && ink==OVA_NO_INK)continue;
@@ -101,7 +125,7 @@ static void OVA975_DrawRun(const ovaPreparedGlyph_t *glyphs,int count,int styleF
             if(!pass && ink==OVA_NO_INK)alpha=Com_Clamp(0,.5f,alpha*2/3);
             OVA_TextInk(ink,pass?base:colorBlack,alpha,color);
             if(!inkValid || color[0]!=lastColor[0] || color[1]!=lastColor[1] || color[2]!=lastColor[2] || color[3]!=lastColor[3]){trap_R_SetColor(color);memcpy(lastColor,color,sizeof(color));inkValid=1;}
-            OVA975_Glyph(x+i*cw+(pass?0:CG_HeightToWidth(offset)),y+(pass?0:offset),cw,ch,atlas);
+            OVA975_Glyph(left+(pass?0:CG_HeightToWidth(offset)),y+(pass?0:offset),advance,ch,atlas);
         }
     }
     trap_R_SetColor(NULL);
@@ -148,16 +172,19 @@ void CG_DrawFrozenName(float x,float y,const ovaPreparedName_t *name,const float
 static struct {char raw[MAX_STRING_CHARS];int plain,count,styleFlags;unsigned int touched;
     ovaPreparedGlyph_t glyphs[OVA975_TEXT_CELLS];}ova975TextCache[OVA975_TEXT_CACHE];
 static unsigned int ova975TextSerial;
-void CG_DrawUnicodeStringExtFloat(float x,float y,const char *text,const float *base,
-    qboolean force,qboolean shadow,float cw,float ch,int maxChars){
+/* Natural advances for notices and votes. Preserve the caller's anchor and
+ * use the existing prepared-run cache for colours, Unicode and ellipsis. */
+static void OVA_DrawStringRun(float x,float y,const char *text,const float *base,
+    qboolean force,qboolean shadow,float cw,float ch,int maxChars,int flow){
     const unsigned char *p=(const unsigned char*)text;int slot=-1,oldest=0,i,n;
     if(!text || !*text)return;
     while(*p>=32 && *p<128 && *p!='^')p++;
-    if(!*p){
+    if(!*p && !flow){
         int pass,limit=maxChars>0?maxChars:32767;vec4_t ink;
+        float offset=MAX(1.0f/cgs.screenYScale,ch/24.f);
         for(pass=shadow?0:1;pass<2;pass++){
             OVA_TextInk(OVA_NO_INK,pass?base:colorBlack,pass?base[3]:Com_Clamp(0,.5f,base[3]*2/3),ink);trap_R_SetColor(ink);
-            for(p=(const unsigned char*)text,n=0;*p && n<limit;p++,n++)if(*p!=' ')OVA975_Glyph(x+n*cw+(pass?0:CG_HeightToWidth(ch/28.f)),y+(pass?0:ch/28.f),cw,ch,ova975Ascii[*p]);
+            for(p=(const unsigned char*)text,n=0;*p && n<limit;p++,n++)if(*p!=' ')OVA975_Glyph(x+n*cw+(pass?0:CG_HeightToWidth(offset)),y+(pass?0:offset),cw,ch,ova975Ascii[*p]);
         }
         trap_R_SetColor(NULL);return;
     }
@@ -172,7 +199,17 @@ void CG_DrawUnicodeStringExtFloat(float x,float y,const char *text,const float *
         ova975TextCache[slot].count=OVA975_PrepareGlyphs(prepared,ova975TextCache[slot].glyphs,OVA975_TEXT_CELLS,OVA_TEXT_STATIC,&ova975TextCache[slot].styleFlags);
     }
     ova975TextCache[slot].touched=++ova975TextSerial;
-    OVA975_DrawRun(ova975TextCache[slot].glyphs,ova975TextCache[slot].count,ova975TextCache[slot].styleFlags,x,y,base,force,shadow,0,cw,ch,maxChars);
+    OVA975_DrawRun(ova975TextCache[slot].glyphs,ova975TextCache[slot].count,ova975TextCache[slot].styleFlags|flow,x,y,base,force,shadow,0,cw,ch,maxChars);
+}
+
+void CG_DrawUnicodeStringExtFloat(float x,float y,const char *text,const float *base,
+    qboolean force,qboolean shadow,float cw,float ch,int maxChars) {
+    OVA_DrawStringRun(x,y,text,base,force,shadow,cw,ch,maxChars,0);
+}
+
+void CG_DrawNotice(float x,float y,const char *text,const float *base,
+    qboolean force,qboolean shadow,float cw,float ch,int maxChars) {
+    OVA_DrawStringRun(x,y,text,base,force,shadow,cw,ch,maxChars,OVA_GLYPH_FLOW);
 }
 
 /* Existing console rings already identify immutable rows between insertions.
@@ -222,7 +259,7 @@ void CG_DrawConsoleRow(const console_t *console, int row, float x, float y,
             x = (int)(x*cgs.screenXScale+.5f) / cgs.screenXScale;
             y = (int)(y*cgs.screenYScale+.5f) / cgs.screenYScale;
         }
-        if (x + shown * cw > right) shown = MAX(0, (int)((right - x) / cw));
+        if (x>=right) return;
         if (shown) OVA975_DrawRun(entry->glyphs, shown, OVA_GLYPH_PALETTE_ONLY,
             x, y, ink, 0, 1, 0, cw, ch, 0);
     }

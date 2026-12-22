@@ -219,7 +219,7 @@ static cvarTable_t		cvarTable[] = {
 
 	{ &ui_brassTime, "cg_brassTime", "2500", CVAR_ARCHIVE },
 	{ &ui_damagePlums, "cg_damagePlums", "GG MG SG GL RL LG RG PG BFG GH NG PM CG", CVAR_USERINFO | CVAR_ARCHIVE },
-	{ &ui_drawCrosshair, "cg_drawCrosshair", "2", CVAR_ARCHIVE },
+	{ &ui_drawCrosshair, "cg_drawCrosshair", "1", CVAR_ARCHIVE },
 	{ &ui_drawCrosshairNames, "cg_drawCrosshairNames", "1", CVAR_ARCHIVE },
 	{ &ui_marks, "cg_marks", "1", CVAR_ARCHIVE },
 
@@ -302,12 +302,7 @@ void UI_RegisterCvars( void ) {
     trap_Cvar_Register(NULL,"cg_zoomfov","30",CVAR_ARCHIVE);
     trap_Cvar_Register(NULL,"cg_zoomToggle","0",CVAR_ARCHIVE);
     trap_Cvar_Register(NULL,"cg_autoSwitchEmpty","0",CVAR_ARCHIVE);
-    trap_Cvar_Register(NULL,"cg_crosshairSize","34",CVAR_ARCHIVE);
-    trap_Cvar_Register(NULL,"cg_crosshairAlpha","0.75",CVAR_ARCHIVE);
-    trap_Cvar_Register(NULL,"cg_crosshairHit","0",CVAR_ARCHIVE);
-    trap_Cvar_Register(NULL,"cg_crosshairHitColor","H0 1.0 1.0",CVAR_ARCHIVE);
-    trap_Cvar_Register(NULL,"cg_crosshairHitTime","250",CVAR_ARCHIVE);
-    trap_Cvar_Register(NULL,"cg_crosshairHitStyle","2",CVAR_ARCHIVE);
+    trap_Cvar_Register(NULL,"cg_crosshairAlpha","1",CVAR_ARCHIVE);
     trap_Cvar_Register(NULL,"cg_muzzleFlash","0",CVAR_ARCHIVE);
     trap_Cvar_Register(NULL,"cg_ovaThinTrailOpacity","65",CVAR_ARCHIVE);
     trap_Cvar_Register(NULL,"cg_ovaFireTrailOpacity","75",CVAR_ARCHIVE);

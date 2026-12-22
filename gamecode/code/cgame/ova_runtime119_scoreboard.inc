@@ -30,13 +30,13 @@ static void OVA_ScoreText(float x,float y,const char *text,const float *ink,
     float height,float width,int align) {
     float scale=OVA_HudWidthScale(),cell;
     int count=CG_DrawStrlen(text);
-    if(CG_OVADisplayColorString(OVA_HudX(x),y,text,ink,height,width*scale,align))return;
+    if (!count) return;
     /* Color-coded/unsupported glyphs keep the existing same-atlas cell path.
      * Full names survive; color escapes do not consume visible width. */
     cell=height*.5f;
     if(count>0 && cell*count>width)cell=width/count;
     if(align==1)x-=cell*count*.5f;else if(align==2)x-=cell*count;
-    CG_DrawStringExtFloat(OVA_HudX(x),y,text,ink,qfalse,qtrue,cell*scale,height,0);
+    CG_DrawNotice(OVA_HudX(x),y-height*.12f,text,ink,qfalse,qtrue,cell*scale,height*1.18f,0);
 }
 #include "ova_rx097_score_row.inc"
 #include "ova_0974_score_footer.inc"

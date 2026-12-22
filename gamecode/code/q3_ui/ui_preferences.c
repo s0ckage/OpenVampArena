@@ -31,7 +31,6 @@ GAME OPTIONS MENU
 
 #include "ui_local.h"
 #include "../../../code/qcommon/ova_download_flags.h"
-#include "ova_phasea_crosshair_scale.h"
 #include "ova_beta090_damage_plum_selection.h"
 #include "../cgame/ova_runtime119_live_gore_settings.h"
 
@@ -43,7 +42,6 @@ GAME OPTIONS MENU
 
 #define PREFERENCES_X_POS		360
 
-#define ID_CROSSHAIR			127
 #define ID_SIMPLEITEMS			128
 #define ID_LAGOMETER 129
 #define ID_FPS_DISPLAY 166
@@ -61,7 +59,6 @@ GAME OPTIONS MENU
 #define ID_ALLOWDOWNLOAD			137
 #define ID_PACKET_DUP 2330
 #define ID_BACK					138
-#define ID_PREFERENCESACCEPT 2000
 #define ID_PREFERENCESPAGE 147
 #define ID_PREFERENCESPREVIOUS 149
 #define ID_TEAMPOI 148
@@ -89,24 +86,16 @@ GAME OPTIONS MENU
 #define ID_PREFERENCESSECTION 2010
 //Elimination
 #define ID_WEAPONBAR                    139
-#define ID_COLORRED             141
-#define ID_COLORGREEN           142
-#define ID_COLORBLUE            143
-#define ID_CROSSHAIRHEALTH      144
 #define ID_CHATBEEP             145
 #define ID_TEAMCHATBEEP         146
 #define ID_CONSOLE_CHAT         2320
 #define ID_HUD_EDITOR           2321
 #define ID_WEAPON_ASSETS_MENU   2322
-#define ID_HIT_COLOR            2324
-#define ID_HIT_DURATION         2325
 #define ID_INCOMING_DAMAGE     2326
 #define ID_GIBBING             2327
 #define ID_HIT_BLOOD           2328
 #define ID_BLOOD_PARTICLES      2329
 
-#undef NUM_CROSSHAIRS
-#define NUM_CROSSHAIRS 65 /* 095 visible choices; internal asset IDs stay stable. */
 
 
 static const char *packetDupChoices[] = { "0", "1", "2", "3", "4", "5", NULL };
@@ -118,15 +107,6 @@ typedef struct {
 	menubitmap_s		framel;
 	menubitmap_s		framer;
 
-	menulist_s			crosshair;
-        menuradiobutton_s	crosshairHealth;
-
-        //Crosshair colors:
-        menulist_s              crosshairColorRed;
-        menuslider_s            crosshairColorGreen;
-        menuslider_s            crosshairColorBlue;
-        menulist_s              hitColor;
-        menuslider_s            hitDuration;
 
 	menuradiobutton_s	simpleitems;
         menuradiobutton_s	alwaysweaponbar;
@@ -142,7 +122,7 @@ typedef struct {
 	menuradiobutton_s	consoleChat;
         menuradiobutton_s       chatbeep;
         menuradiobutton_s       teamchatbeep;
-    menutext_s back,pageButton,previousButton,accept,hudEditor,weaponAssets,sections[4];
+    menutext_s back,pageButton,previousButton,hudEditor,weaponAssets,sections[4];
     qboolean assetUnavailable;
     menuradiobutton_s teamPOI,mapAmbience,damageNumbers,damageWeapon[8];
     menulist_s damageColors, healthFeedbackColor[2];
@@ -156,11 +136,7 @@ typedef struct {
     menuslider_s effectOpacity[4];
     menuslider_s bloodParticles;
     int page,firstControl,controlCount;
-    int crosshairOptions[NUM_CROSSHAIRS];
 
-	qhandle_t			crosshairShader[NUM_CROSSHAIRS];
-    qboolean crosshairRegistered[NUM_CROSSHAIRS];
-    qhandle_t crosshairOutlineShader[NUM_CROSSHAIRS];
 } preferences_t;
 
 static preferences_t s_preferences;
@@ -182,11 +158,6 @@ static const char *ovaPlayerShadowGl2Names[]={"Off","Blob","Stencil n/a","Projec
 
 static const char *ovaWeaponDisplayNames[]={"Hidden","Animated","Static","Transparent Static",NULL};
 
-#define OVA_CrosshairPaletteRGB OVA_PaletteRGB
-#define OVA_CH_LABEL(label,name,effect,legacy,h,s) label,
-static const char *ovaCrosshairColors[]={OVA_PALETTE_ROWS(OVA_CH_LABEL) NULL};
-static const char *ovaHitColors[]={"Off",OVA_PALETTE_ROWS(OVA_CH_LABEL) NULL};
-#undef OVA_CH_LABEL
 static const char *teamoverlay_names[] =
 {
 	"off",
@@ -197,70 +168,8 @@ static const char *teamoverlay_names[] =
 	NULL
 };
 
-/* Menu numbering is independent of archived CGAME/script IDs. */
-static int OVA095_CrosshairAsset(int index) {return index<=0?66:(int)Com_Clamp(1,64,index);}
-
-static qhandle_t Preferences_RegisterCrosshair(int index) {
-    if (!s_preferences.crosshairRegistered[index]) {
-        int asset = OVA095_CrosshairAsset(index);
-        s_preferences.crosshairShader[index] = trap_R_RegisterShaderNoMip(va("gfx/2d/crosshairs/crosshair%d", asset));
-        if (s_preferences.crosshairShader[index]) {
-            s_preferences.crosshairOutlineShader[index] = trap_R_RegisterShaderNoMip(va("gfx/2d/crosshairs/crosshair%d_outline", asset));
-        }
-        s_preferences.crosshairRegistered[index] = qtrue;
-    }
-    return s_preferences.crosshairShader[index];
-}
-static int OVA095_CrosshairMenu(int asset) {
-    if(asset==66 || asset<=0)return 0;
-    return asset==65?1:(int)Com_Clamp(1,64,asset);
-}
-
 static void Preferences_SetMenuItems( void ) {
     s_preferences.teamPOI.curvalue=trap_Cvar_VariableValue("cg_friendHudMarker")!=0;
-    {
-        const int current=OVA095_CrosshairMenu((int)trap_Cvar_VariableValue("cg_drawCrosshair"));
-        int i;
-        for(i=0;i<s_preferences.crosshair.numitems;i++) {
-            if(s_preferences.crosshairOptions[i]==current) {
-                s_preferences.crosshair.curvalue=i;
-                break;
-            }
-        }
-    }
-        s_preferences.crosshairHealth.curvalue          = trap_Cvar_VariableValue( "cg_crosshairHealth") != 0;
-        {int i;float best=100,dist;vec3_t rgb,chosen;
-         chosen[0]=trap_Cvar_VariableValue("cg_crosshairColorRed");
-         chosen[1]=trap_Cvar_VariableValue("cg_crosshairColorGreen");
-         chosen[2]=trap_Cvar_VariableValue("cg_crosshairColorBlue");
-         for(i=0;i<8;i++){OVA_CrosshairPaletteRGB(i,rgb);dist=(rgb[0]-chosen[0])*(rgb[0]-chosen[0])+(rgb[1]-chosen[1])*(rgb[1]-chosen[1])+(rgb[2]-chosen[2])*(rgb[2]-chosen[2]);
-          if(dist<best){best=dist;s_preferences.crosshairColorRed.curvalue=i;}}
-        }
-        s_preferences.crosshairColorGreen.curvalue=Com_Clamp(8,128,trap_Cvar_VariableValue("cg_crosshairSize"));
-        s_preferences.crosshairColorBlue.curvalue=100*Com_Clamp(0,1,trap_Cvar_VariableValue("cg_crosshairAlpha"));
-        if (trap_Cvar_VariableValue("cg_crosshairHit")) {
-            int i, best = 0;
-            float bestDistance = 4.0f;
-            vec3_t current = { 1, 0, 0 };
-            char token[64];
-            trap_Cvar_VariableStringBuffer("cg_crosshairHitColor", token, sizeof(token));
-            OVA_ColorFromToken(token, qfalse, current);
-            for (i = 0; i < OVA_PALETTE_COUNT; ++i) {
-                vec3_t rgb, difference;
-                float distance;
-                OVA_PaletteRGB(i, rgb);
-                VectorSubtract(rgb, current, difference);
-                distance = DotProduct(difference, difference);
-                if (distance < bestDistance) {
-                    bestDistance = distance;
-                    best = i;
-                }
-            }
-            s_preferences.hitColor.curvalue = best + 1;
-        }
-        s_preferences.hitDuration.curvalue = (int)Com_Clamp(
-            0, OVA_CROSSHAIR_HIT_MAX_MS, trap_Cvar_VariableValue("cg_crosshairHitTime"));
-
 	s_preferences.simpleitems.curvalue		= trap_Cvar_VariableValue( "cg_simpleItems" ) != 0;
         s_preferences.alwaysweaponbar.curvalue		= trap_Cvar_VariableValue( "cg_alwaysWeaponBar" ) != 0;
 	s_preferences.brass.curvalue			= trap_Cvar_VariableValue( "cg_brassTime" ) != 0;
@@ -285,12 +194,41 @@ static void Preferences_SetMenuItems( void ) {
 
 /* Keep the original control order, values and immediate callbacks. Only the
  * visible window changes; inactive health-color sliders remain inactive. */
+#define AIM_ARCHIVE CVAR_ARCHIVE
+#define AIM_WHITE uis.whiteShader
+#include "../qcommon/reticle.h"
+#include "../qcommon/aim_draw.h"
+
+#define AIM_CTRL 3600
+#define AIM_SAVE 3700
+#define AIM_CLEAR 3701
+typedef struct { int id;const char *title; } aimRow;
+static const aimRow aimRows[]={
+    {A_Draw,"Enabled"}, {A_Pattern,"Local PNG"}, {A_Scale,"Pixel scale"},
+    {A_Thickness,"Thickness"}, {A_Length,"Length"}, {A_Gap,"Gap"}, {A_T,"T shape"},
+    {A_Dot,"Center dot"}, {A_DotSize,"Dot size"}, {A_DotAlpha,"Dot opacity (%)"},
+    {A_Red,"Fill red"},{A_Green,"Fill green"},{A_Blue,"Fill blue"},{A_InnerAlpha,"Fill opacity (%)"},
+    {A_Outline,"Outline"},{A_OutlineThickness,"Outline width"},{A_OutlineAlpha,"Outline opacity (%)"},
+    {A_EdgeRed,"Outline red"},{A_EdgeGreen,"Outline green"},{A_EdgeBlue,"Outline blue"}
+};
+static const char *aimSwitch[]={"Off","On",NULL};
+static const char *aimWeapons[]={"Select","Gauntlet","Machine Gun","Shotgun","Grenade Launcher","Rocket Launcher","Lightning Gun","Railgun","Plasma Gun","BFG","Grapple","Nailgun","Proximity Launcher","Chaingun",NULL};
+static menuslider_s aimSliders[A_COUNT];
+static menulist_s aimChoices[A_COUNT+2];
+static menuaction_s aimCommit[2];
+static char aimStatus[64];
+
 static int Preferences_ControlCategory(menucommon_s *item) {
+    if(item->id>=AIM_CTRL && item->id<=AIM_CLEAR){
+        int id=item->id-AIM_CTRL;
+        if(id<A_COUNT && Aim_Value(A_Pattern) && (id==A_T || id==A_Thickness ||
+            id==A_Length || id==A_Gap || id==A_OutlineThickness ||
+            (id>=A_Dot && id<=A_DotAlpha)))return 4;
+        return 0;
+    }
     if((item->id>=2100 && item->id<=2108) ||
        (item->id>=ID_HEALTH_FEEDBACK && item->id<ID_HEALTH_FEEDBACK_END))return 1;
     switch(item->id) {
-    case ID_CROSSHAIR:case ID_COLORRED:case ID_COLORGREEN:case ID_COLORBLUE:
-    case ID_HIT_COLOR:case ID_HIT_DURATION:return 0;
     case ID_IDENTIFYTARGET:case ID_LAGOMETER:case ID_FPS_DISPLAY:case ID_LATENCY_STATS:case ID_INCOMING_DAMAGE:return 1;
     case ID_SIMPLEITEMS:case ID_WEAPONBAR:case ID_FORCEMODEL:case ID_DRAWTEAMOVERLAY:
     case ID_TEAMPOI:case ID_DAMAGENUMBERS:case ID_HUDHEAD:case ID_SCOREHEAD:case ID_HUDAWARDS:case ID_PLAYERAWARDS:return 1;
@@ -342,12 +280,6 @@ static void Preferences_MenuDraw(void) {
     if(Preferences_ActiveGroup()==0)Preferences_DrawCrosshairPreview();
     {
         static const ovaSettingHelp_t help[]={
-            {ID_CROSSHAIR,"Select a crosshair. The menu number can differ from the asset ID.","cg_drawCrosshair","asset ID"},
-            {ID_COLORRED,"Choose the crosshair color.","cg_crosshairColorRed / Green / Blue","each 0 to 1"},
-            {ID_COLORGREEN,"Set the crosshair size.","cg_crosshairSize",NULL},
-            {ID_COLORBLUE,"Set the crosshair opacity.","cg_crosshairAlpha","0 to 1"},
-            {ID_HIT_COLOR,"Flash the crosshair when you hit an opponent.","cg_crosshairHit / cg_crosshairHitColor","Off / palette"},
-            {ID_HIT_DURATION,"Set how long the hit flash stays visible.","cg_crosshairHitTime","milliseconds"},
             {ID_SIMPLEITEMS,"Show pickups as icons.","cg_simpleItems",NULL},
             {ID_IDENTIFYTARGET,"Show the names above players.","cg_drawCrosshairNames",NULL},
             {ID_LAGOMETER,"Show the connection and packet timing graph.","cg_lagometer",NULL},
@@ -390,6 +322,10 @@ static void Preferences_MenuDraw(void) {
         };
         const menucommon_s *item=Menu_ItemAtCursor(&s_preferences.menu);
         int i;
+        if(item && item->id>=AIM_CTRL && item->id<AIM_CTRL+A_COUNT){
+            UI_OVADrawSettingHelp(item,"Adjust the live preview. Local PNG uses the launcher template.",aimRules[item->id-AIM_CTRL].key,NULL);
+            return;
+        }
         for(i=0;i<4;i++)if(item==&s_preferences.effectOpacity[i].generic) {
             UI_OVADrawSettingHelp(item,"Set how visible this effect is.",ovaEffectOpacityCvars[i],NULL);
             return;
@@ -414,10 +350,32 @@ static qboolean Preferences_StencilAvailable(void) {
     return uis.glconfig.stencilBits>0 && Q_stricmp(renderer,"opengl2")!=0;
 }
 static void Preferences_Event( void* ptr, int notification ) {
+    int id=((menucommon_s*)ptr)->id;
 	if( notification != QM_ACTIVATED ) {
 		return;
 	}
 
+    if(id==AIM_SAVE-1){aimStatus[0]=0;return;}
+    if(id==AIM_SAVE || id==AIM_CLEAR){
+        int w=aimChoices[A_COUNT].curvalue;
+        if(w){
+            Aim_Assign(w,id==AIM_CLEAR);
+            Com_sprintf(aimStatus,sizeof(aimStatus),"%s: %s",aimWeapons[w],id==AIM_SAVE?"Saved":"Global");
+        }else Q_strncpyz(aimStatus,"Choose a weapon",sizeof(aimStatus));
+        return;
+    }
+    if(id>=AIM_CTRL && id<AIM_CTRL+A_COUNT){
+        int k=id-AIM_CTRL;
+        float value=((menucommon_s*)ptr)->type==MTYPE_SLIDER?aimSliders[k].curvalue/aimRules[k].factor:aimChoices[k].curvalue;
+        trap_Cvar_SetValue(aimRules[k].key,value);
+        if(k>=A_EdgeRed){
+            trap_Cvar_Set("cg_crosshairOutline","1");aimChoices[A_Outline].curvalue=1;
+        }else if(k>=A_Red){
+            trap_Cvar_Set("cg_drawCrosshair","1");aimChoices[A_Draw].curvalue=1;
+        }
+        if(k==A_Pattern)Preferences_UpdatePage();
+        return;
+    }
     if(((menucommon_s*)ptr)->id>=ID_PREFERENCESSECTION && ((menucommon_s*)ptr)->id<ID_PREFERENCESSECTION+4) {
         s_preferences.page=Preferences_GroupFirstPage(((menucommon_s*)ptr)->id-ID_PREFERENCESSECTION);
         Preferences_UpdatePage();return;
@@ -438,9 +396,6 @@ static void Preferences_Event( void* ptr, int notification ) {
         }
         break;
     }
-    case ID_PREFERENCESACCEPT:
-        UI_OVAAssetSetupMenu();
-        break;
     case ID_WEAPON_ASSETS_MENU:
         UI_WeaponAssetsMenu();
         break;
@@ -507,40 +462,8 @@ static void Preferences_Event( void* ptr, int notification ) {
         if(s_preferences.page+1<Preferences_GroupFirstPage(Preferences_ActiveGroup()+1))s_preferences.page++;
         Preferences_UpdatePage();
         break;
-	case ID_CROSSHAIR: {
-		const int choice=s_preferences.crosshairOptions[s_preferences.crosshair.curvalue];
-		trap_Cvar_SetValue("cg_drawCrosshair",OVA095_CrosshairAsset(choice));
-		break;
-	}
-
-        case ID_COLORRED:
-            {vec3_t rgb;OVA_CrosshairPaletteRGB(s_preferences.crosshairColorRed.curvalue,rgb);
-             trap_Cvar_SetValue("cg_crosshairColorRed",rgb[0]);
-             trap_Cvar_SetValue("cg_crosshairColorGreen",rgb[1]);
-             trap_Cvar_SetValue("cg_crosshairColorBlue",rgb[2]);
-             trap_Cvar_SetValue("cg_crosshairHealth",0);}
-            break;
         case ID_MUZZLEFLASH:
             trap_Cvar_SetValue("cg_muzzleFlash",s_preferences.muzzleFlash.curvalue!=0);break;
-        case ID_COLORGREEN:
-            trap_Cvar_SetValue("cg_crosshairSize",s_preferences.crosshairColorGreen.curvalue);break;
-        case ID_COLORBLUE:
-            trap_Cvar_SetValue("cg_crosshairAlpha",s_preferences.crosshairColorBlue.curvalue/100.0f);break;
-        case ID_HIT_COLOR:
-            if (s_preferences.hitColor.curvalue) {
-                char token[8];
-                vec3_t rgb;
-                OVA_PaletteRGB(s_preferences.hitColor.curvalue - 1, rgb);
-                OVA_ColorToHex(rgb, token, sizeof(token));
-                trap_Cvar_Set("cg_crosshairHitColor", token);
-                trap_Cvar_SetValue("cg_crosshairHitStyle", 0);
-            }
-            trap_Cvar_SetValue("cg_crosshairHit", s_preferences.hitColor.curvalue != 0);
-            break;
-        case ID_HIT_DURATION:
-            trap_Cvar_SetValue("cg_crosshairHitTime", s_preferences.hitDuration.curvalue);
-            break;
-
 	case ID_SIMPLEITEMS:
 		trap_Cvar_SetValue( "cg_simpleItems", s_preferences.simpleitems.curvalue );
 		break;
@@ -631,46 +554,26 @@ Preferences_DrawCrosshairPreview
 =================
 */
 static void Preferences_DrawCrosshairPreview(void) {
-        const int choice=s_preferences.crosshairOptions[s_preferences.crosshair.curvalue];
         vec4_t color4;
-        if(!s_preferences.crosshair.numitems)return;
-        OVA_CrosshairPaletteRGB(s_preferences.crosshairColorRed.curvalue,color4);
-        color4[3]=s_preferences.crosshairColorBlue.curvalue/100.0f;
-        /* Use a simulated hit only while editing hit feedback. */
-        if(s_preferences.hitColor.curvalue && s_preferences.hitDuration.curvalue>0 &&
-           (Menu_ItemAtCursor(&s_preferences.menu)==&s_preferences.hitColor ||
-            Menu_ItemAtCursor(&s_preferences.menu)==&s_preferences.hitDuration)) {
-            int duration=(int)s_preferences.hitDuration.curvalue;
-            if(uis.realtime%(duration+800)<duration)
-                OVA_PaletteRGB(s_preferences.hitColor.curvalue-1,color4);
-        }
+        color4[0]=Aim_Value(A_Red);color4[1]=Aim_Value(A_Green);color4[2]=Aim_Value(A_Blue);
+        color4[3]=1;
         {
-            vec4_t panel={.063f,.063f,.071f,1};
+            vec4_t panel={.24f,.27f,.31f,1};
             UI_FillRect(OVA_UI_CONTENT_LEFT,174,161,216,panel);
             UI_DrawString(133,184,"PREVIEW",UI_CENTER|UI_SMALLFONT,text_color_disabled);
-            UI_DrawString(133,370,va("%d / %d%%",(int)s_preferences.crosshairColorGreen.curvalue,
-                (int)s_preferences.crosshairColorBlue.curvalue),UI_CENTER|UI_SMALLFONT,text_color_normal);
+            if(*aimStatus)UI_DrawString(133,342,aimStatus,UI_CENTER|UI_SMALLFONT,text_color_normal);
+            UI_DrawString(133,370,"PIXELS 1:1",UI_CENTER|UI_SMALLFONT,text_color_normal);
         }
         trap_R_SetColor(color4);
     {
-        float size=s_preferences.crosshairColorGreen.curvalue*uis.glconfig.vidHeight/480.0f*OVA_CrosshairDrawScale(OVA095_CrosshairAsset(choice));
         float px=133*uis.xscale+uis.bias,py=285*uis.yscale;
-        if(s_preferences.crosshairOutlineShader[choice] && trap_Cvar_VariableValue("cg_crosshairOutline")){
-            vec4_t edge;
-            edge[0]=trap_Cvar_VariableValue("cg_crosshairEdgeRed");
-            edge[1]=trap_Cvar_VariableValue("cg_crosshairEdgeGreen");
-            edge[2]=trap_Cvar_VariableValue("cg_crosshairEdgeBlue");
-            edge[3]=trap_Cvar_VariableValue("cg_crosshairOutlineAlpha");
-            trap_R_SetColor(edge);
-            trap_R_DrawStretchPic(px-size*.5f,py-size*.5f,size,size,0,0,1,1,s_preferences.crosshairOutlineShader[choice]);
-            trap_R_SetColor(color4);
-        }
-        trap_R_DrawStretchPic(px-size*.5f,py-size*.5f,size,size,0,0,1,1,s_preferences.crosshairShader[choice]);
+        float v[A_COUNT];
+        int i;
+        for(i=0;i<A_COUNT;i++)v[i]=Aim_Value(i);
+        Aim_Draw(v,0,px,py,1,color4);
     }
-
     trap_R_SetColor(NULL);
 }
-
 
 static sfxHandle_t Preferences_MenuKey(int key) {
     return Menu_DefaultKey(&s_preferences.menu,key);
@@ -685,18 +588,9 @@ static qboolean Preferences_ServerShadowLimit(void) {
     return (atoi(Info_ValueForKey(info,"videoflags"))&VF_LOCK_CVARS_BASIC)!=0;
 }
 static void Preferences_MenuInit( void ) {
-	int				i, count=0, y;
-	static char crosshairLabels[NUM_CROSSHAIRS][4];
-	static const char *crosshairNames[NUM_CROSSHAIRS + 1];
+    int i,y;
     qboolean shadowLimited=Preferences_ServerShadowLimit();
         
-        UI_SetDefaultCvar("cg_crosshairHealth","0");
-        UI_SetDefaultCvar("cg_crosshairOutline","1");
-        UI_SetDefaultCvar("cg_crosshairOutlineAlpha","0.8");
-        UI_SetDefaultCvar("cg_crosshairAlpha","1");
-        UI_SetDefaultCvar("cg_crosshairColorRed","1");
-        UI_SetDefaultCvar("cg_crosshairColorBlue","1");
-        UI_SetDefaultCvar("cg_crosshairColorGreen","1");
         
 	memset( &s_preferences, 0 ,sizeof(preferences_t) );
 
@@ -730,79 +624,6 @@ static void Preferences_MenuInit( void ) {
 	s_preferences.framer.width  	   = 256;
 	s_preferences.framer.height  	   = 334;
 
-	for(i=0;i<NUM_CROSSHAIRS;i++) {
-	    if(!Preferences_RegisterCrosshair(i))continue;
-	    Com_sprintf(crosshairLabels[i],sizeof(crosshairLabels[i]),"%d",i+1);
-	    s_preferences.crosshairOptions[count]=i;
-	    crosshairNames[count++]=crosshairLabels[i];
-	}
-	crosshairNames[count]=NULL;
-	y = 82;
-	s_preferences.crosshair.generic.type		= MTYPE_SPINCONTROL;
-	s_preferences.crosshair.generic.flags		= QMF_PULSEIFFOCUS|QMF_SMALLFONT|QMF_NODEFAULTINIT|QMF_OVA_CHOICE_BAR;
-	if(!count)s_preferences.crosshair.generic.flags|=QMF_GRAYED;
-	s_preferences.crosshair.itemnames		= crosshairNames;
-	s_preferences.crosshair.numitems		= count;
-	s_preferences.crosshair.generic.x			= PREFERENCES_X_POS;
-	s_preferences.crosshair.generic.y			= y;
-	s_preferences.crosshair.generic.name		= "Crosshair:";
-	s_preferences.crosshair.generic.callback	= Preferences_Event;
-	s_preferences.crosshair.generic.id			= ID_CROSSHAIR;
-	s_preferences.crosshair.generic.top			= y - 4;
-	s_preferences.crosshair.generic.bottom		= y + 20;
-	s_preferences.crosshair.generic.left		= PREFERENCES_X_POS - ( ( strlen(s_preferences.crosshair.generic.name) + 1 ) * SMALLCHAR_WIDTH );
-	s_preferences.crosshair.generic.right		= PREFERENCES_X_POS + 48;
-
-        y += BIGCHAR_HEIGHT+2;
-	s_preferences.crosshairHealth.generic.type        = MTYPE_RADIOBUTTON;
-	s_preferences.crosshairHealth.generic.name	      = "Crosshair shows health:";
-	s_preferences.crosshairHealth.generic.flags	      = QMF_PULSEIFFOCUS|QMF_SMALLFONT;
-	s_preferences.crosshairHealth.generic.callback    = Preferences_Event;
-	s_preferences.crosshairHealth.generic.id          = ID_CROSSHAIRHEALTH;
-	s_preferences.crosshairHealth.generic.x	          = PREFERENCES_X_POS;
-	s_preferences.crosshairHealth.generic.y	          = y;
-
-        y += BIGCHAR_HEIGHT;
-        s_preferences.crosshairColorRed.generic.type=MTYPE_SPINCONTROL;
-        s_preferences.crosshairColorRed.generic.name="Crosshair color:";
-        s_preferences.crosshairColorRed.generic.flags=QMF_PULSEIFFOCUS|QMF_SMALLFONT;
-        s_preferences.crosshairColorRed.generic.callback=Preferences_Event;
-        s_preferences.crosshairColorRed.generic.id=ID_COLORRED;
-        s_preferences.crosshairColorRed.generic.x=PREFERENCES_X_POS;
-        s_preferences.crosshairColorRed.generic.y=y;
-        s_preferences.crosshairColorRed.itemnames=ovaCrosshairColors;
-        y+=BIGCHAR_HEIGHT+2;
-        s_preferences.crosshairColorGreen.generic.type=MTYPE_SLIDER;
-        s_preferences.crosshairColorGreen.generic.name="Crosshair size:";
-        s_preferences.crosshairColorGreen.generic.flags=QMF_PULSEIFFOCUS|QMF_SMALLFONT;
-        s_preferences.crosshairColorGreen.generic.callback=Preferences_Event;
-        s_preferences.crosshairColorGreen.generic.id=ID_COLORGREEN;
-        s_preferences.crosshairColorGreen.generic.x=PREFERENCES_X_POS;
-        s_preferences.crosshairColorGreen.generic.y=y;
-        s_preferences.crosshairColorGreen.minvalue=8;s_preferences.crosshairColorGreen.maxvalue=128;
-        y+=BIGCHAR_HEIGHT+2;
-        s_preferences.crosshairColorBlue.generic.type=MTYPE_SLIDER;
-        s_preferences.crosshairColorBlue.generic.name="Opacity:";
-        s_preferences.crosshairColorBlue.generic.flags=QMF_PULSEIFFOCUS|QMF_SMALLFONT;
-        s_preferences.crosshairColorBlue.generic.callback=Preferences_Event;
-        s_preferences.crosshairColorBlue.generic.id=ID_COLORBLUE;
-        s_preferences.crosshairColorBlue.generic.x=PREFERENCES_X_POS;
-        s_preferences.crosshairColorBlue.generic.y=y;
-        s_preferences.crosshairColorBlue.minvalue=0;s_preferences.crosshairColorBlue.maxvalue=100;
-
-        s_preferences.hitColor.generic.type = MTYPE_SPINCONTROL;
-        s_preferences.hitColor.generic.name = "Hit Color:";
-        s_preferences.hitColor.generic.flags = QMF_PULSEIFFOCUS | QMF_SMALLFONT;
-        s_preferences.hitColor.generic.callback = Preferences_Event;
-        s_preferences.hitColor.generic.id = ID_HIT_COLOR;
-        s_preferences.hitColor.itemnames = ovaHitColors;
-
-        s_preferences.hitDuration.generic.type = MTYPE_SLIDER;
-        s_preferences.hitDuration.generic.name = "Hit Color Duration (ms):";
-        s_preferences.hitDuration.generic.flags = QMF_PULSEIFFOCUS | QMF_SMALLFONT;
-        s_preferences.hitDuration.generic.callback = Preferences_Event;
-        s_preferences.hitDuration.generic.id = ID_HIT_DURATION;
-        s_preferences.hitDuration.maxvalue = OVA_CROSSHAIR_HIT_MAX_MS;
 
 	y += BIGCHAR_HEIGHT+2+4;
 	s_preferences.simpleitems.generic.type        = MTYPE_RADIOBUTTON;
@@ -956,13 +777,39 @@ static void Preferences_MenuInit( void ) {
 	Menu_AddItem( &s_preferences.menu, &s_preferences.framer );
 
     s_preferences.firstControl=s_preferences.menu.nitems;
-	Menu_AddItem( &s_preferences.menu, &s_preferences.crosshair );
-        /* Fixed palette owns menu color selection. */
-        Menu_AddItem( &s_preferences.menu, &s_preferences.crosshairColorRed );
-        Menu_AddItem( &s_preferences.menu, &s_preferences.crosshairColorGreen );
-        Menu_AddItem( &s_preferences.menu, &s_preferences.crosshairColorBlue );
-        Menu_AddItem( &s_preferences.menu, &s_preferences.hitColor );
-        Menu_AddItem( &s_preferences.menu, &s_preferences.hitDuration );
+    memset(aimChoices,0,sizeof(aimChoices));
+    memset(aimSliders,0,sizeof(aimSliders));
+    aimStatus[0]=0;
+    for(i=0;i<(int)(sizeof(aimRows)/sizeof(aimRows[0]))+1;i++){
+        int action=i>=(int)(sizeof(aimRows)/sizeof(aimRows[0]));
+        int id=action?A_COUNT+i-(int)(sizeof(aimRows)/sizeof(aimRows[0])):aimRows[i].id;
+        const aimRule *r=action?NULL:&aimRules[id];
+        int pick=action || (r->hi==1 && r->factor==1);
+        menucommon_s *item=pick?&aimChoices[id].generic:&aimSliders[id].generic;
+        if(!action)UI_SetDefaultCvar(r->key,r->initial);
+        item->type=pick?MTYPE_SPINCONTROL:MTYPE_SLIDER;
+        item->name=action?"Weapon slot":aimRows[i].title;
+        item->flags=QMF_PULSEIFFOCUS|QMF_SMALLFONT;
+        item->callback=Preferences_Event;
+        item->id=action?AIM_SAVE-1:AIM_CTRL+id;
+        item->x=PREFERENCES_X_POS;item->y=188;
+        if(pick){
+            aimChoices[id].itemnames=action?aimWeapons:aimSwitch;
+            aimChoices[id].curvalue=action?0:(int)Aim_Value(id);
+        }else{
+            aimSliders[id].minvalue=r->lo*r->factor;aimSliders[id].maxvalue=r->hi*r->factor;
+            aimSliders[id].curvalue=Aim_Value(id)*r->factor;
+        }
+        Menu_AddItem(&s_preferences.menu,item);
+    }
+    memset(aimCommit,0,sizeof(aimCommit));
+    for(i=0;i<2;i++){
+        menucommon_s *item=&aimCommit[i].generic;
+        item->type=MTYPE_ACTION;item->flags=QMF_PULSEIFFOCUS|QMF_SMALLFONT;
+        item->name=i?"Use global for selected weapon":"Save for selected weapon";
+        item->callback=Preferences_Event;item->id=AIM_SAVE+i;
+        Menu_AddItem(&s_preferences.menu,item);
+    }
 	Menu_AddItem( &s_preferences.menu, &s_preferences.simpleitems );
     /* Superseded by OVA HUD/player group preferences; legacy CVAR/reader retained. */
 	Menu_AddItem( &s_preferences.menu, &s_preferences.wallmarks );
@@ -1211,21 +1058,18 @@ static void Preferences_MenuInit( void ) {
     Menu_AddItem(&s_preferences.menu,&s_preferences.previousButton);
     Menu_AddItem(&s_preferences.menu,&s_preferences.pageButton);
 	Menu_AddItem( &s_preferences.menu, &s_preferences.back );
-    s_preferences.accept.generic.type=MTYPE_PTEXT;
-    s_preferences.accept.generic.flags=QMF_CENTER_JUSTIFY|QMF_PULSEIFFOCUS;
-    s_preferences.accept.generic.id=ID_PREFERENCESACCEPT;
-    s_preferences.accept.generic.callback=Preferences_Event;
-    s_preferences.accept.generic.x=540;s_preferences.accept.generic.y=442;
-    s_preferences.accept.string="GAME ASSETS";s_preferences.accept.style=UI_CENTER|UI_SMALLFONT;
-    s_preferences.accept.color=color_white;
-    Menu_AddItem(&s_preferences.menu,&s_preferences.accept);
-    s_preferences.hudEditor = s_preferences.accept;
+    s_preferences.hudEditor.generic.type=MTYPE_PTEXT;
+    s_preferences.hudEditor.generic.callback=Preferences_Event;
+    s_preferences.hudEditor.generic.y=442;
+    s_preferences.hudEditor.style=UI_CENTER|UI_SMALLFONT;
+    s_preferences.hudEditor.color=color_white;
     s_preferences.hudEditor.generic.id = ID_HUD_EDITOR;
     s_preferences.hudEditor.generic.flags = QMF_CENTER_JUSTIFY | QMF_PULSEIFFOCUS;
     s_preferences.hudEditor.generic.x = 108;
     s_preferences.hudEditor.string = "HUD EDITOR";
     Menu_AddItem(&s_preferences.menu, &s_preferences.hudEditor);
-    s_preferences.weaponAssets = s_preferences.accept;
+    s_preferences.weaponAssets = s_preferences.hudEditor;
+    s_preferences.weaponAssets.generic.x = 540;
     s_preferences.weaponAssets.generic.id = ID_WEAPON_ASSETS_MENU;
     s_preferences.weaponAssets.string = "WEAPON ASSETS";
     Menu_AddItem(&s_preferences.menu, &s_preferences.weaponAssets);

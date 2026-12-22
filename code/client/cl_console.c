@@ -688,7 +688,7 @@ static void OVA_DrawChatInput(void) {
     sizeY = Cvar_VariableValue(chat_team ? "cg_teamChatSizeY" : "cg_chatSizeY");
     if (!(sizeX > 0.0f)) sizeX = 5.0f;
     if (!(sizeY > 0.0f)) sizeY = 10.0f;
-    resolution = MAX(1.0f, 1024.0f / cls.glconfig.vidHeight);
+    resolution = MAX(1.0f, 614.4f / cls.glconfig.vidHeight);
     pixelScale = MIN(cls.glconfig.vidWidth / 640.0f, cls.glconfig.vidHeight / 480.0f);
     savedWidth = smallchar_width;
     savedHeight = smallchar_height;
@@ -721,15 +721,39 @@ static void OVA_DrawChatInput(void) {
     re.SetColor(NULL);
 }
 
+/* Keep the text ring, selection and condump in logical columns. Only the
+ * displayed history uses proportional advances. A line of wide glyphs is
+ * fitted as a whole instead of pinching individual capitals. */
+static void Con_DrawHistoryRow(const uint32_t *text, float left, int y, int *colour) {
+    int i, end=con.linewidth;
+    float width=0, x=left, scale=1;
+    float room=cls.glconfig.vidWidth-left-smallchar_width;
+    while(end && (text[end-1]&CON_CHAR_MASK)==' ') --end;
+    if(room<=0 || !end) return;
+    for(i=0;i<end;i++) width+=SCR_SansAdvance(text[i]&CON_CHAR_MASK);
+    if(width>room) scale=room/width;
+    for(i=0;i<end;i++) {
+        int ch=text[i]&CON_CHAR_MASK;
+        int colourIndex=(text[i]>>CON_COLOR_SHIFT)&63;
+        float step=SCR_SansAdvance(ch)*scale;
+        if(*colour!=colourIndex) {
+            *colour=colourIndex;
+            re.SetColor(g_color_table[colourIndex]);
+        }
+        SCR_DrawTextCell(x,y,step,ch);
+        x+=step;
+    }
+}
+
 static void Con_DrawNotify( void )
 {
-	int		x, v;
+	int v;
 	uint32_t	*text;
 	int		i;
 	int		time;
 
 	int		currentColorIndex;
-	int		colorIndex;
+
 
 	currentColorIndex = ColorIndex( COLOR_WHITE );
 	re.SetColor( g_color_table[ currentColorIndex ] );
@@ -751,18 +775,7 @@ static void Con_DrawNotify( void )
 			continue;
 		}
 
-		for (x = 0 ; x < con.linewidth ; x++) {
-			if ( ( text[x] & CON_CHAR_MASK ) == ' ' ) {
-				continue;
-			}
-			colorIndex = ( text[x] >> CON_COLOR_SHIFT ) & 63;
-			if ( currentColorIndex != colorIndex ) {
-				currentColorIndex = colorIndex;
-				re.SetColor( g_color_table[ colorIndex ] );
-			}
-			SCR_DrawSmallChar( cl_conXOffset->integer + con.xadjust + (x+1)*smallchar_width, v, text[x] & CON_CHAR_MASK );
-		}
-
+		Con_DrawHistoryRow(text,cl_conXOffset->integer+con.xadjust+smallchar_width,v,&currentColorIndex);
 		v += smallchar_height;
 	}
 
@@ -798,8 +811,7 @@ static void Con_DrawSolidConsole( float frac ) {
 	int				row;
 	int				lines;
 	int				currentColorIndex;
-	int				colorIndex;
-	float			yf, wf;
+		float			yf, wf;
 	char			buf[ MAX_CVAR_VALUE_STRING ], *v[4];
 
 	lines = cls.glconfig.vidHeight * frac;
@@ -897,19 +909,8 @@ static void Con_DrawSolidConsole( float frac ) {
 
 		text = con.text + (row % con.totallines) * con.linewidth;
 
-		for ( x = 0 ; x < con.linewidth ; x++ ) {
-			// skip rendering whitespace
-			if ( ( text[x] & CON_CHAR_MASK ) == ' ' ) {
-				continue;
-			}
-			// track color changes
-			colorIndex = ( text[ x ] >> CON_COLOR_SHIFT ) & 63;
-			if ( currentColorIndex != colorIndex ) {
-				currentColorIndex = colorIndex;
-				re.SetColor( g_color_table[ colorIndex ] );
-			}
-			SCR_DrawSmallChar( con.xadjust + (x + 1) * smallchar_width, y, text[x] & CON_CHAR_MASK );
-		}
+		Con_DrawHistoryRow(text,con.xadjust+smallchar_width,y,&currentColorIndex);
+
 	}
 
 	// draw the input prompt, user text, and cursor if desired

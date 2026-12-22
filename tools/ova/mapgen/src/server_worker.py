@@ -16,7 +16,7 @@ from zlib import error as DeflateError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from main import build, find_compiler, gameplay_bytes_checksum, sha
-from map_id import RACE_ANIMATED_GATE_REVISION, ID, RACE_CURVE_RECIPES, RACE_VARIATION_REVISION, parse
+from map_id import RACE_COMPACT_REVISION, ID, RACE_CURVE_RECIPES, RACE_VARIATION_REVISION, parse
 from race import RaceChapterPlanError, RaceSourceProbeError
 from map_similarity import MapHistory, SimilarMapError, map_signature
 RACE = (
@@ -138,7 +138,7 @@ def bootstrap(game, compiler):
     config = queue / "race-start.cfg"
     config.unlink(missing_ok=True)
     for _ in range(5):
-        code = f"{RACE_ANIMATED_GATE_REVISION}11{1 + secrets.randbelow(2147483646):010d}"
+        code = f"{RACE_COMPACT_REVISION}11{1 + secrets.randbelow(2147483646):010d}"
         try:
             build_job(game, code, compiler)
         except (SimilarMapError, RaceChapterPlanError, RaceSourceProbeError):

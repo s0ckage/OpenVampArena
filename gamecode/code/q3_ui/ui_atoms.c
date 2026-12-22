@@ -32,10 +32,26 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "ova_phasea_choice_menu.h"
 #undef OVA_PHASEA_CHOICE_IMPLEMENTATION
 #include "ova_beta090_font_atlas.h"
+#include "../cgame/ova_sans.h"
+static qhandle_t ovaUISans;
+
+/* Both fixed edit fields and labels use the same cells. The original atlas
+ * remains available for symbols outside the text repertoire. */
+qboolean UI_OVASansCell(float x,float y,float w,float h,int ch) {
+    float uv[4];
+    if (!ovaUISans || !OVA_SansQuad(ch,&x,&y,&w,&h,uv)) return qfalse;
+    trap_R_DrawStretchPic(x,y,w,h,uv[0],uv[1],uv[2],uv[3],ovaUISans);
+    return qtrue;
+}
+static int OVA_LabelAdvance(int ch,int cap) {
+    return ovaUISans ? (int)(OVA_SansWidth(ch)*1.30f*cap+.5f) : OVA_FontAdvance(ch,cap);
+}
 #define OVA_UI_TEXT_CELLS_IMPLEMENTATION
 #include "ova_phasea_ui_text_cells.h"
 static void OVA_DrawFontCell(float x,float y,float w,float h,int ch,qhandle_t shader) {
-    const ovaDisplayGlyph_t *g=OVA_FontCell(ch,&x,&y,&w,&h);
+    const ovaDisplayGlyph_t *g;
+    if (UI_OVASansCell(x,y,w,h,ch)) return;
+    g=OVA_FontCell(ch,&x,&y,&w,&h);
     if(!g)return;
     trap_R_DrawStretchPic(x,y,w,h,g->x/OVA_DISPLAY_ATLAS_WIDTH,g->y/OVA_DISPLAY_ATLAS_HEIGHT,
         (g->x+g->w)/OVA_DISPLAY_ATLAS_WIDTH,(g->y+g->h)/OVA_DISPLAY_ATLAS_HEIGHT,shader);
@@ -213,14 +229,14 @@ void UI_LerpColor(vec4_t a, vec4_t b, vec4_t c, float t)
 UI_DrawProportionalString2
 =================
 */
-/* Proportional advances come from the same OVA atlas as fixed text. */
+/* Label measurement and drawing share a single advance. */
 #define OVA_DISPLAY_NAME UI_OVADisplayString
 #define OVA_DISPLAY_ADJUST UI_AdjustFrom640
 #define OVA_DISPLAY_XSCALE (uis.yscale/uis.xscale)
 #define OVA_DISPLAY_SHADOW .5f
 #include "ova_beta090_display_text.inc"
-/* Read original atlas advances without duplicating QVM static font data. */
-int UI_OVAFontAdvance(int code) {return OVA_FontAdvance(code,700);}
+/* Loading labels use the same spacing as in-game menus. */
+int UI_OVAFontAdvance(int code) {return OVA_LabelAdvance(code,700);}
 
 /* Both proportional maps are paired in ova_beta090_font_metrics.h. */
 
@@ -238,7 +254,7 @@ UI_DrawBannerString
 static void UI_DrawBannerString2(int x,int y,const char *str,vec4_t color) {
     const unsigned char *s=(const unsigned char *)str;float ax=x*uis.xscale+uis.bias,ay=y*uis.yscale;int ch,w;
     trap_R_SetColor(color);
-    while(*s){ch=*s++;w=ch==' '?PROPB_SPACE_WIDTH:OVA_FontAdvance(ch,PROPB_HEIGHT);
+    while(*s){ch=*s++;w=ch==' '?PROPB_SPACE_WIDTH:OVA_LabelAdvance(ch,PROPB_HEIGHT);
         OVA_DrawFontCell(ax,ay,w*uis.xscale,PROPB_HEIGHT*uis.yscale,ch,uis.charset);
         ax+=(w+PROPB_GAP_WIDTH)*uis.xscale;}
     trap_R_SetColor(NULL);
@@ -259,7 +275,7 @@ void UI_DrawBannerString( int x, int y, const char* str, int style, vec4_t color
 			width += PROPB_SPACE_WIDTH;
 		}
 		else if ( ch >= 'A' && ch <= 'Z' ) {
-			width += OVA_FontAdvance(ch,PROPB_HEIGHT) + PROPB_GAP_WIDTH;
+			width += OVA_LabelAdvance(ch,PROPB_HEIGHT) + PROPB_GAP_WIDTH;
 		}
 		s++;
 	}
@@ -295,7 +311,7 @@ int UI_ProportionalStringWidth(const char *str) {
     while(*s) {
         if(Q_IsColorString((const char*)s)){s+=2;continue;}
         ch=OVA_UINextTextCode(&s);
-        width+=(ch==32?PROP_SPACE_WIDTH:OVA_FontAdvance(ch,PROP_HEIGHT))+PROP_GAP_WIDTH;
+        width+=(ch==32?PROP_SPACE_WIDTH:OVA_LabelAdvance(ch,PROP_HEIGHT))+PROP_GAP_WIDTH;
     }
     return width?width-PROP_GAP_WIDTH:0;
 }
@@ -305,7 +321,7 @@ static void UI_DrawProportionalString2(int x,int y,const char *str,vec4_t color,
     trap_R_SetColor(color);
     while(*s){
         if(Q_IsColorString((const char *)s)){memcpy(ink,g_color_table[ColorIndex(s[1])],sizeof(ink));ink[3]=color[3];trap_R_SetColor(ink);s+=2;continue;}
-        ch=OVA_UINextTextCode(&s);w=ch==32?PROP_SPACE_WIDTH:OVA_FontAdvance(ch,PROP_HEIGHT);
+        ch=OVA_UINextTextCode(&s);w=ch==32?PROP_SPACE_WIDTH:OVA_LabelAdvance(ch,PROP_HEIGHT);
         OVA_DrawFontCell(ax,ay,w*uis.xscale*sizeScale,PROP_HEIGHT*uis.yscale*sizeScale,ch,charset);
         ax+=(w+PROP_GAP_WIDTH)*uis.xscale*sizeScale;
     }
@@ -509,7 +525,7 @@ float UI_OVATextWidth(const char *text,int style) {
         code=OVA_DisplayCode(&s);if(code<0)return OVA_UIVisibleCells(text)*cell;
         g=(code==32 || code==160)?NULL:OVA_FontGlyph(code);
         if(!g && code!=32 && code!=160)return OVA_UIVisibleCells(text)*cell;
-        advance+=g?g->advance:300;
+        advance+=OVA_LabelAdvance(code,700);
     }
     return advance*(height*.80f/700.0f)*ratio;
 }
@@ -561,7 +577,7 @@ void UI_DrawString( int x, int y, const char* str, int style, vec4_t color )
 	else
 		drawcolor = color;
 
-    /* Reuse the existing original-atlas proportional path. Edit fields keep
+    /* Edit fields keep
      * fixed cells so cursor movement, scrolling and selection stay unchanged. */
     if(!(style&UI_OVA_FIXED_CELLS) && UI_OVADisplayString(x,y+.8f,str,drawcolor,
         charh*.80f,0,(style&UI_RIGHT)?2:(style&UI_CENTER)?1:0))return;
@@ -596,7 +612,8 @@ void UI_DrawString( int x, int y, const char* str, int style, vec4_t color )
 }
 /* Technical notes share the standard atlas and use a smaller cell than labels. */
 void UI_DrawSmallText(int x,int y,const char *text,vec4_t color) {
-    UI_DrawString2(x,y,text,color,5,10);
+    if (!UI_OVADisplayString(x,y,text,color,8,0,0))
+        UI_DrawString2(x,y,text,color,5,10);
 }
 
 /*
@@ -1091,6 +1108,7 @@ void UI_Init( void ) {
 
 	// Warm compact local previews before any interactive menu draw.
 	UI_MapPrecache();
+	ovaUISans=trap_R_RegisterShaderNoMip(OVA_SANS_ATLAS);
 	UI_OVANameFont();
 	// initialize the menu system
 	Menu_Cache();
@@ -1268,7 +1286,7 @@ static float UI_OVASetupPathWidth(const char *path) {
         int code = OVA_DisplayCode(&p);
         if (code < 0 || (code != 32 && code != 160 && !OVA_FontGlyph(code)))
             return strlen(path) * SMALLCHAR_WIDTH;
-        width += OVA_FontAdvance(code, 700);
+        width += OVA_LabelAdvance(code, 700);
     }
     return width * (11.0f / 700) * OVA_DISPLAY_XSCALE;
 }

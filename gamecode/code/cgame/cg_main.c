@@ -151,6 +151,15 @@ vmCvar_t	cg_zoomScopeMGColor;
 vmCvar_t cg_showWarmup;
 vmCvar_t cg_showPreRound;
 vmCvar_t cg_liveBar;
+vmCvar_t cg_crosshairPattern, cg_crosshairT;
+vmCvar_t cg_crosshairScale;
+vmCvar_t cg_crosshairThickness;
+vmCvar_t cg_crosshairGap;
+vmCvar_t cg_crosshairLength;
+vmCvar_t cg_crosshairDot;
+vmCvar_t cg_crosshairDotSize;
+vmCvar_t cg_crosshairDotAlpha;
+vmCvar_t cg_crosshairOutlineThickness;
 vmCvar_t cg_crosshairOutline;
 vmCvar_t cg_crosshairOutlineAlpha;
 vmCvar_t cg_crosshairEdgeRed;
@@ -160,15 +169,7 @@ vmCvar_t cg_drawCrosshair;
 vmCvar_t	cg_drawCrosshairNames;
 vmCvar_t	cg_drawRewards;
 vmCvar_t cg_drawPlayerAwards;
-vmCvar_t	cg_crosshairSize;
 vmCvar_t cg_crosshairAlpha;
-vmCvar_t	cg_crosshairX;
-vmCvar_t	cg_crosshairY;
-vmCvar_t	cg_crosshairHit;
-vmCvar_t	cg_crosshairHitTime;
-vmCvar_t	cg_crosshairHitStyle;
-vmCvar_t	cg_crosshairHitColor;
-vmCvar_t	cg_crosshairHealth;
 vmCvar_t	cg_draw2D;
 vmCvar_t	cg_drawStatus;
 vmCvar_t	cg_animSpeed;
@@ -532,34 +533,6 @@ vmCvar_t                cg_backupMapGreyscale;
 
 vmCvar_t	cg_fragmsgsize;
 
-vmCvar_t	cg_crosshairPulse;
-vmCvar_t	cg_differentCrosshairs;
-vmCvar_t	cg_ch1;
-vmCvar_t	cg_ch1size;
-vmCvar_t	cg_ch2;
-vmCvar_t	cg_ch2size;
-vmCvar_t	cg_ch3;
-vmCvar_t	cg_ch3size;
-vmCvar_t	cg_ch4;
-vmCvar_t	cg_ch4size;
-vmCvar_t	cg_ch5;
-vmCvar_t	cg_ch5size;
-vmCvar_t	cg_ch6;
-vmCvar_t	cg_ch6size;
-vmCvar_t	cg_ch7;
-vmCvar_t	cg_ch7size;
-vmCvar_t	cg_ch8;
-vmCvar_t	cg_ch8size;
-vmCvar_t	cg_ch9;
-vmCvar_t	cg_ch9size;
-vmCvar_t	cg_ch10;
-vmCvar_t	cg_ch10size;
-vmCvar_t	cg_ch11;
-vmCvar_t	cg_ch11size;
-vmCvar_t	cg_ch12;
-vmCvar_t	cg_ch12size;
-vmCvar_t	cg_ch13;
-vmCvar_t	cg_ch13size;
 
 vmCvar_t	cg_crosshairColorRed;
 vmCvar_t	cg_crosshairColorGreen;
@@ -642,24 +615,26 @@ static cvarTable_t cvarTable[] = { // bk001129
 	{ &cg_showWarmup, "cg_showWarmup", "1", CVAR_ARCHIVE },
     { &cg_showPreRound, "cg_showPreRound", "1", CVAR_ARCHIVE },
     { &cg_liveBar, "cg_liveBar", "0", CVAR_ARCHIVE },
+    { &cg_crosshairPattern, "cg_crosshairPattern", "0", CVAR_ARCHIVE },
+    { &cg_crosshairT, "cg_crosshairT", "0", CVAR_ARCHIVE },
+    { &cg_crosshairScale, "cg_crosshairScale", "1", CVAR_ARCHIVE },
+    { &cg_crosshairThickness, "cg_crosshairThickness", "2", CVAR_ARCHIVE },
+    { &cg_crosshairGap, "cg_crosshairGap", "4", CVAR_ARCHIVE },
+    { &cg_crosshairLength, "cg_crosshairLength", "6", CVAR_ARCHIVE },
+    { &cg_crosshairDot, "cg_crosshairDot", "0", CVAR_ARCHIVE },
+    { &cg_crosshairDotSize, "cg_crosshairDotSize", "2", CVAR_ARCHIVE },
+    { &cg_crosshairDotAlpha, "cg_crosshairDotAlpha", "1", CVAR_ARCHIVE },
+    { &cg_crosshairOutlineThickness, "cg_crosshairOutlineThickness", "1", CVAR_ARCHIVE },
     { &cg_crosshairOutline, "cg_crosshairOutline", "1", CVAR_ARCHIVE },
     { &cg_crosshairOutlineAlpha, "cg_crosshairOutlineAlpha", "0.8", CVAR_ARCHIVE },
     { &cg_crosshairEdgeRed, "cg_crosshairEdgeRed", "0", CVAR_ARCHIVE },
     { &cg_crosshairEdgeGreen, "cg_crosshairEdgeGreen", "0", CVAR_ARCHIVE },
     { &cg_crosshairEdgeBlue, "cg_crosshairEdgeBlue", "0", CVAR_ARCHIVE },
-    { &cg_drawCrosshair, "cg_drawCrosshair", "2", CVAR_ARCHIVE },
+    { &cg_drawCrosshair, "cg_drawCrosshair", "1", CVAR_ARCHIVE },
 	{ &cg_drawCrosshairNames, "cg_drawCrosshairNames", "1", CVAR_ARCHIVE },
 	{ &cg_drawRewards, "cg_drawRewards", "1", CVAR_ARCHIVE },
     { &cg_drawPlayerAwards,"cg_drawPlayerAwards","1",CVAR_ARCHIVE },
-	{ &cg_crosshairAlpha,"cg_crosshairAlpha","0.75",CVAR_ARCHIVE },
-	{ &cg_crosshairSize, "cg_crosshairSize", "34", CVAR_ARCHIVE }, /* OPENVAMPARENA_RUNTIME108_CROSSHAIR_SIZE */
-	{ &cg_crosshairHealth, "cg_crosshairHealth", "1", CVAR_ARCHIVE },
-	{ &cg_crosshairX, "cg_crosshairX", "0", CVAR_ARCHIVE },
-	{ &cg_crosshairY, "cg_crosshairY", "0", CVAR_ARCHIVE },
-	{ &cg_crosshairHit, "cg_crosshairHit", "0", CVAR_ARCHIVE },
-	{ &cg_crosshairHitColor, "cg_crosshairHitColor", "H0 1.0 1.0", CVAR_ARCHIVE },
-	{ &cg_crosshairHitTime, "cg_crosshairHitTime", "250", CVAR_ARCHIVE },
-	{ &cg_crosshairHitStyle, "cg_crosshairHitStyle", "2", CVAR_ARCHIVE },
+	{ &cg_crosshairAlpha,"cg_crosshairAlpha","1",CVAR_ARCHIVE },
 	{ &cg_brassTime, "cg_brassTime", "2500", CVAR_ARCHIVE },
 	{ &cg_simpleItems, "cg_simpleItems", "1", CVAR_ARCHIVE },
 	{ &cg_addMarks, "cg_marks", "1", CVAR_ARCHIVE },
@@ -1053,35 +1028,7 @@ static cvarTable_t cvarTable[] = { // bk001129
 //	{ &cg_pmove_fixed, "cg_pmove_fixed", "0", CVAR_USERINFO | CVAR_ARCHIVE }
 
 	{ &cg_fragmsgsize, "cg_fragmsgsize", "0.6", CVAR_ARCHIVE},
-	{ &cg_crosshairPulse, "cg_crosshairPulse", "0", CVAR_ARCHIVE},
 	
-	{ &cg_differentCrosshairs, "cg_differentCrosshairs", "0", CVAR_ARCHIVE},
-	{ &cg_ch1, "cg_ch1", "14", CVAR_ARCHIVE},
-	{ &cg_ch1size, "cg_ch1size", "30", CVAR_ARCHIVE},
-	{ &cg_ch2, "cg_ch2", "2", CVAR_ARCHIVE},
-	{ &cg_ch2size, "cg_ch2size", "30", CVAR_ARCHIVE},
-	{ &cg_ch3, "cg_ch3", "8", CVAR_ARCHIVE},
-	{ &cg_ch3size, "cg_ch3size", "30", CVAR_ARCHIVE},
-	{ &cg_ch4, "cg_ch4", "22", CVAR_ARCHIVE},
-	{ &cg_ch4size, "cg_ch4size", "30", CVAR_ARCHIVE},
-	{ &cg_ch5, "cg_ch5", "37", CVAR_ARCHIVE},
-	{ &cg_ch5size, "cg_ch5size", "30", CVAR_ARCHIVE},
-	{ &cg_ch6, "cg_ch6", "7", CVAR_ARCHIVE},
-	{ &cg_ch6size, "cg_ch6size", "30", CVAR_ARCHIVE},
-	{ &cg_ch7, "cg_ch7", "5", CVAR_ARCHIVE},
-	{ &cg_ch7size, "cg_ch7size", "30", CVAR_ARCHIVE},
-	{ &cg_ch8, "cg_ch8", "38", CVAR_ARCHIVE},
-	{ &cg_ch8size, "cg_ch8size", "30", CVAR_ARCHIVE},
-	{ &cg_ch9, "cg_ch9", "24", CVAR_ARCHIVE},
-	{ &cg_ch9size, "cg_ch9size", "30", CVAR_ARCHIVE},
-	{ &cg_ch10, "cg_ch10", "1", CVAR_ARCHIVE},
-	{ &cg_ch10size, "cg_ch10size", "30", CVAR_ARCHIVE},
-	{ &cg_ch11, "cg_ch11", "21", CVAR_ARCHIVE},
-	{ &cg_ch11size, "cg_ch11size", "30", CVAR_ARCHIVE},
-	{ &cg_ch12, "cg_ch12", "23", CVAR_ARCHIVE},
-	{ &cg_ch12size, "cg_ch12size", "30", CVAR_ARCHIVE},
-	{ &cg_ch13, "cg_ch13", "10", CVAR_ARCHIVE},
-	{ &cg_ch13size, "cg_ch13size", "30", CVAR_ARCHIVE},
 
 	{ &cg_crosshairColorRed, "cg_crosshairColorRed", "1.0", CVAR_ARCHIVE},
         { &cg_crosshairColorGreen, "cg_crosshairColorGreen", "1.0", CVAR_ARCHIVE},
@@ -1116,6 +1063,11 @@ void CG_RegisterCvars( void ) {
 	cvarTable_t	*cv;
 	char		var[MAX_TOKEN_CHARS];
 
+    for(i=0;i<=13;i++) {
+        if(i)trap_Cvar_Register(NULL,va("cg_aimProfile%d",i),"",CVAR_ARCHIVE);
+        trap_Cvar_Register(NULL,va("cg_aimFill%d",i),"",CVAR_ARCHIVE);
+        trap_Cvar_Register(NULL,va("cg_aimFrame%d",i),"",CVAR_ARCHIVE);
+    }
     trap_Cvar_Register(NULL,"ova_selfAppearance","1:-:-:-",CVAR_USERINFO);
     OVA_RequireMeat();
     OVA_MigrateGunZ();
@@ -1176,64 +1128,6 @@ void CG_RatRemapShaders(void) {
 
 #define LATEST_RATINITIALIZED 38
 
-int CG_MigrateOldCrosshair(int old) {
-	switch (old) {
-		case 0:
-			return 0;
-		case 1:
-		case 2:
-		case 3:
-		case 24:
-		case 25:
-		case 26:
-		case 27:
-		case 28:
-		case 29:
-		case 30:
-		case 31:
-		case 32:
-		case 33:
-		case 34:
-		case 35:
-			return 8;
-		case 4:
-			return 2;
-		case 5:
-		case 6:
-			return 1;
-		case 7:
-		case 8:
-			return 29;
-		case 9:
-			return 28;
-		case 10:
-		case 11:
-		case 12:
-		case 13:
-		case 14:
-		case 15:
-		case 16:
-			return old-9;
-		case 17:
-		case 18:
-		case 19:
-		case 20:
-		case 21:
-		case 22:
-		case 23:
-			return old-16;
-		case 36:
-		case 38:
-			return 9;
-		case 37:
-		case 39:
-			return 10;
-		default:
-			break;
-	}
-
-	return 1;
-}
 
 /*
  *
@@ -1242,10 +1136,6 @@ int CG_MigrateOldCrosshair(int old) {
  */
 void CG_RatOldCfgUpdate(void) {
 	if (cg_ratInitialized.integer < 1) {
-		if (cg_drawCrosshair.integer < 10) {
-			/* OVA: preserve registered/default or saved user value. */
-		}
-
 		/* OVA fixed palette: no automatic random-color migration. */
 
 		CG_Cvar_SetAndUpdate( "cg_ratInitialized", "1" );
@@ -1530,18 +1420,6 @@ void CG_RatOldCfgUpdate(void) {
 	}
 
 	if (cg_ratInitialized.integer < 22) {
-		int i;
-		/* OVA: preserve registered/default or saved user value. */
-		
-		for (i = WP_GAUNTLET; i < WP_NUM_WEAPONS; ++i) {
-			char *cvar = va("cg_ch%i", i);
-			CG_Cvar_SetAndUpdate(cvar, va("%i", CG_MigrateOldCrosshair((int)CG_Cvar_Get(cvar))));
-			cvar = va("cg_ch%isize", i);
-			if ((int)CG_Cvar_Get(cvar) == 24) {
-				CG_Cvar_SetAndUpdate(cvar, "30");
-			}
-		}
-
 		CG_Cvar_SetAndUpdate( "cg_ratInitialized", "22" );
 	}
 
@@ -2847,15 +2725,6 @@ static void CG_RegisterNumbers(void) {
     int i;for(i=0;i<11;i++)cgs.media.numberShaders[i]=trap_R_RegisterShaderNoMip(va("ova/font/digit%d",i));
 }
 
-int CG_RegisterCrosshair( int crosshair ) {
-	const int index = (MAX(1, crosshair) - 1) % NUM_CROSSHAIRS;
-	if ( !cgs.media.crosshairRegistered[index] ) {
-		cgs.media.crosshairShader[index] = trap_R_RegisterShader( va("gfx/2d/crosshairs/crosshair%d", index + 1) );
-		cgs.media.crosshairOutlineShader[index] = trap_R_RegisterShader( va("gfx/2d/crosshairs/crosshair%d_outline", index + 1) );
-		cgs.media.crosshairRegistered[index] = qtrue;
-	}
-	return index;
-}
 
 /*
 =================
@@ -2933,18 +2802,6 @@ static void CG_RegisterGraphics( void ) {
 
 	cgs.media.tracerShader = trap_R_RegisterShader( "gfx/misc/tracer" );
 	cgs.media.selectShader = trap_R_RegisterShader( "gfx/2d/select" );
-
-	CG_RegisterCrosshair( 1 );
-	CG_RegisterCrosshair( cg_drawCrosshair.integer );
-	if ( cg_differentCrosshairs.integer == 1 ) {
-		static const vmCvar_t * const weaponCrosshairs[] = {
-			&cg_ch1, &cg_ch2, &cg_ch3, &cg_ch4, &cg_ch5, &cg_ch6, &cg_ch7,
-			&cg_ch8, &cg_ch9, &cg_ch10, &cg_ch11, &cg_ch12, &cg_ch13
-		};
-		for ( i = 0; i < sizeof( weaponCrosshairs ) / sizeof( weaponCrosshairs[0] ); ++i ) {
-			CG_RegisterCrosshair( weaponCrosshairs[i]->integer );
-		}
-	}
 
 	cgs.media.backTileShader = trap_R_RegisterShader( "gfx/2d/backtile" );
 	cgs.media.noammoShader = trap_R_RegisterShaderNoMip( "icons/noammo" );

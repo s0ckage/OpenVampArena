@@ -216,14 +216,16 @@ static int PreparationPython(const char *packageRoot,char python[PATH_CAPACITY])
 }
 
 int OVA_EditorStart(ovaQLWorker_t *worker,const char *packageRoot,const char *profileDir,
-                    const char *profile,const char *page,const char *installation)
+                    const char *profile,const char *page,const char *preset,const char *renderer,
+                    const char *installation,const char *receipt,const char *language)
 {
     char script[PATH_CAPACITY],python[PATH_CAPACITY];
     ovaQLWorker_t next={0};
     char *arguments[]={python,"-I","-B",script,(char *)packageRoot,(char *)profileDir,
-                       (char *)profile,(char *)page,(char *)installation,NULL};
+                       (char *)profile,(char *)page,(char *)preset,(char *)renderer,(char *)language,(char *)installation,(char *)receipt,NULL};
     if (worker->process || !AbsolutePath(packageRoot) || !AbsolutePath(profileDir) ||
-        (installation && !AbsolutePath(installation)) || !PreparationPython(packageRoot,python) ||
+        (installation && (!AbsolutePath(installation) || !receipt || (strcmp(receipt,"base") && strcmp(receipt,"full")))) ||
+        !PreparationPython(packageRoot,python) ||
         !JoinPath(script,sizeof(script),packageRoot,"runtime/desktop_editor.py"))
         return 0;
     next.verifyOnly=1;
@@ -259,7 +261,7 @@ static int QuoteConfigPath(char *output,size_t size,const char *path)
 }
 
 int OVA_QLConfigImportStart(ovaQLWorker_t *worker,const char *packageRoot,
-                            const char *installation,const char *portableProfile,const char *source)
+                            const char *installation,const char *portableProfile,const char *source,const char *renderer)
 {
     char executable[PATH_CAPACITY], base[PATH_CAPACITY+2], ql[PATH_CAPACITY+2], home[PATH_CAPACITY+2], config[PATH_CAPACITY+2];
 #ifdef _WIN32
@@ -273,9 +275,12 @@ int OVA_QLConfigImportStart(ovaQLWorker_t *worker,const char *packageRoot,
         (portableProfile && !QuoteConfigPath(home,sizeof(home),portableProfile)) ||
         (source && !QuoteConfigPath(config,sizeof(config),source)))
         return 0;
-    char *arguments[29] = {executable,"+set","ova_launcherConfigImport","1",
+    char *arguments[32] = {executable,"+set","ova_launcherConfigImport","1",
                          "+set","fs_basepath",base};
     int count = 7;
+    arguments[count++] = "+set";
+    arguments[count++] = "cl_renderer";
+    arguments[count++] = (char *)renderer;
     if (installation) {
         arguments[count++] = "+set";
         arguments[count++] = "fs_qlPath";

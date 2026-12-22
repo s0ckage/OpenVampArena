@@ -358,17 +358,16 @@ static void OVA_DrawAlignedStat(int element,float anchor,float y,const char *tex
     else if(align==2)OVA_DrawTextCenter(anchor,y,text,color,width,height,8);
     else OVA_DrawText(anchor,y,text,color,width,height,8);
 }
-static float OVA_DrawHealthPopups(const ovaHealthPopup_t *popups, unsigned count, unsigned next, int now,
+static void OVA_DrawHealthPopups(int element, const ovaHealthPopup_t *popups, unsigned count, unsigned next, int now,
         float anchor, char sign, const char *colorToken, const vec3_t fallback,
-        float duration, float size, float travel, float alpha, int mode, float ceiling) {
+        float duration, float size, float travel, float alpha, int mode) {
     const float originY = 437 - size;
-    float nextY = originY, top = SCREEN_HEIGHT + 200;
+    float nextY = originY;
     vec4_t color;
     qboolean haveColor = qfalse;
     unsigned i;
 
-    if (!alpha) return top;
-    CG_HudClearTint();
+    if (!alpha) return;
 
     /* Start each new loss at Health and keep closely spaced hits legible. */
     for (i = 0; i < count; i++) {
@@ -392,38 +391,32 @@ static float OVA_DrawHealthPopups(const ovaHealthPopup_t *popups, unsigned count
             y = originY - travel * progress;
             color[3] = alpha * (1 - progress);
         }
-        y = MIN(y, MIN(nextY, ceiling - size));
+        y = MIN(y, nextY);
         nextY = y - size - 2;
-        top = MIN(top, y);
         Com_sprintf(text, sizeof(text), "%c%d", sign, popups[slot].amount);
-        OVA_DrawAlignedStat(OVA_HUD_HEALTH, anchor, y, text, color, size * .75f, size, 1);
+        OVA_DrawAlignedStat(element, anchor, y, text, color, size * .75f, size, 1);
     }
-    return top;
 }
 
-void CG_DrawHudHealthFeedback(qboolean preview) {
+static void OVA_DrawHealthFeedback(int element, qboolean preview) {
     static const vec3_t red = {1, .19f, .19f}, green = {.33f, 1, .4f};
     static const ovaHealthPopup_t sampleDamage = {24, 0}, sampleHeal = {12, 0};
     const int now = preview ? 0 : cg.time;
-    const float opacity = CG_HudElementOpacity(OVA_HUD_HEALTH);
     const float damageSize = Com_Clamp(8, 40, cg_receivedDamageSize.value);
     const float healSize = Com_Clamp(8, 40, cg_vampHealSize.value);
-    const qboolean drawDamage = cg_receivedDamage.integer && cg_receivedDamageAlpha.value > 0;
-    float damageTop = SCREEN_HEIGHT + 200;
-
-    if (drawDamage)
-        damageTop = OVA_DrawHealthPopups(preview ? &sampleDamage : cg.ovaHealthLoss,
+    if (element == OVA_HUD_HP_LOSS && cg_receivedDamage.integer)
+        OVA_DrawHealthPopups(element, preview ? &sampleDamage : cg.ovaHealthLoss,
             preview ? 1 : sizeof(cg.ovaHealthLoss) / sizeof(cg.ovaHealthLoss[0]), preview ? 1 : cg.ovaHealthLossNext, now,
-            362, '-', cg_receivedDamageColor.string, red,
+            352, '-', cg_receivedDamageColor.string, red,
             Com_Clamp(150, 2000, cg_receivedDamageDuration.value), damageSize,
-            Com_Clamp(0, 120, cg_receivedDamageTravel.value), opacity * Com_Clamp(0, 1, cg_receivedDamageAlpha.value),
-            cg_receivedDamage.integer, damageTop);
-    if (cg_vampHeal.integer)
-        OVA_DrawHealthPopups(preview ? &sampleHeal : cg.ovaVampHeal,
+            Com_Clamp(0, 120, cg_receivedDamageTravel.value), Com_Clamp(0, 1, cg_receivedDamageAlpha.value),
+            cg_receivedDamage.integer);
+    if (element == OVA_HUD_HP_GAIN && cg_vampHeal.integer)
+        OVA_DrawHealthPopups(element, preview ? &sampleHeal : cg.ovaVampHeal,
             preview ? 1 : sizeof(cg.ovaVampHeal) / sizeof(cg.ovaVampHeal[0]), preview ? 1 : cg.ovaVampHealNext, now,
-            362, '+', cg_vampHealColor.string, green, Com_Clamp(150, 2000, cg_vampHealDuration.value), healSize,
-            Com_Clamp(0, 120, cg_vampHealTravel.value), opacity * Com_Clamp(0, 1, cg_vampHealAlpha.value),
-            cg_vampHeal.integer, damageTop - 4);
+            402, '+', cg_vampHealColor.string, green, Com_Clamp(150, 2000, cg_vampHealDuration.value), healSize,
+            Com_Clamp(0, 120, cg_vampHealTravel.value), Com_Clamp(0, 1, cg_vampHealAlpha.value),
+            cg_vampHeal.integer);
 }
 
 static void OVA_DrawHealth(int health) {
@@ -488,7 +481,7 @@ static void OVA_DrawMainHud( void ) {
     for(countdown=0;countdown<4;countdown++){
     switch(CG_HudStatAt(countdown)){
     case OVA_HUD_HEALTH:
-    OVA_HUD_DRAW(OVA_HUD_HEALTH, OVA_DrawHealth(health); CG_DrawHudHealthFeedback(qfalse));
+    OVA_HUD_DRAW(OVA_HUD_HEALTH, OVA_DrawHealth(health));
     break;
     case OVA_HUD_ARMOR:
     OVA_HUD_DRAW(OVA_HUD_ARMOR, OVA_DrawArmor(cg.snap->ps.stats[STAT_ARMOR]));
@@ -510,6 +503,8 @@ static void OVA_DrawMainHud( void ) {
     break;
     }
     }
+    OVA_HUD_DRAW(OVA_HUD_HP_LOSS, OVA_DrawHealthFeedback(OVA_HUD_HP_LOSS,qfalse));
+    OVA_HUD_DRAW(OVA_HUD_HP_GAIN, OVA_DrawHealthFeedback(OVA_HUD_HP_GAIN,qfalse));
     /* OVA elimination uses the cue-driven round notice. */
     if (cg_showPreRound.integer && cgs.gametype != GT_ELIMINATION && BG_IsElimTeamGT(cgs.gametype) &&
         cg.warmup == 0 && cgs.roundStartTime > 0 && CG_HudBegin(OVA_HUD_NOTICE)) {
@@ -3359,13 +3354,13 @@ static float CG_DrawTimer( float y ) {
 			break;
 	        case 2:
 			CG_DrawStringExt( (SCREEN_WIDTH-w)/2.0,
-					  SCREEN_HEIGHT/2 + cg_crosshairSize.integer,
+					  SCREEN_HEIGHT/2 + 34,
 					  s, color, qfalse, qtrue, char_width, char_height, 0 );
 			return y;
 			break;
 	        case 3:
 			CG_DrawStringExt( (SCREEN_WIDTH-w)/2.0,
-					  SCREEN_HEIGHT / 2 - cg_crosshairSize.integer - char_height,
+					  SCREEN_HEIGHT / 2 - 34 - char_height,
 					  s, color, qfalse, qtrue, char_width, char_height, 0 );
 			return y;
 			break;
@@ -5338,9 +5333,9 @@ static void CG_DrawTeamChat( void ) {
 
 float CG_FontResAdjust(void) {
 	float f = 1.0;
-	if (cgs.glconfig.vidHeight < 1024) {
-		f *= 1024.0/cgs.glconfig.vidHeight;
-	}
+	/* At default scale use 16px minimum rows, then grow with the viewport. */
+	if (cgs.glconfig.vidHeight > 0 && cgs.glconfig.vidHeight < 614.4f)
+		f = 614.4f / cgs.glconfig.vidHeight;
 	return f;
 }
 
@@ -5618,20 +5613,20 @@ static void CG_DrawReady ( void ) {
 	if ( cg.warmup >= 0 )
 		return;
 
-	if ( cg.snap->ps.clientNum >= 0 && cg.snap->ps.clientNum < 32 &&
-		((unsigned int)cg.readyMask & (1u << cg.snap->ps.clientNum)) ) {
+    if(cgs.gametype==GT_ELIMINATION && (cg_voteflags.integer & VF_normalWarmup)) {
+        s="^31v1 Warmup ^7 /  Call Vote > Normal Warmup";
+    } else if ( cg.snap->ps.clientNum >= 0 && cg.snap->ps.clientNum < 32 &&
+        ((unsigned int)cg.readyMask & (1u << cg.snap->ps.clientNum)) ) {
 		s = "^2You are ready!";
 	} else {
         Com_sprintf(hint,sizeof(hint),"%s: READY",OVA_BindingHint(OVA_HINT_READY));
         s=hint;
 	}
 
-    /* Original OVA atlas, 75% of the former ready text; existing binding and
-     * ready-state guards remain authoritative. Keep small-font fallback. */
-    char_height = 11.25f;
-    char_width = CG_HeightToWidth(7.5f);
+    char_height = 13;
+    char_width = CG_HeightToWidth(char_height*.5f);
 	w = CG_UnicodeStrlen(s) * char_width;
-	CG_DrawUnicodeStringExtFloat((SCREEN_WIDTH - w) * .5f, 90, s, ovaHudWhite,
+	CG_DrawNotice((SCREEN_WIDTH - w) * .5f, 56, s, ovaHudWhite,
 		qfalse, qtrue, char_width, char_height, 0);
 }
 
@@ -6037,7 +6032,7 @@ void CG_CenterPrint( const char *str, int y, int charWidth ) {
 #else
 	{
 		char *line = s, *end;
-		int limit = charWidth > 0 ? MIN(255,SCREEN_WIDTH/charWidth) : 50;
+		int limit = 96;
 		for ( ;; ) {
 			end = strchr(line,'\n');
 			if ( end ) *end = 0;
@@ -6059,9 +6054,11 @@ CG_DrawCenterString
 static void CG_DrawCenterString( void ) {
 	char	*start;
 	int		l;
-	int		x, y, w;
+	int y;
 #ifdef MISSIONPACK // bk010221 - unused else
-  int h;
+  int x, w, h;
+#else
+    float height, cell;
 #endif
 	float	*color;
 
@@ -6079,8 +6076,22 @@ static void CG_DrawCenterString( void ) {
 	start = cg.centerPrint;
 
 	y = cg.centerPrintY - cg.centerPrintLines * BIGCHAR_HEIGHT / 2;
+#ifndef MISSIONPACK
+    /* Regular announcements share one baseline and advance. Only the short
+     * round-start prompt requests the larger size. Fit the widest line once. */
+    height = cg.centerPrintCharWidth > BIGCHAR_WIDTH ? 24 : 17;
+    cell = CG_HeightToWidth(height * .5f);
+    for (l = 0; l < cg.centerPrintLines; l++) {
+        int length = cg.centerPrintCells[start-cg.centerPrint];
+        if (length * cell > SCREEN_WIDTH - 32)
+            cell = (SCREEN_WIDTH - 32) / (float)length;
+        start += strlen(start)+1;
+    }
+    start = cg.centerPrint;
+    y = cg.centerPrintY - (int)(cg.centerPrintLines * (height+1) * .5f);
+#endif
     if (cg.ovaReadyNoticeName.width) {
-        const float cell = 9 * OVA_HudWidthScale(), gap = cell;
+        const float cell = CG_HeightToWidth(8.5f), gap = cell;
         const char *status = cg.ovaReadyNoticeValue ? "is ready" : "is not ready";
         vec4_t statusInk = {1, 1, 1, 1};
         float nameWidth = cg.ovaReadyNoticeName.width * cell;
@@ -6123,12 +6134,10 @@ static void CG_DrawCenterString( void ) {
 #else
 	for ( l = 0; l < cg.centerPrintLines; l++ ) {
 		const int cells = cg.centerPrintCells[start-cg.centerPrint];
-		w = cg.centerPrintCharWidth*cells;
-		x = (SCREEN_WIDTH-w)/2;
-		if ( cells )
-			CG_DrawStringExt(x,y,start,color,qfalse,qtrue,cg.centerPrintCharWidth,
-			    (int)(cg.centerPrintCharWidth*1.5),cells);
-		y += cg.centerPrintCharWidth*1.5;
+		if (cells)
+			CG_DrawNotice((SCREEN_WIDTH-cell*cells)*.5f,y,start,color,
+			    qfalse,qtrue,cell,height,cells);
+		y += height+1;
 		start += strlen(start)+1;
 	}
 #endif
@@ -6277,282 +6286,42 @@ CROSSHAIR
 CG_DrawCrosshair
 =================
 */
-static void CG_CrosshairHitColor(vec4_t color) {
-    static int colorRevision = -1;
-    static float hue, saturation, value;
-    int elapsed, duration, fadeTime, style;
-    float h, damageFraction, blend = 1.0f;
-    vec3_t hitColor;
-
-    if (!cg_crosshairHit.integer || cg.lastHitDamage <= 0) {
-        return;
+extern int CG_HudAimWeapon(void);
+#define AIM_CLIENT
+#define AIM_WHITE cgs.media.whiteShader
+#include "../qcommon/reticle.h"
+#include "../qcommon/aim_draw.h"
+static void CG_DrawCrosshair(void) {
+    float v[A_COUNT];
+    vec4_t color;
+    int slot;
+    if(!CG_HudEditorActive() && (cg.renderingThirdPerson || cg.snap->ps.persistant[PERS_TEAM]==TEAM_SPECTATOR))return;
+    slot=Aim_Weapon(CG_HudEditorActive()?CG_HudAimWeapon():cg.predictedPlayerState.weapon,v);
+    if(!slot){
+        v[A_Draw]=Aim_Limit(A_Draw,cg_drawCrosshair.value);
+        v[A_Pattern]=Aim_Limit(A_Pattern,cg_crosshairPattern.value);
+        v[A_Scale]=Aim_Limit(A_Scale,cg_crosshairScale.value);
+        v[A_Length]=Aim_Limit(A_Length,cg_crosshairLength.value);
+        v[A_Thickness]=Aim_Limit(A_Thickness,cg_crosshairThickness.value);
+        v[A_Gap]=Aim_Limit(A_Gap,cg_crosshairGap.value);
+        v[A_T]=Aim_Limit(A_T,cg_crosshairT.value);
+        v[A_InnerAlpha]=Aim_Limit(A_InnerAlpha,cg_crosshairAlpha.value);
+        v[A_Dot]=Aim_Limit(A_Dot,cg_crosshairDot.value);
+        v[A_DotSize]=Aim_Limit(A_DotSize,cg_crosshairDotSize.value);
+        v[A_DotAlpha]=Aim_Limit(A_DotAlpha,cg_crosshairDotAlpha.value);
+        v[A_Outline]=Aim_Limit(A_Outline,cg_crosshairOutline.value);
+        v[A_OutlineThickness]=Aim_Limit(A_OutlineThickness,cg_crosshairOutlineThickness.value);
+        v[A_OutlineAlpha]=Aim_Limit(A_OutlineAlpha,cg_crosshairOutlineAlpha.value);
+        v[A_Red]=Aim_Limit(A_Red,cg_crosshairColorRed.value);
+        v[A_Green]=Aim_Limit(A_Green,cg_crosshairColorGreen.value);
+        v[A_Blue]=Aim_Limit(A_Blue,cg_crosshairColorBlue.value);
+        v[A_EdgeRed]=Aim_Limit(A_EdgeRed,cg_crosshairEdgeRed.value);
+        v[A_EdgeGreen]=Aim_Limit(A_EdgeGreen,cg_crosshairEdgeGreen.value);
+        v[A_EdgeBlue]=Aim_Limit(A_EdgeBlue,cg_crosshairEdgeBlue.value);
     }
-    elapsed = cg.time - cg.lastHitTime;
-    duration = (int)Com_Clamp(0, OVA_CROSSHAIR_HIT_MAX_MS, cg_crosshairHitTime.integer);
-    if (elapsed < 0 || elapsed >= duration) {
-        return;
-    }
-    if (colorRevision != cg_crosshairHitColor.modificationCount) {
-        CG_PlayerColorFromString(cg_crosshairHitColor.string, &hue, &saturation, &value);
-        colorRevision = cg_crosshairHitColor.modificationCount;
-    }
-
-    h = hue;
-    style = cg_crosshairHitStyle.integer;
-    damageFraction = MIN(100, cg.lastHitDamage) / 100.0f;
-    if (style == 1) {
-        blend = 0.5f + 0.5f * damageFraction;
-    } else if (style != 0) {
-        h += (style == 2 ? 60.0f : -60.0f) * (1.0f - damageFraction);
-        if (h >= 360.0f) h -= 360.0f;
-        if (h < 0.0f) h += 360.0f;
-    }
-    Q_HSV2RGB(h, saturation, value, hitColor);
-    fadeTime = MIN(75, duration);
-    if (style != 0 && duration - elapsed < fadeTime) {
-        blend *= (float)(duration - elapsed) / fadeTime;
-    }
-    color[0] += blend * (hitColor[0] - color[0]);
-    color[1] += blend * (hitColor[1] - color[1]);
-    color[2] += blend * (hitColor[2] - color[2]);
+    color[0]=v[A_Red];color[1]=v[A_Green];color[2]=v[A_Blue];color[3]=1;
+    Aim_Draw(v,slot,cg.refdef.x+.5f*cg.refdef.width,cg.refdef.y+.5f*cg.refdef.height,1,color);
 }
-
-static void CG_DrawCrosshair(void)
-{
-	float		w, h;
-	qhandle_t	hShader, hShaderOutline;
-	float		f;
-	float		x, y;
-	int			ca = 0; //only to get rid of the warning(not useful)
-	int			crosshairIndex;
-	int 		currentWeapon;
-	vec4_t         color;
-	
-	currentWeapon = cg.predictedPlayerState.weapon;
-
-	if ( !cg_drawCrosshair.integer ) {
-		return;
-	}
-
-	if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR) {
-		return;
-	}
-
-	if ( cg.renderingThirdPerson ) {
-		return;
-	}
-
-	// set color based on health
-	if ( cg_crosshairHealth.integer ) {
-
-		switch (cg_crosshairHealth.integer) {
-			case 2:
-				CG_ColorForHealth2( color );
-				break;
-			default:
-				CG_ColorForHealth( color );
-				break;
-		}
-	} else {
-                color[0]=cg_crosshairColorRed.value;
-                color[1]=cg_crosshairColorGreen.value;
-                color[2]=cg_crosshairColorBlue.value;
-                color[3]=1.0f;
-	}
-	CG_CrosshairHitColor(color);
-    color[3]=Com_Clamp(0,1,cg_crosshairAlpha.value);
-	trap_R_SetColor( color );
-
-	if( cg_differentCrosshairs.integer == 1 ){
-		switch( currentWeapon ){
-			case 1:
-				w = h = cg_ch1size.value;
-				ca = cg_ch1.integer;
-				break;
-			case 2:
-				w = h = cg_ch2size.value;
-				ca = cg_ch2.integer;
-				break;
-			case 3:
-				w = h = cg_ch3size.value;
-				ca = cg_ch3.integer;
-				break;
-			case 4:
-				w = h = cg_ch4size.value;
-				ca = cg_ch4.integer;
-				break;
-			case 5:
-				w = h = cg_ch5size.value;
-				ca = cg_ch5.integer;
-				break;
-			case 6:
-				w = h = cg_ch6size.value;
-				ca = cg_ch6.integer;
-				break;
-			case 7:
-				w = h = cg_ch7size.value;
-				ca = cg_ch7.integer;
-				break;
-			case 8:
-				w = h = cg_ch8size.value;
-				ca = cg_ch8.integer;
-				break;
-			case 9:
-				w = h = cg_ch9size.value;
-				ca = cg_ch9.integer;
-				break;
-			case 10:
-				w = h = cg_ch10size.value;
-				ca = cg_ch10.integer;
-				break;
-			case 11:
-				w = h = cg_ch11size.value;
-				ca = cg_ch11.integer;
-				break;
-			case 12:
-				w = h = cg_ch12size.value;
-				ca = cg_ch12.integer;
-				break;
-			case 13:
-				w = h = cg_ch13size.value;
-				ca = cg_ch13.integer;
-				break;
-                        default:
-                                w = h = cg_crosshairSize.value;
-                                ca = cg_drawCrosshair.integer;
-                                break;
-		}
-	}
-	else{
-		w = h = cg_crosshairSize.value;
-		ca = cg_drawCrosshair.integer;
-	}
-
-	w = CG_HeightToWidth(h);
-	
-	if( cg_crosshairPulse.integer ){
-		// pulse the size of the crosshair when picking up items
-		f = cg.time - cg.itemPickupBlendTime;
-		if ( f > 0 && f < ITEM_BLOB_TIME ) {
-			f /= ITEM_BLOB_TIME;
-			w *= ( 1 + f );
-			h *= ( 1 + f );
-		}
-	}
-
-	x = cg_crosshairX.integer;
-	y = cg_crosshairY.integer;
-	CG_AdjustFrom640( &x, &y, &w, &h );
-
-	if (ca < 1) {
-		ca = 1;
-	}
-
-	crosshairIndex = CG_RegisterCrosshair( ca );
-	hShader = cgs.media.crosshairShader[crosshairIndex];
-	hShaderOutline = cgs.media.crosshairOutlineShader[crosshairIndex];
-
-        if(!hShader) {
-            ca=1;hShader = cgs.media.crosshairShader[ 0 ];
-	    hShaderOutline = cgs.media.crosshairOutlineShader[ 0 ];
-	}
-    {float scale=OVA_CrosshairDrawScale(ca);w*=scale;h*=scale;}
-
-	// draw the outline under the white crosshair
-	if (hShaderOutline && cg_crosshairOutline.integer) {
-        vec4_t edge;
-        edge[0]=cg_crosshairEdgeRed.value;edge[1]=cg_crosshairEdgeGreen.value;
-        edge[2]=cg_crosshairEdgeBlue.value;edge[3]=cg_crosshairOutlineAlpha.value;
-        trap_R_SetColor(edge);
-		trap_R_DrawStretchPic( x + cg.refdef.x + 0.5 * (cg.refdef.width - w),
-				y + cg.refdef.y + 0.5 * (cg.refdef.height - h),
-				w, h, 0, 0, 1, 1, hShaderOutline );
-        trap_R_SetColor(color);
-	}
-
-	trap_R_DrawStretchPic( x + cg.refdef.x + 0.5 * (cg.refdef.width - w),
-		y + cg.refdef.y + 0.5 * (cg.refdef.height - h),
-		w, h, 0, 0, 1, 1, hShader );
-    trap_R_SetColor(NULL);
-}
-
-/*
-=================
-CG_DrawCrosshair3D
-=================
-*/
-static void CG_DrawCrosshair3D(void)
-{
-	float		w, h;
-	qhandle_t	hShader;
-	float		f;
-	int			ca;
-
-	trace_t trace;
-	vec3_t endpos;
-	float stereoSep, zProj, maxdist, xmax;
-	char rendererinfos[128];
-	refEntity_t ent;
-
-	if ( !cg_drawCrosshair.integer ) {
-		return;
-	}
-
-	if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR) {
-		return;
-	}
-
-	if ( cg.renderingThirdPerson ) {
-		return;
-	}
-
-	w = h = cg_crosshairSize.value;
-
-	// pulse the size of the crosshair when picking up items
-	f = cg.time - cg.itemPickupBlendTime;
-	if ( f > 0 && f < ITEM_BLOB_TIME ) {
-		f /= ITEM_BLOB_TIME;
-		w *= ( 1 + f );
-		h *= ( 1 + f );
-	}
-
-	ca = cg_drawCrosshair.integer;
-	if (ca < 1)ca=1;
-	hShader = cgs.media.crosshairShader[CG_RegisterCrosshair( ca )];
-        if(!hShader){ca=1;hShader=cgs.media.crosshairShader[0];}
-    {float scale=OVA_CrosshairDrawScale(ca);w*=scale;h*=scale;}
-
-	// Use a different method rendering the crosshair so players don't see two of them when
-	// focusing their eyes at distant objects with high stereo separation
-	// We are going to trace to the next shootable object and place the crosshair in front of it.
-
-	// first get all the important renderer information
-	trap_Cvar_VariableStringBuffer("r_zProj", rendererinfos, sizeof(rendererinfos));
-	zProj = atof(rendererinfos);
-	trap_Cvar_VariableStringBuffer("r_stereoSeparation", rendererinfos, sizeof(rendererinfos));
-	stereoSep = zProj / atof(rendererinfos);
-	
-	xmax = zProj * tan(cg.refdef.fov_x * M_PI / 360.0f);
-	
-	// let the trace run through until a change in stereo separation of the crosshair becomes less than one pixel.
-	maxdist = cgs.glconfig.vidWidth * stereoSep * zProj / (2 * xmax);
-	VectorMA(cg.refdef.vieworg, maxdist, cg.refdef.viewaxis[0], endpos);
-	CG_Trace(&trace, cg.refdef.vieworg, NULL, NULL, endpos, 0, MASK_SHOT);
-	
-	memset(&ent, 0, sizeof(ent));
-	ent.reType = RT_SPRITE;
-	ent.renderfx = RF_DEPTHHACK | RF_CROSSHAIR;
-	
-	VectorCopy(trace.endpos, ent.origin);
-	
-	// scale the crosshair so it appears the same size for all distances
-	ent.radius = w / 640 * xmax * trace.fraction * maxdist / zProj;
-	ent.customShader = hShader;
-
-	trap_R_AddRefEntityToScene(&ent);
-}
-
-
 
 /*
 =================
@@ -7780,7 +7549,6 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 	if ( cg.snap->ps.persistant[PERS_TEAM] == TEAM_SPECTATOR /*|| cg.snap->ps.pm_type == PM_SPECTATOR*/ ) {
 		CG_DrawSpectator();
 
-		if(stereoFrame == STEREO_CENTER)
 			CG_DrawCrosshair();
 
 		OVA_HUD_DRAW(OVA_HUD_WEAPON_PROMPT, CG_DrawReloadIndicator());
@@ -7829,7 +7597,6 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 
 			CG_DrawProxWarning();
 			CG_DrawHudDamageIndicator();
-			if(stereoFrame == STEREO_CENTER)
 				CG_DrawCrosshair();
 			OVA_HUD_DRAW(OVA_HUD_WEAPON_PROMPT, CG_DrawReloadIndicator());
 			OVA_HUD_DRAW(OVA_HUD_WEAPON_PROMPT, CG_DrawEmptyIndicator());
@@ -7946,6 +7713,7 @@ void CG_DrawHudSample(int element, int health) {
 
     switch (element) {
     case OVA_HUD_HEALTH: OVA_DrawHealth(health); break;
+    case OVA_HUD_HP_LOSS: case OVA_HUD_HP_GAIN: OVA_DrawHealthFeedback(element,qtrue); break;
     case OVA_HUD_ARMOR: OVA_DrawArmor(100); break;
     case OVA_HUD_AMMO: OVA_DrawAlignedStat(OVA_HUD_AMMO,278,443,"17",ovaHudWhite,26,32,3); break;
     case OVA_HUD_PORTRAIT: OVA_RenderPlayerPortrait(299.2f, 432.4f, 41.6f, 41.6f, cg.clientNum, qtrue, 0); break;
@@ -8042,8 +7810,6 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 	// clear around the rendered view if sized down
 	CG_TileClear();
 
-	if (!cg.replayHideHUD && stereoView != STEREO_CENTER && !CG_OVAPresentationActive())
-		CG_DrawCrosshair3D();
 
 	// draw 3D view
 	trap_R_RenderScene( &cg.refdef );

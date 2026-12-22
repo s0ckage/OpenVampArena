@@ -54,6 +54,8 @@ static const struct {
     { "Armor", 474, 458, 72, 42, qtrue },
     { "Alive left", 283, 19, 46, 26, qtrue },
     { "Alive right", 357, 19, 46, 26, qtrue },
+    { "Damage popup", 375, 427, 46, 20, qtrue },
+    { "Heal popup", 425, 427, 46, 20, qtrue },
 };
 
 typedef struct {
@@ -196,7 +198,19 @@ static void Hud_Load(qboolean race, hudPlacement_t *layout, hudHealth_t *health)
         CG_Printf("HUD layout has invalid settings. Using default.\n");
     layout[OVA_HUD_ARMOR] = layout[OVA_HUD_HEALTH];
     trap_Cvar_VariableStringBuffer(legacy ? Hud_ExtraCvar(hudLegacySlot) : Hud_ModeCvar(race, "Extra"),text,sizeof(text));
-    if (!*text || !Hud_Decode(text,layout+HUD_LEGACY_COUNT,HUD_EDITABLE_COUNT-HUD_LEGACY_COUNT,qtrue)) {
+    /* Older layouts positioned both popups with Health. Only inherit the
+     * initial placement. The appended records override this independently. */
+    for (i=OVA_HUD_HP_LOSS; i<=OVA_HUD_HP_GAIN; ++i) {
+        layout[i].dx=layout[OVA_HUD_HEALTH].dx;
+        layout[i].dy=layout[OVA_HUD_HEALTH].dy;
+        layout[i].visible=layout[OVA_HUD_HEALTH].visible;
+        layout[i].opacity=layout[OVA_HUD_HEALTH].opacity;
+        layout[i].percent=layout[OVA_HUD_HEALTH].percent;
+    }
+    /* v4 extra records are append-only. Keep both separately placed
+     * team counters when migrating the earlier nine-record block. */
+    if (!*text || (!Hud_Decode(text,layout+HUD_LEGACY_COUNT,HUD_EDITABLE_COUNT-HUD_LEGACY_COUNT,qtrue) &&
+                   !Hud_Decode(text,layout+HUD_LEGACY_COUNT,OVA_HUD_HP_LOSS-HUD_LEGACY_COUNT,qtrue))) {
         if (*text && !Hud_Decode(text,layout+HUD_LEGACY_COUNT,OVA_HUD_ALIVE_RED-HUD_LEGACY_COUNT,qtrue))
             Hud_Decode(text,layout+HUD_LEGACY_COUNT,OVA_HUD_ARMOR-HUD_LEGACY_COUNT,qtrue);
         layout[OVA_HUD_ALIVE_RED]=layout[OVA_HUD_ALIVE];
@@ -376,6 +390,11 @@ qboolean CG_HudBegin(int element) {
         hudTint[3] = CG_HudElementOpacity(element);
         hudTintActive = qtrue;
         trap_R_SetColor(NULL);
+    }
+    if (hudPreviewDrawing && element==OVA_HUD_CROSSHAIR) {
+        trap_OVA_HudTransform(HUD_PREVIEW_SCALE, HUD_PREVIEW_X * cgs.screenXScale, HUD_PREVIEW_Y * cgs.screenYScale);
+        hudTransform=qtrue;
+        return qtrue;
     }
     if (hudPreviewDrawing || placement->dx || placement->dy || placement->percent != 100) {
         float x, y, scale = placement->percent / 100.0f;
@@ -596,7 +615,8 @@ static void Hud_FieldKey(int key) {
 static qboolean Hud_Available(int element) {
     switch (element) {
     case OVA_HUD_RACE: return hudRacePage;
-    case OVA_HUD_CROSSHAIR: case OVA_HUD_DAMAGE: return qfalse;
+    case OVA_HUD_DAMAGE: return qfalse;
+    case OVA_HUD_HP_LOSS: case OVA_HUD_HP_GAIN: return !hudRacePage;
     case OVA_HUD_ALIVE: case OVA_HUD_ALIVE_RED: case OVA_HUD_ALIVE_BLUE: case OVA_HUD_TIMER: case OVA_HUD_SCORES:
     case OVA_HUD_KILLFEED: case OVA_HUD_ACCURACY: case OVA_HUD_REWARD:
         return !hudRacePage;
@@ -653,6 +673,12 @@ static void Hud_PreviewBounds(int element, float *x, float *y, float *w, float *
 }
 
 static qboolean Hud_SampleVisible(int element, float *x, float *y, float *w, float *h) {
+    if (element == OVA_HUD_CROSSHAIR) {
+        *w = *h = 24;
+        *x = HUD_PREVIEW_X + 320 * HUD_PREVIEW_SCALE - 12;
+        *y = HUD_PREVIEW_Y + 240 * HUD_PREVIEW_SCALE - 12;
+        return qtrue;
+    }
     if (!Hud_Available(element) || !hudView[element].visible) return qfalse;
     Hud_PreviewBounds(element, x, y, w, h);
     return qtrue;
@@ -692,7 +718,10 @@ void CG_HudKey(int key, qboolean down) {
     case K_MWHEELDOWN: case K_KP_MINUS: case '-':
         placement->percent = MAX(50, placement->percent - 5); break;
     case 'v': placement->visible = !placement->visible; break;
-    case K_DEL: placement->visible = qfalse; break;
+    case K_DEL:
+        if (hudSelection==OVA_HUD_CROSSHAIR || (livePage==2 || livePage==4)) return;
+        placement->visible = qfalse;
+        break;
     case 'h':
         if (hudSelection==OVA_HUD_HEALTH) hudHealthDraft.enabled=!hudHealthDraft.enabled;
         return;
@@ -733,6 +762,14 @@ void CG_HudKey(int key, qboolean down) {
             Hud_Menu(qfalse);
             return;
         }
+        /* Do not drag a notice or a target label behind the reticle. */
+        if (fabs(hudCursorX-HUD_PREVIEW_X-320*HUD_PREVIEW_SCALE)<10 &&
+            fabs(hudCursorY-HUD_PREVIEW_Y-240*HUD_PREVIEW_SCALE)<10) {
+            hudSelection=OVA_HUD_CROSSHAIR;
+            livePage=2;
+            hudDragging=qfalse;
+            return;
+        }
         /* Prefer the selected element where two footprints intersect. */
         for (i = 0; i < HUD_EDITABLE_COUNT; i++) {
             int index = (hudSelection + i) % HUD_EDITABLE_COUNT;
@@ -740,6 +777,12 @@ void CG_HudKey(int key, qboolean down) {
             if (!Hud_SampleVisible(index, &x, &y, &w, &h)) continue;
             if (hudCursorX < x || hudCursorX > x + w || hudCursorY < y || hudCursorY > y + h) continue;
             hudSelection = index;
+            if (index == OVA_HUD_CROSSHAIR) {
+                livePage = 2;
+                hudDragging = qfalse;
+                return;
+            }
+            livePage = 0;
             hudDragX = hudView[index].dx - hudCursorX / HUD_PREVIEW_SCALE;
             hudDragY = hudView[index].dy - hudCursorY / HUD_PREVIEW_SCALE;
             hudDragging = qtrue;
@@ -821,7 +864,7 @@ static void Hud_Field(qboolean draw, int field, float x, float y, float w,
 
 static void Hud_Menu(qboolean draw) {
     const hudPlacement_t *placement = &hudView[hudSelection];
-    int i, y = 86;
+    int i, y = 83;
     if (draw) {
         /* Draw the opaque panels after the HUD so oversized samples stay in the viewport. */
         CG_FillRect(0, 0, 640, HUD_PREVIEW_Y, hudBackdrop);
@@ -847,18 +890,36 @@ static void Hud_Menu(qboolean draw) {
     }
     if(Hud_Button(draw,308,50,61,21,"LAYOUT",!livePage,qtrue)){livePage=0;return;}
     if(Hud_Button(draw,373,50,63,21,"GAME HUD",livePage==1,qtrue)){livePage=1;return;}
-    if(Hud_Button(draw,440,50,72,21,"CROSSHAIR",livePage==2,qtrue)){livePage=2;return;}
+    if(Hud_Button(draw,440,50,72,21,"CROSSHAIR",(livePage==2 || livePage==4),qtrue)){livePage=2;return;}
     for (i = 0; i < OVA_HUD_COUNT; ++i) {
         const int element = Hud_ElementAt(i);
         if (!Hud_Available(element)) continue;
         if (Hud_Button(draw, 12, y, 104, 12, hudElements[element].name, element == hudSelection, qfalse)) {
             hudSelection = element;
+            livePage = element == OVA_HUD_CROSSHAIR ? 2 : 0;
             return;
         }
-        y += 13;
+        y += 12;
     }
 
-    if(livePage){
+    if(livePage==2 || livePage==4){
+        float v[A_COUNT];
+        int own=Live_ReadAim(v);
+        y=83;
+        if(Hud_Button(draw,523,y,13,16,"-",qfalse,qfalse))Live_ChangeAim(AIM_PICK,-1);
+        if(Hud_Button(draw,537,y,78,16,aimSlots[liveWeapon],own,qfalse))Live_ChangeAim(AIM_PICK,1);
+        if(Hud_Button(draw,616,y,13,16,"+",qfalse,qfalse))Live_ChangeAim(AIM_PICK,1);
+        y+=18;
+        if(Hud_Button(draw,523,y,106,16,livePage==2?"Fill / outline colors":"Shape and opacity",qfalse,qfalse))livePage=livePage==2?4:2;
+        y+=18;
+        for(i=0;i<A_COUNT;i++)if(Live_AimVisible(i,livePage==4,v)){
+            if(Hud_Button(draw,523,y,13,16,"-",qfalse,qfalse))Live_ChangeAim(i,-1);
+            if(Hud_Button(draw,537,y,78,16,Live_AimText(i,v),qfalse,qfalse))Live_ChangeAim(i,1);
+            if(Hud_Button(draw,616,y,13,16,"+",qfalse,qfalse))Live_ChangeAim(i,1);
+            y+=17;
+        }
+        if(liveWeapon && Hud_Button(draw,523,y,106,16,own?"Use global":"Using global",qfalse,qfalse))Live_ChangeAim(AIM_INHERIT,1);
+    }else if(livePage){
         y=82;
         for(i=0;i<LIVE_COUNT;i++)if(liveOptions[i].page==livePage){
             if(Hud_Button(draw,523,y,13,16,"-",qfalse,qfalse))Live_Adjust(i,-1);
@@ -963,10 +1024,13 @@ static void Hud_DrawSample(int element) {
     if (CG_HudBegin(element)) {
         CG_DrawHudSample(element, health);
         if (hudCanMeasure) measured = trap_OVA_HudBounds(bounds);
-        if (selected && element == OVA_HUD_HEALTH) CG_DrawHudHealthFeedback(qtrue);
         CG_HudEnd();
     }
     hudPreviewDrawing = qfalse;
+    if (element == OVA_HUD_CROSSHAIR) {
+        if (selected) CG_DrawRect(x, y, w, h, 1, hudAccent);
+        return;
+    }
     if (hudCanMeasure) {
         if (!measured) {
             memset(bounds,0,sizeof(hudSampleBounds[element]));
@@ -989,14 +1053,6 @@ void CG_HudEditorDraw(void) {
     for (i = 0; i < HUD_EDITABLE_COUNT; i++)
         if(Hud_StatSlot(i)<0)Hud_DrawSample(i);
     for(i=0;i<4;i++)Hud_DrawSample(hudStats[hudEditOrder[i]]);
-    if(livePage==2){
-        hudPreviewDrawing=qtrue;
-        if(CG_HudBegin(OVA_HUD_CROSSHAIR)){
-            CG_DrawHudSample(OVA_HUD_CROSSHAIR,100);
-            CG_HudEnd();
-        }
-        hudPreviewDrawing=qfalse;
-    }
     Hud_Menu(qtrue);
     CG_DrawRect(HUD_PREVIEW_X, HUD_PREVIEW_Y, 640 * HUD_PREVIEW_SCALE, 480 * HUD_PREVIEW_SCALE, 1, hudBorder);
     if (!(trap_Key_GetCatcher() & (KEYCATCH_UI | KEYCATCH_CONSOLE))) {

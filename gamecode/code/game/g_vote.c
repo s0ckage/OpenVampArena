@@ -33,7 +33,7 @@ allowedVote
 int allowedVote(const char *commandStr) {
     char tempStr[MAX_VOTENAME_LENGTH];
     int length;
-    char voteNames[MAX_CVAR_VALUE_STRING];
+    char voteNames[MAX_STRING_CHARS];
     if (!Q_stricmp(commandStr,"randommap") && g_gametype.integer!=GT_RACE) return qfalse;
     if (!Q_stricmp(commandStr, "randommap") && trap_Cvar_VariableIntegerValue("sv_ovaLocalMapGenerate"))
         return qtrue;
@@ -853,6 +853,16 @@ void G_ExecutePendingVote(void) {
 
     level.voteExecuteTime = 0;
     if (team == TEAM_FREE) {
+        if(!Q_stricmp(level.voteString,"normalwarmup")) {
+            if(g_allowVote.integer && allowedVote("normalwarmup"))OVA_NormalWarmupVote();
+            return;
+        }
+        if(!Q_stricmp(level.voteString,"dismissbot")) {
+            if(g_allowVote.integer && allowedVote("clientkick") && target>=0 && target<level.maxclients &&
+               level.clients[target].pers.ovaClientInstanceSerial==level.voteMoveSerial &&
+               (g_entities[target].r.svFlags&SVF_BOT))OVA_DismissPracticeBot(target);
+            return;
+        }
         trap_SendConsoleCommand(EXEC_APPEND, va("%s\n", level.voteString));
         return;
     }

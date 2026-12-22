@@ -10,6 +10,19 @@ from server_worker import failed_job, recipe
 
 
 class SpatialRaceContracts(unittest.TestCase):
+    def test_compact_revision_and_all_three_server_lengths(self):
+        from map_id import parse
+        entities=json.loads((ROOT/'config/race_entities.json').read_text())
+        for slot in (1, 2, 3):
+            code=f'751{slot}0000000006'
+            self.assertEqual(parse(code), (75, 'race', slot, 6))
+            _,options=recipe(code)
+            scene=race.generate(main.normalize('race',options),'qa','qa',entities,
+                                finish=main.finish_race_scene)
+            self.assertEqual(scene.metadata['centerline_revision'],75)
+            self.assertEqual(sum(e.get('target')=='ova_finish' for e,_ in scene.entities),1)
+        with self.assertRaises(ValueError):parse('76110000000006')
+
     def test_race_71_preview_uses_the_current_layout_statistics(self):
         _, options = recipe('71110000000006')
         entities = json.loads((ROOT / 'config/race_entities.json').read_text())

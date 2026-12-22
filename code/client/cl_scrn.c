@@ -32,10 +32,13 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #undef trap_FS_Read
 #undef trap_FS_FCloseFile
 
+#include "../../gamecode/code/cgame/ova_sans.h"
+static qhandle_t scrSans;
 static qhandle_t scrUnicodePages[OVA097_UNICODE_PAGE_COUNT];
 
 void SCR_RegisterUnicodeFont( void ) {
 	int page;
+	scrSans = re.RegisterShaderNoMip( OVA_SANS_ATLAS );
 	OVA097_LoadVMSupplement();
 	for ( page = 0; page < OVA097_UNICODE_PAGE_COUNT; ++page )
 		scrUnicodePages[page] = re.RegisterShaderNoMip( ova097UnicodePageNames[page] );
@@ -195,6 +198,18 @@ static void SCR_DrawChar( int x, int y, float size, int ch ) {
 */
 /* The existing Unicode atlas includes ASCII. Keep the same baseline and
  * advance for history, command editing and international player names. */
+float SCR_SansAdvance(int code) {
+    return scrSans ? OVA_SansWidth(code)*2*smallchar_width : smallchar_width;
+}
+
+void SCR_DrawTextCell(float x, int y, float advance, int ch) {
+    float uv[4], ay=y, h=smallchar_height;
+    if (ch == ' ' || ch == 160) return;
+    if (scrSans && OVA_SansQuad(ch,&x,&ay,&advance,&h,uv)) {
+        re.DrawStretchPic(x,ay,advance,h,uv[0],uv[1],uv[2],uv[3],scrSans);
+    } else SCR_DrawSmallChar((int)(x+.5f),y,ch);
+}
+
 void SCR_DrawSmallChar( int x, int y, int ch ) {
 	int row, col;
 	float frow, fcol;
@@ -207,6 +222,14 @@ void SCR_DrawSmallChar( int x, int y, int ch ) {
 	}
 
     if ( y < -smallchar_height ) return;
+    if ( scrSans ) {
+        float uv[4], ax=x, ay=y, aw=smallchar_width, ah=smallchar_height;
+        if ( OVA_SansQuad( ch, &ax, &ay, &aw, &ah, uv ) ) {
+            re.DrawStretchPic( ax, ay, aw, ah,
+                               uv[0], uv[1], uv[2], uv[3], scrSans );
+            return;
+        }
+    }
     if ( ch >= 33 && SCR_DrawUnicodeChar( x, y, smallchar_width, smallchar_height, ch ) ) return;
     if ( ch >= 128 ) ch = '?';
 

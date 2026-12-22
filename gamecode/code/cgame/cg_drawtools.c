@@ -27,18 +27,23 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "ova_0974_score_ribbon.inc"
 
 float CG_ArenaDisplayAdvance( int ch ) {
-    const ovaDisplayGlyph_t *glyph = OVA_FontGlyph( ch );
-    return (glyph ? glyph->advance : 300) / 700.0f;
+    return OVA_SansWidth(ch) + .026f;
 }
 
 qboolean CG_ArenaDisplayGlyph( int ch, float *x, float *y, float *w, float *h, vec4_t uv ) {
-    const ovaDisplayGlyph_t *glyph;
-    glyph = OVA_FontCell( ch, x, y, w, h );
-    if ( !glyph ) return qfalse;
-    uv[0] = glyph->x / OVA_DISPLAY_ATLAS_WIDTH;
-    uv[1] = glyph->y / OVA_DISPLAY_ATLAS_HEIGHT;
-    uv[2] = (glyph->x + glyph->w) / OVA_DISPLAY_ATLAS_WIDTH;
-    uv[3] = (glyph->y + glyph->h) / OVA_DISPLAY_ATLAS_HEIGHT;
+    int index = OVA_SansIndex(ch);
+    float side = *h * (64.0f/55.0f);
+    if ( !index ) return qfalse;
+    if ( index<0 ) index=OVA_SansIndex('?');
+    /* Square texels in board space, independent of the advance. Do not
+     * round world vertices to screen pixels as the camera moves. */
+    *x+=(*w-side)*.5f;
+    *y+=(*h-side)*.5f;
+    *w=*h=side;
+    uv[0]=(index & 15)/16.0f;
+    uv[1]=(index >> 4)/8.0f;
+    uv[2]=uv[0]+1.0f/16;
+    uv[3]=uv[1]+1.0f/8;
     return qtrue;
 }
 
@@ -248,8 +253,8 @@ qboolean CG_OVADisplayControlLabel(float x, float y, const char *text, const flo
                                    float height, float maxWidth) {
     return CG_OVADisplayPass(x, y, text, color, height, maxWidth, 0, 1, 7.5f);
 }
-/* Read original atlas advances without duplicating QVM static font data. */
-int CG_OVAFontAdvance(int code) {return OVA_FontAdvance(code,700);}
+/* Fixed advance at a 700-unit cap height, matching the connection menu. */
+int CG_OVAFontAdvance(int code) {return (int)(OVA_SansWidth(code)*910+.5f);}
 #undef OVA_DISPLAY_PASS_NAME
 /* Measure the exact existing atlas advances; UTF-8 and Q3 colors consume the
  * same glyphs as the existing renderer. No new font, loader or asset cache. */

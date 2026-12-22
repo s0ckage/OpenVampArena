@@ -172,6 +172,12 @@ static ovaUINameRun_t ovaUINameRuns[8];static unsigned int ovaUINameSlot;
 static void OVA_UINameCell(qhandle_t atlas,const ova097UnicodeGlyph_t *g,float x,float y,float cw,float ch,const float *color){
     float w,h;
     if(!g || !g->h || !color[3])return;
+    if (g->code<256) {
+        float ax=x,ay=y,aw=cw,ah=ch;
+        UI_AdjustFrom640(&ax,&ay,&aw,&ah);
+        trap_R_SetColor(color);
+        if (UI_OVASansCell(ax,ay,aw,ah,g->code)) return;
+    }
     if(g->page) {
         if(!ovaUINamePages[g->page])
             ovaUINamePages[g->page]=trap_R_RegisterShaderNoMip(ova097UnicodePageNames[g->page]);

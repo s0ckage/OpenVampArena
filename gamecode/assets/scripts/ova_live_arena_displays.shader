@@ -13,7 +13,7 @@ openvamparena/arena_display_glyphs
     nopicmip
     cull none
     {
-        clampmap gfx/openvamparena/ui/ova_display_v2
+        clampmap gfx/openvamparena/ui/ova_board
         blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA
         rgbGen vertex
         alphaGen vertex

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from copy import deepcopy
 import math
 from geometry import Scene,area2,prism,polygons_overlap,Spatial
-from map_id import RACE_BANKED_RECIPES, RACE_CENTERLINE_RECIPES, RACE_ANIMATED_GATE_REVISION, RACE_ROUND_DECK_RECIPES, RACE_TRAPDOOR_RECIPES, RACE_ORDERED_RECIPES, RACE_CURVE_RECIPES, RACE_CURVATURE_RECIPES, RACE_DECK_REVISION, RACE_DOUBLE_SPIRAL_REVISION, RACE_ROUTE_REVISION, RACE_SKY_REVISION, RACE_SPATIAL_RECIPES, RACE_SPIRAL_RECIPES, RACE_VARIATION_REVISION
+from map_id import RACE_COMPACT_REVISION, RACE_BANKED_RECIPES, RACE_CENTERLINE_RECIPES, RACE_ANIMATED_GATE_REVISION, RACE_ROUND_DECK_RECIPES, RACE_TRAPDOOR_RECIPES, RACE_ORDERED_RECIPES, RACE_CURVE_RECIPES, RACE_CURVATURE_RECIPES, RACE_DECK_REVISION, RACE_DOUBLE_SPIRAL_REVISION, RACE_ROUTE_REVISION, RACE_SKY_REVISION, RACE_SPATIAL_RECIPES, RACE_SPIRAL_RECIPES, RACE_VARIATION_REVISION
 from randomness import RNG
 import race_pad_geometry as padgeo
 import race_finish_geometry as finishgeo
@@ -249,7 +249,7 @@ def add_course_checkpoints(scene, chapters, at, *, curvature_route=False, seed=N
         node=at(station)
         target=f'ova_cp_{i:02}'
         scene.brush_entity('trigger_multiple',
-                           gate_brush(node,node.width/2,112 if scene.metadata.get('centerline_revision') == 75 else 36,-32,512,'trigger'),
+                           gate_brush(node,node.width/2,112 if scene.metadata.get('centerline_revision') == RACE_COMPACT_REVISION else 36,-32,512,'trigger'),
                            target=target,wait='0.1')
         keys={'ova_hasteSeconds':8} if station==haste_station else {}
         scene.entity('target_checkpoint',(node.x,node.y,node.z+96),targetname=target,**keys)

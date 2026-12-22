@@ -309,6 +309,7 @@ typedef struct {
 	qboolean	soundRegistered;
 	qboolean	uiStarted;
 	qboolean	cgameStarted;
+	qboolean	launcherPreview; // Only for the launcher's isolated local render process.
 
 	int			framecount;
 	int			frametime;			// msec since last frame
@@ -535,6 +536,8 @@ void	SCR_DrawBigString( int x, int y, const char *s, float alpha, qboolean noCol
 void	SCR_DrawStringExt( int x, int y, float size, const char *string, const float *setColor, qboolean forceColor, qboolean noColorEscape );
 void	SCR_DrawSmallStringExt( int x, int y, const char *string, const float *setColor, qboolean forceColor, qboolean noColorEscape );
 void	SCR_RegisterUnicodeFont( void );
+float SCR_SansAdvance(int code);
+void SCR_DrawTextCell(float x, int y, float advance, int ch);
 void	SCR_DrawSmallChar( int x, int y, int ch );
 void	SCR_DrawSmallString( int x, int y, const char *s, int len );
 

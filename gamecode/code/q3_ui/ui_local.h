@@ -445,6 +445,7 @@ extern void UI_InGameMenu(void);
 qboolean UI_OVAInGameRoot(void);
 void UI_OVANameMenu(void);
 qboolean UI_OVANameUnicode(int scalar);
+qboolean UI_OVASansCell(float x,float y,float w,float h,int ch);
 qhandle_t UI_OVANameFont(void);
 void UI_OVADrawNameLine(qhandle_t atlas,const char *text,float x,float y,float width,float cw,float ch,qboolean center,qboolean animated);
 void UI_OVACommunicationMenu(void);

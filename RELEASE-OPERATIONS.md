@@ -165,3 +165,59 @@ Verify that openvamparena/vm/ova_startup.qvm matches vm/ui.qvm in ova11.pk3 in b
 Run tests/ova/test_launcher_profile.py. Inspect the desktop at 75%, 100%, 125% and 200% scale with the original 2030 by 775 artwork. Confirm there is no rectangular matte or lettering in the gun, that the rear stays visible behind the menu and that the muzzle continues behind the server panel. Repeat with the optional artwork absent.
 
 For 0.9.9.6, compile and run tests/skin_lookup.c with optimizations enabled. Check duplicate names, missing surfaces, model changes and collisions against linear lookup. Build all three renderers. Check idle redraws, wake on input and server refresh.
+
+## Practice and desktop regression checks
+
+1. Run python tools/ova/build_console_font.py PATH_TO_OVA10_PK3 with Pillow and compare its digest with the reviewed asset catalog.
+   Rebuild all three game modules and package the same ova11.pk3 for both clients
+   and both dedicated builds. Run the launcher, title and desktop regression tests.
+2. In a disposable Windows staging tree put the client and dedicated executables
+   under bin with the matching game data. Set OVA_PRACTICE_STAGE to its root and
+   run python tests/ova/test_practice.py -v. The test uses loopback, disposable
+   profiles, four concurrent clients, and both Vamp and Classic rulesets.
+3. Inspect the countdown and winner text from a player and observer. Test the
+   Kick Player and Normal Warmup menu actions. Verify clean team restoration on
+   a disconnect and a fourth join. Verify unchanged ranked matches and Race.
+4. With a supported system language and an unsupported one, check the language
+   menu, all presets and all renderers across restart without launching. Verify
+   that changing language during setup does not skip asset consent. Check local
+   and remote title stops and the return to menu. Inspect mixed-script chat.
+5. After client distribution is available, preserve operator vote lists and add
+   /normalwarmup/ to opt in on Elimination servers. Preserve /clientkick/ and
+   enable bot_practiceOpponent, bot_enable and g_allowVote with bot_minplayers
+   zero. Check bot navigation per map. Never add practice settings to Race.
+
+## Graphics and launcher regression run
+
+Use a disposable profile. Change gamma and a managed effect in game and
+restart the launcher. Verify Custom. Select Cinema, Competitive and Custom,
+restarting each time. Compare the recovered values. Repeat on each backend.
+Import a CRLF CFG, immediately select a preset, then restore Custom twice
+with another preset between restores. Verify the import is consumed once and
+later edits survive. Compare input settings and bindings. Exercise model,
+outline and map previews with local assets. Check missing-asset behaviour.
+Repeat a map after an intervening map and compare permanent hunk use.
+Check update progress and a signed full install from the previous version
+on Windows and Linux, preserving personal files.
+
+## Desktop test to release
+
+Keep isolated Windows test directories off the signed update channel.
+Compare the repository README, package README and release notes before
+publication. Check that both Workshop links resolve publicly for app 282440.
+Remove the pending notice only after verifying the Gibs listing.
+
+Exercise the launcher and game with a global cross, a T override and a PNG
+on another weapon. Restore inheritance and restart. Compare odd and even
+widths at integer scale and check the packages for legacy reticle assets,
+private build paths and local credentials. Repeat on both platforms.
+
+Use tools/ova/strip_legacy_reticles.py on the isolated package tree before
+generating manifests. Copy the resulting asset packages to all client and
+server stages and compare their SHA-256 digests. Verify startup and in-game
+UI modules match. Leave portable mode opt-in for public builds. Test Pure
+joins and map changes using both asset sets before updating the live servers.
+
+## Desktop regression for 0.9.9.7
+
+Check all five languages, key reassignment, an export and restore with an existing autoexec, the CFG action, HUD edits, both outline colours, model rotation and material fallback. Use a disposable profile. Verify the shipped attribution for the desktop editor and keep the repository URL unchanged. Compare the previous launcher's signed upgrade path on both platforms before promoting the channel.

@@ -86,6 +86,8 @@ Sys_Error
 Show the early console as an error dialog
 =============
 */
+static qboolean launcherPreviewProcess;
+
 void NORETURN FORMAT_PRINTF(1, 2) QDECL Sys_Error( const char *error, ... ) {
 	va_list	argptr;
 	char	text[4096];
@@ -99,6 +101,7 @@ void NORETURN FORMAT_PRINTF(1, 2) QDECL Sys_Error( const char *error, ... ) {
 	CL_Shutdown( text, qtrue );
 #endif
 
+	if ( launcherPreviewProcess ) ExitProcess( 1 );
 	Conbuf_AppendText( text );
 	Conbuf_AppendText( "\n" );
 
@@ -860,7 +863,10 @@ int WINAPI WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLin
 	useXYpos = Com_EarlyParseCmdLine( sys_cmdline, con_title, sizeof( con_title ), &xpos, &ypos );
 
 	// done before Com/Sys_Init since we need this for error output
-	Sys_CreateConsole( con_title, xpos, ypos, useXYpos );
+#ifndef DEDICATED
+	launcherPreviewProcess = getenv( "OVA_LAUNCHER_PREVIEW" ) && getenv( "OVA_LAUNCHER_READY_HANDLE" );
+#endif
+	if ( !launcherPreviewProcess ) Sys_CreateConsole( con_title, xpos, ypos, useXYpos );
 
 	// no abort/retry/fail errors
 	SetErrorMode( SEM_FAILCRITICALERRORS );

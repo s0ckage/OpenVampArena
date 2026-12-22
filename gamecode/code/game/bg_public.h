@@ -952,7 +952,6 @@ qboolean	BG_CanItemBeGrabbed( int gametype, const entityState_t *ent, const play
 #define EF_ONEWAY                       1
 #define EF_NO_FREESPEC                  2
 
-#define OVA_CROSSHAIR_HIT_MAX_MS 2000
 
 //g_voteflags->integer
 //Autoparsed from allowedvote
@@ -981,6 +980,7 @@ qboolean BG_ValidCustomVoteName(const char *name);
 #define VF_teleMissiles 131072
 #define VF_pushGrenades 262144
 #define VF_moveplayer   524288
+#define VF_normalWarmup 1048576
 
 //g_ratFlags->integer
 // autoparsed from various ratmod cvars

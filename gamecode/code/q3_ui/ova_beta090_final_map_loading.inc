@@ -10,8 +10,8 @@ int CG_OVAFontAdvance(int code);
 static void OVA_LoadText(float x,float y,const char *text,float cap,float width,float *color) {
     float px=640*x/OVA_CONFIG.vidWidth,py=480*y/OVA_CONFIG.vidHeight;
     float h=480*cap/OVA_CONFIG.vidHeight;
-    if(!CG_OVADisplayString(px,py,text,color,h,640*width/OVA_CONFIG.vidWidth,0))
-        CG_DrawStringExtFloat(px,py,text,color,qfalse,qtrue,CG_HeightToWidth(h*.5f),h,0);
+    float cell=MIN(CG_HeightToWidth(h*.66f),640*width/OVA_CONFIG.vidWidth/MAX(1,CG_UnicodeStrlen(text)));
+    CG_DrawNotice(px,py-h*.15f,text,color,qfalse,qtrue,cell,h*1.3f,0);
 }
 #else
 #define OVA_CONFIG uis.glconfig
