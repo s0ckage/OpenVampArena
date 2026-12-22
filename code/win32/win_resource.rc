@@ -66,8 +66,8 @@ IDI_ICON1               ICON    DISCARDABLE     "code/win32/openvamparena.ico"
 //
 
 1 VERSIONINFO
-FILEVERSION 0,9,9,8
-PRODUCTVERSION 0,9,9,8
+FILEVERSION 0,9,9,9
+PRODUCTVERSION 0,9,9,9
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -76,9 +76,9 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "FileDescription", "OpenVampArena"
-            VALUE "FileVersion", "0.9.9.8"
+            VALUE "FileVersion", "0.9.9.9"
             VALUE "ProductName", "OpenVampArena"
-            VALUE "ProductVersion", "0.9.9.8"
+            VALUE "ProductVersion", "0.9.9.9"
         END
     END
     BLOCK "VarFileInfo"

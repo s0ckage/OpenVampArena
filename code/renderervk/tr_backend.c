@@ -573,7 +573,7 @@ static void RB_BeginDrawingView( void ) {
 
 	glState.faceCulling = -1;		// force face culling to set next time
 
-	// we will only draw a sun if there was sky rendered in this view
+	// Reset once per view. Dynamic lights run before the sun shaft pass.
 	backEnd.skyRenderedThisView = qfalse;
 }
 
@@ -849,9 +849,6 @@ static void RB_BeginDrawingLitSurfs( void )
 	// we will need to change the projection matrix before drawing
 	// 2D images again
 	backEnd.projection2D = qfalse;
-
-	// we will only draw a sun if there was sky rendered in this view
-	backEnd.skyRenderedThisView = qfalse;
 
 	//
 	// set the modelview matrix for the viewer

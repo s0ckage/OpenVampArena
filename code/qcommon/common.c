@@ -3282,6 +3282,7 @@ void Com_QueueStartupProfile( void )
 				continue;
 			}
 			if ( strncmp( line, "seta ", 5 ) && strncmp( line, "bind ", 5 ) &&
+			     strncmp( line, "alias ", 6 ) && strcmp( line, "unaliasall\n" ) && strcmp( line, "unaliasall\r\n" ) &&
 			     strcmp( line, "unbindall\n" ) && strcmp( line, "unbindall\r\n" ) )
 				continue;
 			if ( !Q_stricmpn( line, "seta activeAction ", 18 ) ) continue;
@@ -3291,6 +3292,12 @@ void Com_QueueStartupProfile( void )
 			}
 			if ( !*cursor && !quoted ) {
 				if (cfgLegacyArchive) Cfg_FilterText(line,qfalse);
+				// Definitions are inert. Load them one at a time so a full alias
+				// table cannot crowd the bindings and variables out of the queue.
+				if ( !strncmp( line, "alias ", 6 ) || !strncmp( line, "unaliasall", 10 ) ) {
+					Cmd_ExecuteString( line );
+					continue;
+				}
 				/* Terminate the final command even when an editor omitted its newline. */
 				Cbuf_AddText( line );
 				if ( !strchr( line, '\n' ) ) Cbuf_AddText( "\n" );
@@ -3302,6 +3309,24 @@ void Com_QueueStartupProfile( void )
 #endif
 	Cbuf_AddText( "exec " Q3CONFIG_CFG "\n" );
 }
+
+#ifndef DEDICATED
+static void Com_LoadLocalAliases( void ) {
+	fileHandle_t f;
+	int size = FS_Home_FOpenFileRead( "autoexec.cfg", &f );
+	if ( f == FS_INVALID_HANDLE ) return;
+	if ( size > 0 && size <= 1024 * 1024 ) {
+		char *text = Z_Malloc( size + 1 );
+		if ( FS_Read( text, size, f ) == size ) {
+			text[size] = '\0';
+			Cfg_FilterText( text, cfgOldAutoexec );
+			Cmd_LoadAliasLines( text );
+		}
+		Z_Free( text );
+	}
+	FS_FCloseFile( f );
+}
+#endif
 
 static void Com_ExecuteCfg( qboolean includeAutoexec )
 {
@@ -3316,10 +3341,13 @@ static void Com_ExecuteCfg( qboolean includeAutoexec )
 		// skip the q3config.cfg and autoexec.cfg if "safe" is on the command line
 		Com_QueueStartupProfile();
 		Cbuf_Execute();
-#ifndef DEDICATED
-		if ( Q_stricmp( FS_GetCurrentGameDir(), DEFAULT_GAME ) )
-#endif
 		if ( includeAutoexec ) {
+#ifndef DEDICATED
+			if ( !Q_stricmp( FS_GetCurrentGameDir(), DEFAULT_GAME ) ) {
+				Com_LoadLocalAliases();
+				return;
+			}
+#endif
 			Cmd_ExecConfig( "autoexec.cfg", qfalse, qtrue );
 			Cbuf_Execute();
 		}
@@ -4575,6 +4603,7 @@ static qboolean Com_WriteConfigToFile( const char *filename ) {
 #endif
 #ifndef DEDICATED
 	Key_WriteBindings( f );
+	Cmd_WriteAliases( f );
 #endif
 	Cvar_WriteVariables( f );
 	FS_FCloseFile( f );

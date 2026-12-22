@@ -36,6 +36,12 @@ static int   cmd_wait;
 static cmd_t cmd_text;
 static byte  cmd_text_buf[MAX_CMD_BUFFER];
 
+#ifndef DEDICATED
+static void Cmd_AliasInserted( int pos, int bytes );
+static void Cmd_ExecuteBuffered( const char *line, int bytes );
+static void Cmd_ResetAliasStack( void );
+#endif
+
 
 //=============================================================================
 
@@ -76,6 +82,9 @@ void Cbuf_Init( void )
 {
 	cmd_text.data = cmd_text_buf;
 	cmd_text.maxsize = MAX_CMD_BUFFER;
+#ifndef DEDICATED
+	Cmd_ResetAliasStack();
+#endif
 	cmd_text.cursize = 0;
 }
 
@@ -175,6 +184,9 @@ void Cbuf_NestedAdd( const char *text ) {
 		Com_Memcpy( cmd_text.data + pos, text, len );
 	}
 
+#ifndef DEDICATED
+	Cmd_AliasInserted( pos, len );
+#endif
 	cmd_text.cursize += len;
 
 	nestedCmdOffset = cmd_text.cursize;
@@ -210,6 +222,9 @@ void Cbuf_InsertText( const char *text ) {
 
 	// add a \n
 	cmd_text.data[ len - 1 ] = '\n';
+#ifndef DEDICATED
+	Cmd_AliasInserted( 0, len );
+#endif
 
 	cmd_text.cursize += len;
 }
@@ -341,7 +356,11 @@ void Cbuf_Execute( void )
 		}
 
 		// execute the command line
+#ifndef DEDICATED
+		Cmd_ExecuteBuffered( line, i );
+#else
 		Cmd_ExecuteString( line );
+#endif
 
 		// break on wait command
 		if ( cmd_wait > 0 ) {
@@ -769,6 +788,12 @@ static cmd_function_t *Cmd_FindCommand( const char *cmd_name )
 }
 
 
+static void Cmd_Dispatch( const char *text, qboolean buffered );
+
+#ifndef DEDICATED
+#include "cmd_alias.inc"
+#endif
+
 /*
 ============
 Cmd_AddCommand
@@ -897,6 +922,11 @@ Cmd_CommandCompletion
 */
 void Cmd_CommandCompletion( void(*callback)(const char *s) ) {
 	const cmd_function_t *cmd;
+#ifndef DEDICATED
+	int i;
+	for ( i = 0; i < aliasCount; ++i )
+		callback( aliases[i].name );
+#endif
 
 	for ( cmd = cmd_functions ; cmd ; cmd=cmd->next ) {
 		callback( cmd->name );
@@ -933,6 +963,10 @@ A complete command line has been parsed, so try to execute it
 ============
 */
 void Cmd_ExecuteString( const char *text ) {
+	Cmd_Dispatch( text, qfalse );
+}
+
+static void Cmd_Dispatch( const char *text, qboolean buffered ) {
 	cmd_function_t *cmd, **prev;
 
 	// execute the command line
@@ -941,9 +975,23 @@ void Cmd_ExecuteString( const char *text ) {
 		return;		// no tokens
 	}
 
+#ifndef DEDICATED
+	// Preserve the originating button and timestamp even after a wait.
+	// A release must only clear its own key when two binds hold +attack.
+	if ( buffered && aliasDepth && cmd_argc == 1 &&
+	     (cmd_argv[0][0] == '+' || cmd_argv[0][0] == '-') ) {
+		aliasFrame_t *frame = &aliasStack[aliasDepth - 1];
+		if ( frame->key[0] ) {
+			cmd_argv[cmd_argc++] = frame->key;
+			cmd_argv[cmd_argc++] = frame->time;
+		}
+	}
+#else
+	(void)buffered;
+#endif
+
 	// check registered command functions
-	for ( prev = &cmd_functions ; *prev ; prev = &cmd->next ) {
-		cmd = *prev;
+	for ( prev = &cmd_functions ; (cmd = *prev) != NULL ; prev = &cmd->next ) {
 		if ( !Q_stricmp( cmd_argv[0], cmd->name ) ) {
 			// rearrange the links so that the command will be
 			// near the head of the list next time it is used
@@ -968,6 +1016,9 @@ void Cmd_ExecuteString( const char *text ) {
 	}
 
 #ifndef DEDICATED
+	// Registered commands (including VM commands) and variables take precedence.
+	if ( !cmd && aliasCount && Cmd_RunAlias() ) return;
+
 	// check client game commands
 	if ( com_cl_running && com_cl_running->integer && CL_GameCommand() ) {
 		return;
@@ -1051,7 +1102,10 @@ Cmd_Init
 */
 void Cmd_Init( void ) {
 	Cmd_AddCommand ("cmdlist",Cmd_List_f);
-	#ifndef DEDICATED
+#ifndef DEDICATED
+	Cmd_AddCommand( "alias", Cmd_Alias_f );
+	Cmd_AddCommand( "unalias", Cmd_Unalias_f );
+	Cmd_AddCommand( "unaliasall", Cmd_UnaliasAll_f );
     Cmd_AddCommand("xCfg",Cmd_Exec_f);
     Cmd_AddCommand("xVar",Cmd_Vstr_f);
 #endif

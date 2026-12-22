@@ -24,7 +24,7 @@ static void OVA_QLSurfaceDetail(const char *name, byte *pic, int width, int heig
 	char path[MAX_QPATH], stem[MAX_QPATH], *suffix;
 	byte *src = NULL;
 	int w, h, x, y;
-	qboolean normal;
+	qboolean normal, shotgun;
 	if (!pic || Q_stricmpn(name,root,sizeof(root)-1) || strlen(name) >= MAX_QPATH ||
 	    width <= 0 || height <= 0 || width > 512 || height > 512) return;
 	Q_strncpyz(stem,name+sizeof(root)-1,sizeof(stem));
@@ -33,6 +33,7 @@ static void OVA_QLSurfaceDetail(const char *name, byte *pic, int width, int heig
 	normal = !Q_stricmp(suffix,"_n.tga");
 	if (!normal && Q_stricmp(suffix,"_p.tga") && Q_stricmp(suffix,"_s.tga")) return;
 	*suffix = 0;
+	shotgun = !Q_stricmpn(stem,"shotgun/",8);
 	if (strlen(stem)+sizeof("ova/ql/materials/models/weapons2/.png") > sizeof(path)) return;
 	Com_sprintf(path,sizeof(path),"ova/ql/materials/models/weapons2/%s.jpg",stem);
 	R_LoadJPG(path,&src,&w,&h);
@@ -58,17 +59,19 @@ static void OVA_QLSurfaceDetail(const char *name, byte *pic, int width, int heig
 			atten = 1.0f - Com_Clamp(0,1,(MAX(fabsf(l-r),fabsf(t-b))-55.0f)/68.0f);
 			relief = Com_Clamp(-1,1,(mid-(l+r+t+b)*.25f)*.035f)*atten;
 			if (normal) {
-				float nx = (d[0]-127.5f)/127.5f + (l-r)*.0056f*atten;
-				float ny = (d[1]-127.5f)/127.5f + (t-b)*.0056f*atten;
+				/* Preserve the atlas bevel. Limit diffuse noise on the twin barrels. */
+				float detail = (shotgun ? .0018f : .0034f) * atten;
+				float nx = (d[0]-127.5f)/127.5f + (l-r)*detail;
+				float ny = (d[1]-127.5f)/127.5f + (t-b)*detail;
 				float scale = 127.5f/sqrtf(nx*nx+ny*ny+1.0f);
 				d[0] = (byte)(127.5f+nx*scale+.5f);
 				d[1] = (byte)(127.5f+ny*scale+.5f);
 				d[2] = (byte)(127.5f+scale+.5f);
 			} else {
-				float polish = 26*relief + Com_Clamp(-12,10,(mid-90)*.11f);
-				if (suffix[1]=='p') d[0] = (byte)Com_Clamp(28,182,d[0]+polish);
+				float polish = (shotgun ? 9.f : 17.f)*relief + Com_Clamp(-12,10,(mid-90)*.11f);
+				if (suffix[1]=='p') d[0] = (byte)Com_Clamp(28,shotgun ? 115 : 143,d[0]+polish);
 				else {
-					d[3] = (byte)Com_Clamp(28,182,d[3]+polish);
+					d[3] = (byte)Com_Clamp(28,shotgun ? 115 : 143,d[3]+polish);
 					d[0] = d[1] = d[2] = (byte)Com_Clamp(6,34,d[0]+.19f*polish);
 				}
 			}

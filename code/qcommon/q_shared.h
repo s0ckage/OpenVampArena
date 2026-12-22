@@ -27,7 +27,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // A user mod should never modify this file
 
 #define PRODUCT_NAME          "OpenVampArena"
-#define PRODUCT_VERSION       "0.9.9.8"
+#define PRODUCT_VERSION       "0.9.9.9"
 #define Q3_VERSION            PRODUCT_NAME " " PRODUCT_VERSION
 #ifndef SVN_VERSION
   #define SVN_VERSION Q3_VERSION

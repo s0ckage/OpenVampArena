@@ -273,3 +273,29 @@ The Vulkan Cinema profile requests LOD bias -3, normal mapping, specular mapping
 Global reticle edits affect inheriting weapons. Selecting a weapon alone makes no change. Its first edit creates a local override. Returning it to Global removes that override. Dark edge adds an outer rim to an enabled outline. The HUD editor and replay controls fit their labels separately from the gameplay text. Arena screen content uses its own replay and match state.
 
 OVA model offsets are added in the view basis before personal offsets. Compare each model with its QL counterpart at zero user offsets. Railgun emitter RGB follows the existing fire and recharge clock, including modified fire rates. Keep the housing independent. Missile trails fade after impact. Preview lighting uses native companion channels when present and a diffuse-derived fallback otherwise.
+
+## Vulkan light continuity and local weapon detail
+
+Clear sky visibility once at the start of each view. A dynamic lighting pass for a projectile must preserve it for the final scene pass. The lamp selector projects up to 14 candidates and uses the next score for a gradual cutoff under load. Vertex shading measures visibility around each source and sends compact position, radiance and coverage to the fragment stage. Keep the CPU count, shader arrays and solar varying location in sync.
+
+The private HQ generator shares normals at the root, outer ridge and front of both stock rocket fins across UV splits. It keeps the front cap and vents separate. The recipe changes the local cache identity. A replacement weapon with different surfaces keeps its own mesh.
+
+## Local client aliases
+
+The native client expands alias bodies in the existing command buffer. A button alias preserves key identity and event time across waits, including nested aliases. Command and variable names take precedence. Recursion checks track unconsumed bytes across frames. The limits are 256 definitions, 16 nested aliases and 256 expansions per root call.
+
+The local profile stores quoted alias definitions. In the default game, startup additionally reads alias declarations and direct binds to known aliases from the home autoexec.cfg, subject to the existing configuration filter and safe mode. Other scripts still require explicit execution. Use one declaration per line. The alias command lists or queries definitions, unalias removes one and unaliasall clears the table.
+
+The client remembers the previous valid CGAME weapon selection within the current life. The weapon toggle command passes the previous number to CGAME for the usual availability checks. This requires no server, protocol or game module change.
+
+## Player boot effects
+
+Ayumi's l_jet and Slash's l_skatel and l_skater are light effects on transparent quads. The three renderers share one MD3 override rule. Only the body colour pass may reuse a valid blended skin material for these surfaces. Hull, rim and other overlays skip them. The launcher adds their light after compositing the two solid silhouettes and retains the depth buffer. The launcher uses a fixed stretch phase for the jet preview.
+
+## Derived Vulkan relief on older maps
+
+The fallback generator filters luminance in two separable passes with periodic borders before measuring slopes. The normal and height use the same signal. Metal has a lower tilt limit. High-frequency residuals reduce gloss within a small bounded range. The fallback preserves the original packing for each renderer and the unfiltered model path.
+
+During material loading, small opaque JPEG metal floors with dense single-pixel contrast receive a wrapped grain filter on the upload copy. There is no per-frame pass. The original files and separately authored material channels stay intact.
+
+The renderer cache uses revision 4. The Quake Live weapon finish keeps the atlas bevel and limits additional normal perturbation and polish, particularly along shotgun barrels.

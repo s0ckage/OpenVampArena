@@ -375,6 +375,13 @@ def diffuse(assets,key):
     return None
 
 
+def is_boot_glow(key):
+    # Skin files name the additive jet and skate materials independently
+    # of the solid boot mesh. Slash has several colour variants.
+    return (key == 'models/players/ayumi/jettest' or
+            (key.startswith('ql/models/players/slash/') and 'skate' in key.rsplit('/',1)[-1]))
+
+
 class Turntable:
     """Private hidden SDL context. Smooth MD3 vertex normals, UVs and depth testing."""
     def __init__(self,root,ova):
@@ -573,6 +580,7 @@ void main(){
         if self.ids:self.DeleteTextures(len(self.ids),(ct.c_uint*len(self.ids))(*self.ids))
         self.ids=[]
         self.surfaces=[]
+        self.boot_glows=[]
         self.details={}
         self.plasma={}
         self.missing=set()
@@ -606,7 +614,12 @@ void main(){
         textures={}
         for kind,parts in enumerate((body,gun)):
             for key,verts,faces,*section in parts:
-                if kind==0 and style and style[0] in ('fb','dark','light','oqdual'):
+                glow=kind==0 and is_boot_glow(key)
+                if glow and key=='models/players/ayumi/jettest':
+                    # Use the long flame stage at the middle of its stretch cycle.
+                    key='models/players/ayumi/jet/jet2.tga'
+                    verts=[(.5+(u-.5)/2.3,.5+(v-.5)/2.3,*xyz) for u,v,*xyz in verts]
+                if kind==0 and not glow and style and style[0] in ('fb','dark','light','oqdual'):
                     textures[key]=0
                 if key not in textures:
                     tex=diffuse(assets,key)
@@ -635,7 +648,11 @@ void main(){
                             self.TexParameteri(3553,10241,9987)
                     else:self.missing.add(key)
                     textures[key]=ident.value
-                self.surfaces.append((kind,section[0] if section else 0,textures[key],(ct.c_float*(8*len(verts)))(*sum_flat(verts)),(ct.c_uint*len(faces))(*faces)))
+                mesh=(textures[key],(ct.c_float*(8*len(verts)))(*sum_flat(verts)),(ct.c_uint*len(faces))(*faces))
+                if glow:
+                    if textures[key]:self.boot_glows.append(mesh)
+                else:
+                    self.surfaces.append((kind,section[0] if section else 0,*mesh))
 
         # Add the glass only after the plasma core and all opaque parts.
         if self.plasma:self.surfaces.sort(key=lambda s:self.plasma.get(s[2])=='glass')
@@ -774,6 +791,21 @@ void main(){
             # Preserve depth across the torso and weapon passes. Clearing only
             # colour makes the second silhouette belong to the weapon alone.
             self.Clear(0x4000)
+        if self.boot_glows:
+            # Retain scene depth but exclude the transparent sheets from
+            # the outline masks and from the fullbright and two-tone passes.
+            self.Disable(0xB50)
+            self.Enable(3553)
+            self.Enable(3042)
+            self.BlendFunc(1,1)
+            self.Color3f(1,1,1)
+            for tex,points,faces in self.boot_glows:
+                self.BindTexture(3553,tex)
+                self.InterleavedArrays(0x2A2B,0,points)
+                self.DrawElements(4,len(faces),5125,faces)
+            self.Disable(3042)
+            self.Enable(0xB50)
+            under=ImageChops.add(under,capture().convert('RGB'))
         return under.resize(size,Image.Resampling.LANCZOS)
 
 

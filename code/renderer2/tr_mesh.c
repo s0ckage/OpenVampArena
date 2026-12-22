@@ -23,6 +23,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 #include "tr_local.h"
 #include "../renderercommon/skin_lookup.h"
+#include "../renderercommon/ova_player_fx.h"
 #include "../renderercommon/ova_integrated_taunt.h"
 
 static float ProjectRadius( float r, vec3_t location )
@@ -382,7 +383,9 @@ void R_AddMD3Surfaces( trRefEntity_t *ent ) {
 		}
 
 		if ( ent->e.customShader ) {
-			shader = R_GetShaderByHandle( ent->e.customShader );
+			shader = R_PlayerSurfaceOverride( R_GetShaderByHandle( ent->e.customShader ),
+			                                  tr.currentModel->name, surface->name, i, ent->e.customSkin );
+			if ( !shader ) continue;
 		} else if ( ent->e.customSkin > 0 && ent->e.customSkin < tr.numSkins ) {
 			skin_t *skin = R_GetSkinByHandle( ent->e.customSkin );
 			shader = R_MeshSkinShader( skin, i, surface->name, tr.defaultShader );

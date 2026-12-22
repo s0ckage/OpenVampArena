@@ -199,7 +199,23 @@ void CL_CopyCgameSnapshot( const clSnapshot_t *clSnap, const entityState_t *enti
 CL_SetUserCmdValue
 =====================
 */
+static qboolean CL_CanToggleWeapon( void ) {
+	const playerState_t *ps = &cl.snap.ps;
+	return cl.snap.valid && !clc.demoplaying && !(ps->pm_flags & PMF_FOLLOW) &&
+	       (ps->pm_type == PM_NORMAL || ps->pm_type == PM_NOCLIP) &&
+	       cl.weaponSpawnCount == ps->persistant[PERS_SPAWN_COUNT];
+}
+
 static void CL_SetUserCmdValue( int userCmdValue, float sensitivityScale ) {
+	// Track selections accepted by CGAME, including the wheel and autoswitch.
+	// Failed requests for unavailable weapons must leave history intact.
+	if ( !CL_CanToggleWeapon() || userCmdValue <= WP_NONE || userCmdValue >= MAX_WEAPONS ) {
+		cl.previousWeapon = WP_NONE;
+	} else if ( userCmdValue != cl.cgameUserCmdValue &&
+	            cl.cgameUserCmdValue > WP_NONE && cl.cgameUserCmdValue < MAX_WEAPONS ) {
+		cl.previousWeapon = cl.cgameUserCmdValue;
+	}
+	cl.weaponSpawnCount = cl.snap.ps.persistant[PERS_SPAWN_COUNT];
 	cl.cgameUserCmdValue = userCmdValue;
 	cl.cgameSensitivity = sensitivityScale;
 }
@@ -1295,6 +1311,8 @@ void CL_InitCGame( void ) {
 	int					t1, t2;
 	vmInterpret_t		interpret;
 
+	cl.previousWeapon = WP_NONE;
+	cl.weaponSpawnCount = -1;
 	Cbuf_NestedReset();
 
 	t1 = Sys_Milliseconds();
@@ -1377,6 +1395,14 @@ qboolean CL_GameCommand( void ) {
 
 	if ( !cgvm ) {
 		return qfalse;
+	}
+
+	if ( Cmd_Argc() == 2 && !Q_stricmp( Cmd_Argv( 0 ), "weapon" ) &&
+	     !Q_stricmp( Cmd_Argv( 1 ), "toggle" ) ) {
+		if ( !CL_CanToggleWeapon() || cl.previousWeapon == WP_NONE )
+			return qtrue;
+		// Reuse the normal weapon command and all its availability checks.
+		Cmd_TokenizeString( va( "weapon %d", cl.previousWeapon ) );
 	}
 
 	bRes = (qboolean)VM_Call( cgvm, 0, CG_CONSOLE_COMMAND );

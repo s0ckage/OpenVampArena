@@ -498,6 +498,8 @@ void Cbuf_NestedReset( void );
 
 #ifndef DEDICATED
 void Com_FilterOldFile(const char *name,char *text,qboolean nested);
+void Cmd_WriteAliases( fileHandle_t f );
+void Cmd_LoadAliasLines( char *text );
 #endif
 void Cbuf_InsertText( const char *text );
 // Adds command text at the beginning of the buffer, add \n

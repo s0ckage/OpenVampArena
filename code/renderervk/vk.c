@@ -1,5 +1,6 @@
 #include "tr_local.h"
 #include "vk.h"
+#include "vk_lamps.h"
 #include "../renderercommon/ova_fast_sky_color.h"
 #include "../renderercommon/ova_camera_motion.h"
 #include "../renderercommon/ova_dof_optics.h"
@@ -6826,8 +6827,8 @@ static qboolean vk_surface_format_color_depth( VkFormat format, int *r, int *g, 
 void vk_create_post_process_pipeline( int program_index, uint32_t width, uint32_t height )
 {
 	VkPipelineShaderStageCreateInfo shader_stages[2];
-	VkVertexInputBindingDescription lampBinding = { 0, 6 * sizeof(vec4_t), VK_VERTEX_INPUT_RATE_INSTANCE };
-	VkVertexInputAttributeDescription lampAttrs[6];
+	VkVertexInputBindingDescription lampBinding = { 0, VK_SCENE_LAMPS * sizeof(vec4_t), VK_VERTEX_INPUT_RATE_INSTANCE };
+	VkVertexInputAttributeDescription lampAttrs[VK_SCENE_LAMPS];
 	VkPipelineVertexInputStateCreateInfo vertex_input_state;
 	VkPipelineInputAssemblyStateCreateInfo input_assembly_state;
 	VkPipelineRasterizationStateCreateInfo rasterization_state;
@@ -6946,7 +6947,7 @@ void vk_create_post_process_pipeline( int program_index, uint32_t width, uint32_
 	vertex_input_state.pVertexAttributeDescriptions = NULL;
 	if ( program_index == 4 || program_index == 6 ) {
 		unsigned int lamp;
-		for ( lamp = 0; lamp < 6; ++lamp ) {
+		for ( lamp = 0; lamp < VK_SCENE_LAMPS; ++lamp ) {
 			lampAttrs[lamp].location = lamp;
 			lampAttrs[lamp].binding = 0;
 			lampAttrs[lamp].format = VK_FORMAT_R32G32B32A32_SFLOAT;
@@ -6954,7 +6955,7 @@ void vk_create_post_process_pipeline( int program_index, uint32_t width, uint32_
 		}
 		vertex_input_state.vertexBindingDescriptionCount = 1;
 		vertex_input_state.pVertexBindingDescriptions = &lampBinding;
-		vertex_input_state.vertexAttributeDescriptionCount = 6;
+		vertex_input_state.vertexAttributeDescriptionCount = VK_SCENE_LAMPS;
 		vertex_input_state.pVertexAttributeDescriptions = lampAttrs;
 	}
 
@@ -9521,9 +9522,9 @@ static qboolean vk_has_player_model_motion( void ) {
 
 void vk_scene_effects( const void *drawCommand )
 {
-	vec4_t lamps[7] = {{0}};
+	vec4_t lamps[VK_SCENE_LAMPS] = {{0}};
 	VkDeviceSize lampOffset;
-	const unsigned int lampBytes = 6 * sizeof(vec4_t);
+	const unsigned int lampBytes = sizeof(lamps);
 	const viewParms_t *view = &backEnd.viewParms;
 	const uint32_t width = glConfig.vidWidth, height = glConfig.vidHeight;
 	VkDescriptorSet inputs[5] = { vk.color_descriptor, vk.sceneEffects.depthDescriptor,
@@ -9672,39 +9673,8 @@ void vk_scene_effects( const void *drawCommand )
 				effects.sunDirectionXY[0] = side;
 				effects.sunDirectionXY[1] = up;
 			}
-			// Keep the same six full-precision sources during camera motion,
-			// haze and still frames. The seventh defines a soft cutoff.
-			if ( tr.world && (r_flares->integer || r_vkSunRays->integer) ) {
-				float scores[7] = {0};
-				int k, j;
-				for ( k = 0; k < tr.world->lampCount; ++k ) {
-					vec3_t delta;
-					float x, y, z, score, margin, fade, dist;
-					VectorSubtract( tr.world->lamps[k], view->or.origin, delta );
-					z = DotProduct( delta, view->or.axis[0] );
-					if ( z <= 20.f || z >= 1800.f ) continue;
-					x = .5f - .5f * view->projectionMatrix[0] * DotProduct(delta,view->or.axis[1]) / z;
-					y = .5f - .5f * view->projectionMatrix[5] * DotProduct(delta,view->or.axis[2]) / z;
-					margin = .5f - MAX( fabsf(x-.5f), fabsf(y-.5f) );
-					if ( margin <= 0.f ) continue;
-					dist = VectorLength( delta );
-					fade = MIN(1.f,margin*10.f) * MIN(1.f,(z-20.f)/26.f) * MIN(1.f,(1800.f-z)/300.f);
-					score = fade / (dist + 96.f);
-					if ( score <= scores[6] ) continue;
-					for ( j = 6; j > 0 && score > scores[j-1]; --j ) {
-						scores[j] = scores[j-1];
-						memcpy( lamps[j], lamps[j-1], sizeof(vec4_t) );
-					}
-					scores[j] = score;
-					VectorSet( lamps[j], x, y, z );
-					lamps[j][3] = fade;
-				}
-				if ( scores[6] > 0.f ) {
-					for ( j = 0; j < 6; ++j )
-						lamps[j][3] *= MIN(1.f,(scores[j]-scores[6])/(.10f*scores[6]));
-				}
-				if ( scores[0] > 0.f ) effects.focusMotion |= UINT32_C(1) << 31;
-			}
+			if ( (r_flares->integer || r_vkSunRays->integer) && VK_ProjectLamps( view, lamps ) )
+				effects.focusMotion |= UINT32_C(1) << 31;
             if ( r_vkSunRays->integer && r_sunRayStrength->integer ) {
 				effects.atmosphere |= r_sunRayStrength->integer << 16;
 				applied |= VK_POST_SUN_RAYS;

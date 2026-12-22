@@ -233,3 +233,21 @@ Run python tests/ova/test_cinema.py. Compile shader variants from source before 
 Pan and stop at the same distance from a doorway. Check focus, bloom, solar visibility at occluding edges and reticle colour. Inspect glossy floors around hovering pickups, including screen edges. Check first person lighting, low and medium rocket blood opacity and both sides of the barrel seam. Verify the local model preview with generated materials and with diffuse-only assets.
 
 Verify the rail emitter in new and migrated exports. Check fully charged, fired, half charged and ready states with ammunition. Verify the eight model pairs at zero gun offsets and again with a personal offset. Test global and per-weapon reticles, reset, the console scale, long display values, HUD editor and demo controls. Verify the live screen with Cinema disabled. Check a Pure join and map switch with both asset providers. Require matching ova11.pk3 digests for every target and byte-identical startup and packaged UI modules.
+
+## Overkill lighting and rocket launcher
+
+Rebuild the scene shader variants and the Vulkan library together. Run the Cinema test suite. In a private Cinema profile, look along the two rows under the twin skylights on Overkill. Pan from both ends, approach the walls and move a light behind an arch. Check that nearby visible lights remain stable while the occluded lights fade. With dynamic lighting enabled and noclip off, compare a fixed sky patch before firing, during muzzle flash, in flight and after impact. The sky should respond to real occlusion.
+
+Regenerate private weapon data from the local stock archive. Inspect both rocket fins in the light while pitching the camera. Repeat with a custom model to check that it remains selected. Keep caches and test profiles outside the packaged client.
+
+## Client alias checks
+
+Set OVA_TEST_CLIENT to an unpacked test client and run python tests/ova/test_aliases.py with Vulkan and the bundled OpenArena assets available. Run the input timing test with a C compiler. Check a press and release of an alias containing a weapon selection, wait 2 and +attack. Check rapid taps and two keys holding attack together. Releasing one must leave the other active. Check the previous weapon after release, unavailable weapons, respawn and demo playback. Verify the alias list and binds after a restart and that unrelated startup commands stay inert. Build the dedicated target separately to check the client guards.
+
+## Player boot effects
+
+Compile and run tests/ova/boot_glow.c and run python tests/ova/test_cinema.py. Compare Ayumi and local QL Slash from the front, rear and side with black outlines and green player colours. Check the original skin, fullbright and both two-tone settings. Verify the boot silhouettes and additive glow in Vulkan, both OpenGL backends and the desktop preview. Confirm a missing effect texture leaves no solid panel under the boot. The fix ships in the renderer modules and desktop editor. Keep game packages and the network protocol unchanged.
+
+## Legacy floor and sunlight checks
+
+Run python tests/ova/test_relief.py with a C compiler. Compare the metal walkway and stone floor of Campgrounds and the tiled room of Overkill from fixed viewpoints using the Vulkan Cinema profile. Check the shotgun and remaining weapons outdoors on Longest Yard with and without replacement models. Verify cold and warm loads and keep test data outside the release.
