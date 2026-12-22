@@ -128,3 +128,5 @@ The Vulkan muzzle layer blends in a third projection on faces perpendicular to t
 The SDL launcher starts desktop_editor.py as a separate process. Player, name, HUD and weapon editors work without a running game. Read local providers only after selection and validation. A model preview uses local MD3 geometry and neutral lighting. Never distribute the resulting private cache. The editor parses settings as data, checks the original profile again before saving and preserves other binds. Import selects Custom, with a bounded set of graphics values. Escape unwinds settings without leaving the match.
 
 Mouse acceleration style zero uses radial input speed and the QL-compatible curve. Keep command generation and rendering separate. Held movement must survive repeated samples with the same millisecond timestamp. The client input tests cover short command intervals and accelerated input.
+
+The title scene uses Gargoyle with OpenArena and Keel with the local Quake Live provider. Keel uses 80% of the original approach speed, with matching leg and footstep timing. The turn, taunt, impact and player profile are independent of this change.

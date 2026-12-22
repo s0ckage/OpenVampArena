@@ -29,16 +29,21 @@ static void IntroPrepare(void) {
     if(keel)
         UI_PlayerInfo_SetModelForStyle(&introPlayer,"ql-keel/default",1,qfalse);
     else
-        UI_PlayerInfo_SetModelForStyle(&introPlayer,"smarine/default",1,qfalse);
+        UI_PlayerInfo_SetModelForStyle(&introPlayer,"gargoyle/default",1,qfalse);
     if(!introPlayer.legsModel || !introPlayer.headModel || !introPlayer.torsoModel) {
-        UI_PlayerInfo_SetModelForStyle(&introPlayer,"smarine/default",1,qfalse);
+        UI_PlayerInfo_SetModelForStyle(&introPlayer,"gargoyle/default",1,qfalse);
         keel=qfalse;
     }
     introWeapon=keel?WP_SHOTGUN:WP_MACHINEGUN;
     /* A full run cycle has two foot contacts. Skip the off-screen lead-in. */
     {
-        const animation_t *run=&introPlayer.animations[LEGS_RUN];
+        animation_t *run=&introPlayer.animations[LEGS_RUN];
         int i;
+        /* Slow only this scene's Keel stride and contacts, never the taunt. */
+        if(keel) {
+            run->frameLerp=(run->frameLerp*5+2)/4;
+            run->initialLerp=(run->initialLerp*5+2)/4;
+        }
         introStepInterval=(int)Com_Clamp(150,320,run->numFrames*run->frameLerp*.5f);
         introStepIndex=0;
         introNextStep=240;
@@ -47,19 +52,19 @@ static void IntroPrepare(void) {
     }
     introVoice=trap_S_RegisterSound(
         keel && trap_FS_FOpenFile("ova/ql/sound/player/keel/taunt.wav",NULL,FS_READ)>0
-        ? "ova/ql/sound/player/keel/taunt.wav" : "sound/player/smarine/taunt.wav",qfalse);
+        ? "ova/ql/sound/player/keel/taunt.wav" : "sound/player/gargoyle/taunt.wav",qfalse);
     if(introPlayer.ovaTauntTorsoModel) {
         const animation_t *a=&introPlayer.animations[TORSO_OVA_OFFENSIVE];
         if(a->frameLerp>0 && a->numFrames>0)
             clip=(int)Com_Clamp(500,OVA_OFFENSIVE_MAX_MSEC,a->frameLerp*a->numFrames);
     }
-    /* Use the ordinary 320 units/s run with the same projected 64-unit
+    /* Use 256 units/s for Keel and 320 for Gargoyle with the same 64-unit
      * player height used in UI_DrawIntroPlayer. Brake only on the last step. */
     {
         float h=uis.glconfig.vidHeight;
         if(h>uis.glconfig.vidWidth*.5625f)h=uis.glconfig.vidWidth*.5625f;
         h*=OVA_INTRO_SCALE;
-        introRunMs=(int)(1000.0f*(uis.glconfig.vidWidth*.5f/(.084f*h)+1.22f)*64.0f/320.0f)+80;
+        introRunMs=(int)(1000.0f*(uis.glconfig.vidWidth*.5f/(.084f*h)+1.22f)*64.0f/(keel?256.0f:320.0f))+80;
     }
     introHit=INTRO_POSE+clip-190;
     trap_Cvar_VariableStringBuffer("cg_gibs",value,sizeof(value));
