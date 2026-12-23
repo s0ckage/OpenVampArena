@@ -1730,6 +1730,15 @@ static void CG_MapRestart( void ) {
 	cg.readyMask = 0;
 
 	cg.mapRestart = qtrue;
+	// Discard queued warmup medals without flushing the match countdown.
+	cg.rewardStack = 0;
+	cg.rewardTime = -REWARD_TIME;
+	cg.rewardRowActive = qfalse;
+	cg.rewardSoundBufferIn = cg.rewardSoundBufferOut = cg.rewardSoundTime = 0;
+	memset(cg.rewardSoundBuffer, 0, sizeof(cg.rewardSoundBuffer));
+	memset(cg.rewardSound, 0, sizeof(cg.rewardSound));
+	memset(cg.rewardShader, 0, sizeof(cg.rewardShader));
+	memset(cg.reward2RowTimes, 0, sizeof(cg.reward2RowTimes));
     OVA_InitClientRecording();
 
 	CG_StartMusic();

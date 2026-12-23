@@ -232,6 +232,10 @@ typedef struct {
 	qboolean	demorecording;
 	qboolean	automaticDemo;
 	qboolean	demoplaying;
+	// Connection-local controls for sequential .dm playback.
+	qboolean demoMenuHidden, demoMenuPaused;
+	int demoRateQuarters, demoRateRemainder;
+	float demoCursorX, demoCursorY;
 	qboolean	demowaiting;	// don't record until a non-delta message is received
 	qboolean	firstDemoFrameSkipped;
 	fileHandle_t	demofile;
@@ -583,6 +587,8 @@ qboolean CL_LiveReplayCaptureDue( int64_t frameUs );
 void CL_ReplayCaptureFeedback( const char *message );
 void CL_ReplayClose( void );
 qboolean CL_LiveReplayStart( const char *path, int match, int startAt );
+void CL_PodiumQueue( int match, int count, int startAt );
+void CL_PodiumReady( int match, int slot, const char *path );
 void CL_LiveArenaQueue( int match, int count, int highlightStart );
 void CL_LiveArenaReady( int match, int index, const char *path );
 void CL_LiveArenaOffer( void );
@@ -602,6 +608,14 @@ qboolean CL_LiveReplayPending( void );
 int CL_LiveReplayReviewTime( void );
 int CL_LiveReplayTime( void );
 void CL_LiveReplayTitle( void );
+int CL_FilmStyle( void );
+void CL_DrawHighlightDialog( void );
+qboolean CL_HighlightDialog( void );
+void CL_CloseHighlightDialog( void );
+void CL_HighlightMapChange( int at );
+const char *CL_FilmHudValue( const char *key );
+const char *Com_FilmGraphicsKey( int i );
+const char *Cvar_VMName( const vmCvar_t *v );
 qboolean CL_ArenaReplayFrame( void );
 int CL_ArenaReplayCamera( void );
 void CL_ArenaReplayContext( qboolean board );

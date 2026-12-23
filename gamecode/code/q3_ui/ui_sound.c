@@ -113,8 +113,7 @@ static void OVA095_SoundOutputComplete(int status) {
     OVA_SoundPending();
 }
 
-static void OVA_SoundDraw(void) {
-    static const ovaSettingHelp_t help[]={
+static const ovaSettingHelp_t audioHelp[]={
         {20,"Set the volume of the entire game.","s_masterVolume","0 to 1"},
         {21,"Set the volume of gameplay sounds.","s_volume","0 to 1"},
         {43,"Adjust the startup theme independently of in-game music.","s_introVolume","0 to 1"},
@@ -133,6 +132,8 @@ static void OVA_SoundDraw(void) {
         {41,"Use room reflections and environmental audio.","s_alEFX","0 or 1"},
         {34,"Change the pitch of sounds moving past you.","s_doppler",NULL}
     };
+static void OVA_SoundDraw(void) {
+
     char backend[32],part[67],activeDevice[256];const char *device;int at=0,line=0,length;
     const int outputStatus=(int)trap_Cvar_VariableValue("s_ovaOutputStatus");
     const qboolean exclusive=trap_Cvar_VariableValue("s_ovaAudioMode")!=0;
@@ -142,8 +143,9 @@ static void OVA_SoundDraw(void) {
     const float latency=trap_Cvar_VariableValue("s_ovaAudioLatency");
     if(ovaSound.outputPending)OVA095_SoundOutputComplete((int)trap_Cvar_VariableValue("s_ovaOutputStatus"));
     Menu_Draw(&ovaSound.menu);
+    UI_OVADrawResets(&ovaSound.menu);
     OVA_SoundCatalogFooter();
-    UI_OVAMenuSettingHelp(&ovaSound.menu,help,(int)(sizeof(help)/sizeof(help[0])));
+    UI_OVAMenuSettingHelp(&ovaSound.menu,audioHelp,(int)(sizeof(audioHelp)/sizeof(audioHelp[0])));
     if(!ovaSound.page) return;
     trap_Cvar_VariableStringBuffer("s_ovaAudioDevice",activeDevice,sizeof(activeDevice));
     device=ovaSound.output.curvalue!=ovaSound.initialDevice?ovaSound.deviceNames[ovaSound.output.curvalue]:activeDevice;
@@ -308,6 +310,8 @@ void UI_SoundOptionsMenu(void) {
         UI_OVAInitSectionTab(&ovaSound.sections[i],i,2,i?"DEVICE":"MIX",OVA_SoundEvent,30+i);
         Menu_AddItem(&ovaSound.menu,&ovaSound.sections[i]);
     }
+    UI_OVAReadDefaults(&ovaSound.menu,audioHelp,sizeof(audioHelp)/sizeof(audioHelp[0]),20);
+    UI_OVARowDefault(&ovaSound.hitsounds.generic,3);
     OVA_SoundCatalogPage((int)Com_Clamp(0,1,trap_Cvar_VariableValue("ui_ovaAudioSection")));ovaSound.menu.key=OVA_SoundCatalogKey;
     OVA_SoundPending();UI_PushMenu(&ovaSound.menu);
     Menu_SetCursorToItem(&ovaSound.menu,&ovaSound.master);

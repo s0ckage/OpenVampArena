@@ -193,7 +193,7 @@ vmCvar_t cg_ovaArenaDisplays;
 vmCvar_t cg_ovaArenaHighlights;
 static vmCvar_t ovaArenaProtocol;
 static vmCvar_t ovaArenaHistoryProtocol;
-vmCvar_t cg_muzzleFlash;
+vmCvar_t cg_muzzleFlash, cg_weaponLight;
 vmCvar_t cg_fragAnnouncer;
 vmCvar_t	cg_gun_frame;
 vmCvar_t	cg_gun_x;
@@ -299,13 +299,16 @@ vmCvar_t	cg_ratRailBeefy;
 vmCvar_t	cg_ratRailRadius;
 vmCvar_t	cg_ratLg;
 vmCvar_t cg_lightningStyle;
-static vmCvar_t cg_opacityCvars[OVA_OPACITY_COUNT];
-float cg_effectOpacity[OVA_OPACITY_COUNT]={1,1,1,1};
+static vmCvar_t cg_opacityCvars[OVA_OPACITY_COUNT], cg_sizeCvars[OVA_OPACITY_COUNT];
+vmCvar_t cg_railBaseWidth;
+float cg_effectOpacity[OVA_OPACITY_COUNT], cg_effectScale[OVA_OPACITY_COUNT];
 static void CG_UpdateEffectOpacity(void) {
-    static int revisions[OVA_OPACITY_COUNT]={-1,-1,-1,-1};int i;
-    for(i=0;i<OVA_OPACITY_COUNT;i++)if(revisions[i]!=cg_opacityCvars[i].modificationCount) {
-        revisions[i]=cg_opacityCvars[i].modificationCount;
-        cg_effectOpacity[i]=Com_Clamp(0,100,cg_opacityCvars[i].integer)*0.01f;
+    int i;
+    for(i=0;i<OVA_OPACITY_COUNT;i++) {
+        float size=Com_Clamp(0,100,cg_sizeCvars[i].integer)*.02f;
+        float alpha=Com_Clamp(0,100,cg_opacityCvars[i].integer)*.01f;
+        cg_effectScale[i]=size;
+        cg_effectOpacity[i]=size>0?alpha:0;
     }
 }
 
@@ -786,6 +789,14 @@ static cvarTable_t cvarTable[] = { // bk001129
 	{ &cg_ratPlasmaTrailAlpha, "cg_ratPlasmaTrailAlpha", "0.1", CVAR_ARCHIVE},
     { &cg_wallSparkDensity,"cg_wallSparkDensity","2",CVAR_ARCHIVE },
     { &cg_gibQuantity,"cg_gibQuantity","2",CVAR_ARCHIVE },
+    { &cg_weaponLight,"cg_weaponLight","70",CVAR_ARCHIVE },
+    { &cg_railBaseWidth,"r_railCoreWidth","6",0 },
+    { &cg_sizeCvars[0],"cg_explosionSize","50",CVAR_ARCHIVE },
+    { &cg_sizeCvars[1],"cg_railSize","50",CVAR_ARCHIVE },
+    { &cg_sizeCvars[2],"cg_plasmaSize","50",CVAR_ARCHIVE },
+    { &cg_sizeCvars[3],"cg_lightningSize","50",CVAR_ARCHIVE },
+    { &cg_sizeCvars[4],"cg_decalSize","50",CVAR_ARCHIVE },
+    { &cg_opacityCvars[4],"cg_decalOpacity","100",CVAR_ARCHIVE },
     { &cg_opacityCvars[0],"cg_explosionOpacity","50",CVAR_ARCHIVE },
     { &cg_opacityCvars[1],"cg_railOpacity","50",CVAR_ARCHIVE },
     { &cg_opacityCvars[2],"cg_plasmaOpacity","50",CVAR_ARCHIVE },
@@ -3201,6 +3212,7 @@ static void CG_RegisterGraphics( void ) {
 
 	// wall marks
 	cgs.media.bulletMarkShader = trap_R_RegisterShader( "ova/source/marks/bullet" );
+    cgs.media.ovaFadeBulletShader=trap_R_RegisterShader("openvamparena/marks/bulletOpacity");
 	{
         char mode[16];
         trap_Cvar_VariableStringBuffer("ova_assetMode",mode,sizeof(mode));

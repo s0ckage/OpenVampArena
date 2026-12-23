@@ -442,7 +442,7 @@ static void CG_CheckLocalSounds( const playerState_t *ps, const playerState_t *o
 
 	// reward sounds
 	reward = qfalse;
-	if (ps->persistant[PERS_CAPTURES] != ops->persistant[PERS_CAPTURES]) {
+	if (!resetHitCounters && ps->persistant[PERS_CAPTURES] > ops->persistant[PERS_CAPTURES]) {
 		CG_PushReward(cg.replayAudioManaged ? 0 : cgs.media.captureAwardSound, cgs.media.medalCapture, ps->persistant[PERS_CAPTURES]);
 		reward = qtrue;
 		//Com_Printf("capture\n");
@@ -464,7 +464,7 @@ static void CG_CheckLocalSounds( const playerState_t *ps, const playerState_t *o
 	}
 	//KK-OAX We Just Won't Draw The Excellent Stuff if Multikills are Enabled!!!
 	if( !cgs.altExcellent ) {
-	    if (ps->persistant[PERS_EXCELLENT_COUNT] != ops->persistant[PERS_EXCELLENT_COUNT]) {
+	    if (!resetHitCounters && ps->persistant[PERS_EXCELLENT_COUNT] > ops->persistant[PERS_EXCELLENT_COUNT]) {
 #ifdef MISSIONPACK
 		    if (ps->persistant[PERS_EXCELLENT_COUNT] == 1) {
 			    sfx = cgs.media.firstExcellentSound;
@@ -480,9 +480,9 @@ static void CG_CheckLocalSounds( const playerState_t *ps, const playerState_t *o
 		    //Com_Printf("excellent\n");
 	    }
 	}
-	if (ps->persistant[PERS_GAUNTLET_FRAG_COUNT] != ops->persistant[PERS_GAUNTLET_FRAG_COUNT]) {
+	if (!resetHitCounters && ps->persistant[PERS_GAUNTLET_FRAG_COUNT] > ops->persistant[PERS_GAUNTLET_FRAG_COUNT]) {
 #ifdef MISSIONPACK
-		if (ops->persistant[PERS_GAUNTLET_FRAG_COUNT] == 1) {
+		if (ps->persistant[PERS_GAUNTLET_FRAG_COUNT] == 1) {
 			sfx = cgs.media.firstHumiliationSound;
 		} else {
 			sfx = cgs.media.humiliationSound;
@@ -494,23 +494,27 @@ static void CG_CheckLocalSounds( const playerState_t *ps, const playerState_t *o
 		reward = qtrue;
 		//Com_Printf("guantlet frag\n");
 	}
-	if (ps->persistant[PERS_DEFEND_COUNT] != ops->persistant[PERS_DEFEND_COUNT]) {
+	if (!resetHitCounters && ps->persistant[PERS_DEFEND_COUNT] > ops->persistant[PERS_DEFEND_COUNT]) {
 		CG_PushReward(cg.replayAudioManaged ? 0 : cgs.media.defendSound, cgs.media.medalDefend, ps->persistant[PERS_DEFEND_COUNT]);
 		reward = qtrue;
 		//Com_Printf("defend\n");
 	}
-	if (ps->persistant[PERS_ASSIST_COUNT] != ops->persistant[PERS_ASSIST_COUNT]) {
+	if (!resetHitCounters && ps->persistant[PERS_ASSIST_COUNT] > ops->persistant[PERS_ASSIST_COUNT]) {
 		CG_PushReward(cg.replayAudioManaged ? 0 : cgs.media.assistSound, cgs.media.medalAssist, ps->persistant[PERS_ASSIST_COUNT]);
 		reward = qtrue;
 		//Com_Printf("assist\n");
 	}
 	// if any of the player event bits changed
-	if (ps->persistant[PERS_PLAYEREVENTS] != ops->persistant[PERS_PLAYEREVENTS]) {
+	// Event flags toggle in both directions. Do not interpret a spawn/reset
+	// as a second award (especially a warmup gauntlet kill).
+	if (!resetHitCounters && ps->persistant[PERS_SPAWN_COUNT] == ops->persistant[PERS_SPAWN_COUNT] &&
+		ps->persistant[PERS_PLAYEREVENTS] != ops->persistant[PERS_PLAYEREVENTS]) {
 		if ((ps->persistant[PERS_PLAYEREVENTS] & PLAYEREVENT_DENIEDREWARD) !=
 				(ops->persistant[PERS_PLAYEREVENTS] & PLAYEREVENT_DENIEDREWARD)) {
 			trap_S_StartLocalSound( cgs.media.deniedSound, CHAN_ANNOUNCER );
 		}
-		else if ((ps->persistant[PERS_PLAYEREVENTS] & PLAYEREVENT_GAUNTLETREWARD) !=
+		else if (ps->stats[STAT_HEALTH] <= 0 && !cg.replayAudioManaged &&
+				(ps->persistant[PERS_PLAYEREVENTS] & PLAYEREVENT_GAUNTLETREWARD) !=
 				(ops->persistant[PERS_PLAYEREVENTS] & PLAYEREVENT_GAUNTLETREWARD)) {
 			trap_S_StartLocalSound( cgs.media.humiliationSound, CHAN_ANNOUNCER );
 		}

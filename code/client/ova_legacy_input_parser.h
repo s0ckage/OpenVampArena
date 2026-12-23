@@ -143,8 +143,13 @@ static int OVA_FilterInputLine(const char *line,char *out,size_t cap,
         {"cg_drawAttacker",0,1,1},{"cg_drawRewards",0,1,1},{"cg_drawTimer",0,1,1},
         {"cg_simpleItems",0,1,1},{"cg_trueLightning",0,1,0},{"cg_lightningStyle",0,5,1},
         {"cg_drawSpeed",0,1,1},{"cg_speedometer",0,1,1},{"cg_scorePlums",0,1,1},
-        {"cg_autoswitch",0,1,1},{"cg_crosshairHealth",0,1,1},
-        {"cg_crosshairX",-640,640,1},{"cg_crosshairY",-480,480,1}
+        {"cg_autoswitch",0,1,1},{"cg_crosshairScale",.01,16,0},
+        {"cg_crosshairColorRed",0,1,0},{"cg_crosshairColorGreen",0,1,0},{"cg_crosshairColorBlue",0,1,0},
+        {"cg_crosshairDot",0,1,1},{"cg_crosshairOutline",0,1,1},{"cg_crosshairGap",0,32,0},
+        {"cg_crosshairThickness",0,16,0},{"cg_crosshairLength",0,64,0},{"cg_crosshairDotSize",0,32,0},
+        {"cg_crosshairDotAlpha",0,1,0},{"cg_crosshairOutlineAlpha",0,1,0},
+        {"cg_drawCrosshairNames",0,1,1},{"cg_zoomAnim",0,1,1},{"cg_zoomAnimScale",0,8,0},
+        {"cg_brassTime",0,10000,1},{"cg_railTrailTime",0,10000,1}
     };
     char command[64],key[64],value[256],first[64];const char *p,*end;
     size_t i,n;double number;int written;
@@ -191,11 +196,22 @@ static int OVA_FilterInputLine(const char *line,char *out,size_t cap,
             return 1;
         }
         if(!OVA_InputNumber(value,&number))return 0;
+        if(OVA_InputEqual(key,"fov"))strcpy(key,"cg_fov");
+        if(OVA_InputEqual(key,"cg_drawLagometer"))strcpy(key,"cg_lagometer");
+        if(OVA_InputEqual(key,"cl_packetDuplication"))strcpy(key,"cl_packetdup");
+        if(OVA_InputEqual(key,"cg_zoomModeSensitivity"))strcpy(key,"cg_zoomSensitivity");
         if (OVA_InputEqual(key,"cg_bob") && number>=0 && number<=1) {
             /* This renderer has a binary weapon bob control. */
             strcpy(key,"cg_bobGun");
             number = number > 0;
         }
+        if (OVA_InputEqual(key,"cg_crosshairSize")) {
+            strcpy(key,"cg_crosshairScale");
+            number /= 24.0; /* ioq3 virtual pixels relative to the stock 24px reticle */
+            snprintf(value,sizeof(value),"%.7g",number);
+        }
+        if (OVA_InputEqual(key,"cg_drawSpeed")) {strcpy(key,"cg_speedometer"); number=number>0;}
+        if (OVA_InputEqual(key,"cg_zoomToggleMode")) strcpy(key,"cg_zoomToggle");
         if (OVA_InputEqual(key,"cg_lowAmmoWarning")) strcpy(key,"cg_drawAmmoWarning");
         for(i=0;i<sizeof(values)/sizeof(values[0]);i++)if(OVA_InputEqual(key,values[i].name))break;
         if(i==sizeof(values)/sizeof(values[0]) || number<values[i].low || number>values[i].high ||

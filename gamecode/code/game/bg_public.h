@@ -286,6 +286,7 @@ typedef struct {
         qboolean                ovaVanilla;
         qboolean                ovaQlPhysics;
         qboolean                ovaClanArenaLanding;
+        qboolean                ovaArenaSteps;  /* Local to each Pmove, never a network field. */
         int ovaMovementValid,ovaClassicMovement,ovaEdgeMask;
         int ovaCurveBoost, ovaRaceDownhill;
         int ovaTauntRequest;

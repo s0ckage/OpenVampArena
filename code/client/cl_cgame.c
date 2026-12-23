@@ -377,6 +377,10 @@ rescan:
 		CL_ReplayRaceOffer();
 		return qfalse;
 	}
+	if ( !strcmp( cmd, "ova_mapchange" ) ) {
+		if (!clc.demoplaying && Cmd_Argc()==2) CL_HighlightMapChange(atoi(Cmd_Argv(1)));
+		return qfalse;
+	}
 	if ( !strcmp( cmd, "ova_replay_arena" ) ) {
 		CL_LiveArenaOffer();
 		return qfalse;
@@ -622,6 +626,10 @@ static qboolean CL_GetValue( char* value, int valueSize, const char* key ) {
 			!CL_ReplayLiveVoiceFinished() ? "1" : "0", valueSize );
 		return qtrue;
 	}
+	if ( !strcmp( key, "ova.cgame.filmStyle" ) ) {
+		Com_sprintf( value, valueSize, "%i", CL_FilmStyle() );
+		return qtrue;
+	}
 	if ( !strcmp( key, "ova.cgame.liveReplayReviewTime" ) && !replaySyscall ) {
 		Com_sprintf( value, valueSize, "%i", CL_LiveReplayReviewTime() );
 		return qtrue;
@@ -745,6 +753,15 @@ static intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 		return 0;
 	case CG_CVAR_UPDATE:
 		Cvar_Update( VMA(1), trapVM->privateFlag );
+		if (CL_HighlightDialog()) {
+			vmCvar_t *v=VMA(1);
+			const char *value=CL_FilmHudValue(Cvar_VMName(v));
+			if(value) {
+				Q_strncpyz(v->string,value,sizeof(v->string));
+				v->integer=atoi(value);v->value=atof(value);
+				v->modificationCount=-1; /* force refresh on exit */
+			}
+		}
 		return 0;
 	case CG_CVAR_SET:
 		if ( !replaySyscall ) Cvar_SetSafe( VMA(1), VMA(2) );
@@ -754,6 +771,10 @@ static intptr_t CL_CgameSystemCalls( intptr_t *args ) {
 		if ( replaySyscall && !strcmp( VMA(1), "cl_ovaReplayThirdPerson" ) ) {
 			Q_strncpyz( VMA(2), "0", args[3] );
 			return 0;
+		}
+		{
+			const char *hud=CL_FilmHudValue(VMA(1));
+			if(hud) { Q_strncpyz(VMA(2),hud,args[3]); return 0; }
 		}
 		Cvar_VariableStringBufferSafe( VMA(1), VMA(2), args[3], CVAR_PRIVATE );
 		return 0;
@@ -1667,6 +1688,16 @@ void CL_SetCGameTime( void ) {
 
 	// get our current view of time
 	demoFreezed = clc.demoplaying && com_timescale->value == 0.0f;
+	// Change only the local demo clock. Keep fractional milliseconds so
+	// quarter speed works even at high frame rates, without changing timescale.
+	if ( clc.demoplaying && clc.demofile && !com_timedemo->integer && !demoFreezed ) {
+		const int ticks = cls.frametime * clc.demoRateQuarters + clc.demoRateRemainder;
+		if ( clc.demoMenuPaused ) demoFreezed = qtrue;
+		else {
+			cl.serverTimeDelta += ticks / 4 - cls.frametime;
+			clc.demoRateRemainder = ticks % 4;
+		}
+	}
 	if ( demoFreezed ) {
 		// \timescale 0 is used to lock a demo in place for single frame advances
 		cl.serverTimeDelta -= cls.frametime;

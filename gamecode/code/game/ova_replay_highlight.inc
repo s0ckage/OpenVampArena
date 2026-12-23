@@ -177,6 +177,39 @@ static int OVA_HighlightFirstTime( void ) {
 	return G_IsElimGT() ? MAX( level.startTime, level.roundStartTime ) : level.startTime;
 }
 
+/* Lower tier, verified against the actual obituary by the decoder. Keep
+ * strict specialty gates and never displace a qualified combat highlight. */
+static void OVA_ConsiderFinish(gentity_t *target,gentity_t *attacker,int mod,int damage) {
+    int start,score,travel;
+    vec3_t eye,forward,bearing;
+    trace_t trace;
+    float facing;
+    if (!target->client || target==attacker || damage<target->health || target->health<=0 ||
+        target->client->ps.pm_type!=PM_NORMAL || mod<1 || mod>11 ||
+        !OVA_HighlightCombat(attacker) || OnSameTeam(target,attacker)) return;
+    start=MAX(OVA_HighlightFirstTime(),level.time-3300);
+    if (level.time-start<600 || target->client->pers.connected!=CON_CONNECTED ||
+        level.time-target->client->respawnTime<750 || level.time-target->client->lastTeleportTime<180) return;
+    travel=OVA_ObservedHighlightSpeed(target->client);
+    /* Exclude AFK targets and out-of-frame splash cleanups from the reserves. */
+    if (travel<40 || (travel<110 && OVA_ObservedHighlightSpeed(attacker->client)<150)) return;
+    VectorCopy(attacker->client->ps.origin,eye);
+    eye[2]+=attacker->client->ps.viewheight;
+    AngleVectors(attacker->client->ps.viewangles,forward,NULL,NULL);
+    VectorSubtract(target->r.currentOrigin,eye,bearing);
+    VectorNormalize(bearing);
+    facing=DotProduct(bearing,forward);
+    if (facing<.72f) return;
+    trap_Trace(&trace,eye,vec3_origin,vec3_origin,target->r.currentOrigin,attacker->s.number,MASK_SOLID);
+    if (trace.startsolid || trace.fraction<1.f) return;
+    score=8+(int)(36*(facing-.72f))+MIN(22,target->health/4)+MIN(22,travel/16)
+        +MIN(18,(int)VectorLength(attacker->client->ps.velocity)/22)
+        +MIN(15,(int)Distance(target->r.currentOrigin,attacker->r.currentOrigin)/80);
+    if(target->r.svFlags & SVF_BOT) score=MAX(1,score/3);
+    trap_SetConfigstring(CS_OVA_REPLAY_HIGHLIGHT,va("%i %i %i %i %i %i %i 1 %i",
+        OVA_HIGHLIGHT_FINISH,attacker->s.number,target->s.number,start,level.time,level.time+2100,score,mod));
+}
+
 static qboolean OVA_HighlightEligible( gentity_t *target, gentity_t *attacker,
 		const gentity_t *source, int mod ) {
 	if ( (!OVA_HighlightDirectMod( mod ) && mod != MOD_ROCKET_SPLASH) ||

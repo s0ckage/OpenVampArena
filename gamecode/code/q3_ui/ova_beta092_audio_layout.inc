@@ -27,6 +27,7 @@ static void OVA_SoundCatalogPage(int page) {
     UI_OVAScrollConfigure(&ovaSound.menu,rows,count,174,ovaSound.page?304:394,26);
 }
 static sfxHandle_t OVA_SoundCatalogKey(int key) {
+    if(!ovaSound.outputPending && UI_OVAResetKey(&ovaSound.menu,key))return menu_move_sound;
     return Menu_DefaultKey(&ovaSound.menu,key);
 }
 static void OVA_SoundCatalogFooter(void) { /* position is drawn by shared viewport */ }

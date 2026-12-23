@@ -827,7 +827,7 @@ models/ova/hq/railgun_cyan_emitter
 {
     {
         clampmap models/ova/hq/railgun_baked.tga
-        rgbGen identity
+        rgbGen entity
     }
 }
 

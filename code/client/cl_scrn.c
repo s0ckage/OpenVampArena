@@ -638,7 +638,8 @@ static void SCR_DrawScreenField( stereoFrame_t stereoFrame ) {
 		VM_Call( uivm, 1, UI_REFRESH, cls.realtime );
 	}
 
-	if ( CL_ReplayActive() ) CL_ReplayDraw();
+	if ( CL_ReplayActive() || (clc.demoplaying && clc.demofile) ) CL_ReplayDraw();
+	else CL_DrawHighlightDialog();
 
 	// console draws next
 	Con_DrawConsole ();

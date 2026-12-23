@@ -57,7 +57,7 @@ static const gfxOption_t gfxOptions[] = {
     { "r_vkSSAO", GFX_VK, "0", "1", "1" },
     { "r_vkSunRays", GFX_VK, "0", "1", "1" },
     { "r_depthOfFieldStrength", GFX_VK|GFX_GL2, "12", "19", "32" },
-    { "r_dofFocusDistance", GFX_VK|GFX_GL2, "960", "660", "768" },
+    { "r_dofFocusDistance", GFX_VK|GFX_GL2, "960", "660", "704" },
     { "r_dofTransitionDistance", GFX_VK|GFX_GL2, "1150", "920", "960" },
     { "r_screenSpaceReflectionStrength", GFX_VK|GFX_GL2, "32", "42", "76" },
     { "r_ssaoStrength", GFX_VK|GFX_GL2, "25", "25", "42" },

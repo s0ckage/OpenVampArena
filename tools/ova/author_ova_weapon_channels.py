@@ -20,7 +20,7 @@ EDGE_MASTER_TEXELS = 7
 EDGE_FACE_DOT_MAX = np.cos(np.deg2rad(26))
 EDGE_FACE_DOT_MIN = np.cos(np.deg2rad(140))
 EDGE_VERTEX_DOT_MAX = np.cos(np.deg2rad(14))
-EDGE_ANGLE_LIMIT = np.deg2rad(30)
+EDGE_ANGLE_LIMIT = np.deg2rad(14)
 EDGE_PROFILE_POSITIONS = (0.0, 0.23, 0.50, 0.77, 1.0)
 EDGE_PROFILE_STRENGTHS = (1.0, 0.86, 0.54, 0.15, 0.0)
 
@@ -235,7 +235,10 @@ def soften_edge_normals(normals, position, uv, xyz, tangent, bitangent, edges, s
             continue
         weight = np.interp(distance[active] / width, EDGE_PROFILE_POSITIONS, EDGE_PROFILE_STRENGTHS)
         angle = EDGE_ANGLE_LIMIT * np.tanh(np.arctan(magnitude) / EDGE_ANGLE_LIMIT)
-        weight *= np.tan(angle)
+        # Prevent one-texel normal spikes on the undersampled rails.
+        # A bevel narrower than one runtime pixel is covered by geometry.
+        footprint = width * uv_altitude * size / (world_altitude * 2)
+        weight *= np.tan(angle) * np.clip((footprint - .8) / 1.6, 0, 1)
         better = weight > strength[active]
         winners = np.flatnonzero(active)[better]
         strength[winners] = weight[better]

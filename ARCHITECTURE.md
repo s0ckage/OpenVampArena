@@ -264,7 +264,7 @@ The desktop preview uses an isolated SDL context and a GLSL 1.20 lighting pass w
 
 ## Cinema and material controls
 
-Keep the positional Custom slots stable. The empty map greyscale entry reserves its old index. Named profiles leave manual greyscale unchanged. Cinema uses a 768 unit focus distance, a 960 unit transition and strength 32. Its screen reflection strength is 76. Normal keeps the scene in focus. Screen reflections depend on visible ray hits. Material response and weapon highlights can remain visible even when no reflected object is on screen.
+Keep the positional Custom slots stable. The empty map greyscale entry reserves its old index. Named profiles leave manual greyscale unchanged. Cinema uses a 704 unit focus distance, a 960 unit transition and strength 32. Its screen reflection strength is 76. Normal keeps the scene in focus. Screen reflections depend on visible ray hits. Material response and weapon highlights can remain visible even when no reflected object is on screen.
 
 The Vulkan HUD must resolve a fresh texture binding when switching from the scene to a solid drawing primitive. First person model parts share a camera light sample. Keep the analytic shoulder normals continuous across the barrel seam when regenerating local weapon caches. Gameplay and view offsets remain independent.
 
@@ -299,3 +299,131 @@ The fallback generator filters luminance in two separable passes with periodic b
 During material loading, small opaque JPEG metal floors with dense single-pixel contrast receive a wrapped grain filter on the upload copy. There is no per-frame pass. The original files and separately authored material channels stay intact.
 
 The renderer cache uses revision 4. The Quake Live weapon finish keeps the atlas bevel and limits additional normal perturbation and polish, particularly along shotgun barrels.
+
+## 1.0.0 Windows test
+
+The Vulkan Cinema preset requests PBR, normal and specular inputs and model
+LOD bias -3. The PBR path supplies its own reflectance. The standalone specular
+pass need not report active at the same time. The owner-authored mesh pipeline
+runs align_ova_weapon_normals.py on the detail levels, followed by the finish
+bake and author_ova_weapon_channels.py. The emitter stays below the plasma
+cover. The gauntlet uses a camera-space grip correction of (6, 2, -5.25)
+before applying user offsets, only for its own first-person model. The QL
+variant uses (3.5, 0, 0.5) in this client. Both leave contact traces alone.
+
+Cinema uses a 704 unit focus distance. The Vulkan scene pass projects up to 28
+lamp candidates and allocates up to 14 visible lights after the visibility test.
+Depth and edge coverage soften the glow. This is a bounded approximation.
+The cg_weaponLight control scales projectile and muzzle illumination from 0 to
+100, with a default of 70. The renderer dynamic light switch remains the master.
+
+Local weapon preparation merges normals on matching planar UV cuts, preserves
+the radial normal field and separates vents and end caps. The stock rocket fin
+joins the barrel on a shared field. The launcher omits the QL shotgun laser
+from turntable views. In-game firing and the stock laser remain independent.
+Rebuild the local material cache on recipe changes. Never ship its contents.
+
+In the desktop and in-game player editors the model control opens a grid of
+installed main portraits for the current role. Selecting a tile closes the
+grid. Skin controls and arrow navigation remain separate. Desktop server
+headings reverse the sort direction and compare population and ping numerically.
+The offline Cvar Guide uses a static index of built-in names and short help.
+Names defined later by scripts, servers or mods are outside the index.
+
+The weapon table reports saved assignments for the eight supported slots.
+Selection and edits update the preview until Save commits the changes.
+The Effects editor and game share cg_plasmaSize, cg_explosionSize, cg_railSize,
+cg_lightningSize and cg_decalSize with their Opacity partners. Size 50 is
+native. Zero on either axis suppresses the corresponding visual. Damage traces,
+projectile simulation and independently enabled effects remain separate.
+Keep LG and plasma contact rules. Round cleanup and warmup or Race expiry
+remain automatic. Desktop previews use representative sprites from local data.
+
+A local shot changes one arena display. Its selected page survives ordinary
+frames until another hit or a map reset. No network event is added. Replay
+availability still depends on the game and renderer. Isolate the highlight
+target from the main view when resolving multisampled tile contents.
+
+GAME and CGAME set pmove_t.ovaArenaSteps for official Elimination (Vamp and
+Classic). A small downward velocity alone must not suppress a verified step
+onto a ledge. Require actual collision and support. Walking off into free fall
+does not grant an extra jump. Preserve tangential motion on ramps. Race and
+custom physics keep the previous path. The field is local to movement and
+is absent from the wire format. Keep both VMs together for online testing.
+
+## Local podium and desktop preview
+
+GAME reports combat candidates. The server clips to one life and round and
+keeps the best verified range plus two distinct alternatives. A finish (19)
+has a separate score below 100. It requires movement, an unobstructed target
+and the recorded obituary. Round end (18) is never a podium substitute.
+Independent fights can share a tick. No filler is generated for missing ranks.
+The two additional clips reuse the existing arena transfer ranges. A top3
+offer uses participant tickets and cl_ovaLiveHighlights independently of the
+map display toggle. An earlier server can still offer its single highlight.
+Playback is third, second, first. Only completed clips become export choices.
+
+The native Windows dialog shares the UI button edge treatment. The cgame reticle path
+reads the film style only during preview and isolated rendering. A separate
+local process consumes an explicit selection, renders through an isolated home,
+and writes each MP4 to videos/Highlights under the game profile. The original
+client never records its console or transient menu overlays into that process.
+A new map or match can dismiss the dialog without cancelling an active worker.
+Current HUD and reticle preview uses the local scene. The export renderer
+applies the selected graphics profile. Renderer availability and local map data
+are still required. No clips or settings are sent to an external service.
+
+Desktop asset loading and sound decoding are asynchronous. Only the Tk thread
+updates controls. Editor wrappers receive application icons on creation and
+mapping, including transient portrait selectors. Cvar help stores the English
+description and optional German translation on separate lines. Both are searchable.
+
+### Personal settings and launcher navigation
+
+My profiles stores renderer-specific snapshots in graphics/{VK,GL1,GL2}.
+Loading previews a snapshot. Applying it writes the Custom slot using the
+engine table order and signature. Keep the editor tables in sync with the
+renderer options. The HUD editor keeps its file chooser in the File menu.
+Named profile selection and deletion are separate from Load and Save.
+
+Input owns named scripts and chat binds. The editor queues changes until
+Input is saved. launcher-binds.json associates names, definitions and the
+previous binding. Switching off a binding only restores the previous action
+when the managed action is still present. The editor checks obvious errors
+and warns about unknowns without executing user commands. Weapon CFG uses
+the engine's per-weapon allowlist. Cvar help and hover hints use cvars.json.
+
+The launcher import filters CFG commands and leaves graphics profiles in
+place. Direct console exec keeps native semantics. exportuserconfig writes
+binds, aliases and portable archived values to a new CFG. Treat scripts
+in an export as user data and review them before sharing.
+
+For the Windows highlight dialog the cgame reads preview HUD values through
+the VM interface. The preview and the export use their own crosshair selection.
+The dialog does not persist preview edits in the playing profile. Planned
+map votes send an absolute change time. The final three seconds of a known
+deadline are shown while Save is still available. Forced transitions may
+provide no warning. Only a compatible game and server send the vote deadline.
+
+The launcher passes the resolved language to the editor and updater. The
+offline guide stores the English line followed by DE, FR, IT and ES lines.
+Display and hover select one line. Search accepts all languages. The editor
+keeps the original command strings, file names and HUD keys across languages.
+Older help text includes local machine translations prepared using OPUS-MT.
+No translation model, online translator or new runtime dependency is required.
+
+## Windows display and local assets
+
+The launcher keeps the user's chosen resolution and refresh. At native resolution the client preserves desktop timing when refresh is automatic or matches the active display. A failed mode request goes to the existing windowed recovery path. The engine does not write a replacement preference.
+
+The renderer file callback treats the 2019 pack 13 aggregate shader as a compatibility case. For that exact filename and length the temporary renderer buffer drops conflicting definitions for core effects, ammo and the flag material. Package bytes, search rules and other callers are unchanged. All three renderers omit the QL shotgun laser mesh before applying skins or outlines. Local weapon preparation v10 changes barrel normals, the plasma rim and surface response. Source assets stay local.
+
+Vulkan samples the sky around the sun separately for broad scattering and the small lens source. Directional coverage is shared across the view. Thin occluders can block the lens without switching off all scattering. Plasma projectiles carry cyan dynamic light under the weapon light control.
+
+Update startup reports recovery failures separately from ordinary background check failures. Update checks ignore out-of-range version components before integer conversion.
+
+The Win32 backend restores display settings only after its own successful mode change. Vulkan material usage includes bound reflectivity textures in PBR passes. Dynamic world normals are scene dependent. Rocket impact light loses intensity over its lifetime while keeping a broad footprint.
+
+Standard network demos use a client-side control bar independent of the game HUD. The replay controls keep local time and speed state separate from normal play. The settings UI reads row defaults when opening a menu and routes reset actions through the row callback. The highlight selection buffer has a compile-time capacity check.
+
+The match selector retains 24 bounded candidate records and their archive ranges. At intermission it evaluates both lower podium positions together. Distinct eligible cuts take priority over an overlapping exchange. Scores determine order, with player and action variety as tie breakers. This adds no per-frame video buffers.

@@ -251,3 +251,73 @@ Compile and run tests/ova/boot_glow.c and run python tests/ova/test_cinema.py. C
 ## Legacy floor and sunlight checks
 
 Run python tests/ova/test_relief.py with a C compiler. Compare the metal walkway and stone floor of Campgrounds and the tiled room of Overkill from fixed viewpoints using the Vulkan Cinema profile. Check the shotgun and remaining weapons outdoors on Longest Yard with and without replacement models. Verify cold and warm loads and keep test data outside the release.
+
+## Windows desktop candidate 1.0.0
+
+Keep the unsigned test tree separate from production, release metadata and
+installed profiles. Ship the offline cvars.json alongside desktop_editor.py.
+Use a clean test profile to verify the guide, portrait grids, server heading
+sort direction and numeric latency. Exercise Cinema on Overkill while changing
+pitch and firing. On Campgrounds check both sides of the weapons and repeat
+hits on a single board. Verify cache rebuild and reuse against local assets.
+Exclude all generated imports, user profiles and captures from releases.
+Use single-digit patch numbers. Increment the minor when the patch rolls
+from 9 to 0. Do not reuse any earlier release identifier.
+
+Run tests/ova/test_client_100.py and the GAME and CGAME edge_input_parity.py
+fixtures. Validate zero-size and zero-opacity effects, round and timed cleanup,
+highlight tiles with MSAA and the new weapon materials. Review the asset
+provenance catalog before publication. Update qagame and cgame together on
+the matching deployment. An offline test build never authorizes a server update.
+
+### Local 1.0.0 verification
+
+Run tests/ova/test_highlight_podium.py with a C compiler on PATH. Use matching
+dedicated server, cgame, qagame and client on a private test server. Verify
+three unrelated player frags, zero valid clips, dropped transfers, the
+first round reset, and a warmup transition during MP4 export. Check both
+config and custom reticles. Windows export needs the staged Python runtime,
+highlight_export.py and the engine's FFmpeg recording tools. Keep editor.ico
+in runtime. Recheck updated pure package checksums before a rollout.
+
+Create original model variants with tools/ova/refine_ova_panels.py using
+media/ova-weapon-models/panel-source and a separate output directory. Bake
+material channels from these new meshes. Run tools/ova/author_liz_gauntlet.py
+with the pristine player package (ova02.pk3), the original detail package
+(ova12.pk3) and a separate output directory. Merge the five generated entries
+into the player detail bundle before approval. Compare all poses and hashes.
+Do not reapply the transforms to already generated meshes. Reconcile the
+asset catalog before any official release.
+
+### Profile and script checks
+
+Stage the editor and its matching guide together. Keep user snapshots and
+launcher-binds.json outside distributed data. With an isolated home, save,
+load and delete a named HUD and renderer snapshot. Verify the other
+renderers and reticle survive. Exercise a paired alias, a vstr and a chat
+binding, then reassign the key manually before disabling the entry. Check
+that a cancelled edit keeps its draft. Test the launcher CFG import with
+nested files and a graphics override. Compare the resulting active preset
+and inspect a new exportuserconfig file before and after a restart.
+
+Run tools/ova/launcher/test_named_settings.py. Test Save MP4 with a named
+HUD and a custom sight, then change maps during encoding. Check both the
+original play HUD and the exported frame. Verify Continue and match start
+restore player control. Keep the UI and client on the shared button plate.
+
+Test English, German, French, Italian, Spanish and system language selection.
+Stage matching editor, guide and update helper versions. Verify translated
+header widths, script bindings and profile actions in an isolated home.
+Check localized prompts using fixture data without starting a real update.
+
+## Windows desktop regression checks
+
+Run tests/ova/test_display_modes.py with a C compiler and tests/ova/test_cinema.py. The display test uses fake driver calls and does not switch the monitor. Check automatic native timing, fractional refresh and rejection of unavailable requests. Keep hardware testing on an appropriate test display separate.
+
+Build the engine and all three renderer DLLs as a matched set. Verify the shader build and exercise Cinema in an isolated profile with locally prepared assets. Inspect a thin roof bar on Campgrounds, the QL shotgun from both sides, rail seams, plasma window and projectile illumination. With 2019 pack 13 mounted verify the console, ammo and beam materials and check for missing image diagnostics. Leave local imports and test profiles outside distribution artifacts.
+
+Build UI and cgame together with the current game module. Check Effects reset by mouse and Delete, demo menu visibility with cg_draw2D 0, pause, speed, hide and resume. Check rocket impacts and the highlight ranking tests. Run tools/ova/launcher/test_update_client.py before staging launcher changes.
+
+## 1.0.0 release pairing
+
+Compare the shipped UI byte for byte with vm/ui.qvm in ova11.pk3, including the standalone startup copy. Check the three module hashes, asset catalog and five generated Liz entries on both platforms. Install matching server and client content together. With test_highlight_podium.py exercise the overlapping middle candidate and two independent cuts. Test upgrading from 0.9.9.9 with a personal profile present.

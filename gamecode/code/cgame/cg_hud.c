@@ -319,6 +319,14 @@ static void Hud_Save(void) {
     trap_SendConsoleCommand("writeconfig q3config.cfg\n");
 }
 
+/* Only the VM sees the film overlay. Reload the live layout when the
+ * preview ends, without changing the editor slot or writing any cvars. */
+void CG_HudFilmLayout(void) {
+    Hud_LoadOrder();
+    Hud_Load(cgs.gametype == GT_RACE,hudLayout,&hudHealth);
+    Hud_ProjectLayout(hudLayout);
+}
+
 void CG_HudInit(void) {
     char slot[16];
     int i;

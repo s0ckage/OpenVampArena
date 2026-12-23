@@ -4026,6 +4026,13 @@ qboolean CheckNextmapVote( void ) {
 		return qtrue;
 	}
 
+    if (level.ovaNextMapPick) {
+        if (level.time < level.ovaNextMapAt) return qfalse;
+        mapPick = level.ovaNextMapPick - 1;
+        level.ovaNextMapPick = 0;
+        level.nextMapVoteTime = level.time;
+        goto changeMap;
+    }
 	if (level.nextMapVoteExecuted && level.time > level.nextMapVoteTime + 1000) {
 		// vote somehow failed to execute, exit level normally
 		Com_Printf("Nextmapvote failed to execute\n");
@@ -4082,6 +4089,14 @@ qboolean CheckNextmapVote( void ) {
 			j++;
 		}
 	}
+    if ((G_IsElimGT() || g_gametype.integer == GT_FFA) && allowedMap(level.nextmapVoteMaps[mapPick])) {
+        /* Freeze the result, including a random tie break, for the final seconds. */
+        level.ovaNextMapPick = mapPick + 1;
+        level.ovaNextMapAt = level.time + 3000;
+        trap_SendServerCommand(-1, va("ova_mapchange %i", level.ovaNextMapAt));
+        return qfalse;
+    }
+changeMap:
 	map = level.nextmapVoteMaps[mapPick];
 
 	// special case for map changes, we want to reset the nextmap setting
@@ -6931,7 +6946,7 @@ void G_RunFrame( int levelTime ) {
 			level.time - level.intermissiontime < OVA_MATCH_REVIEW_MS - OVA_MATCH_INTRO_MS + level.ovaReplayReviewDelay) {
 			phase = OVA_REPLAY_REVIEW;
 		}
-		level.ovaReplayReviewDelay = Com_Clamp( 0, OVA_HIGHLIGHT_LIVE_LEAD_MAX + OVA_HIGHLIGHT_MAX_MSEC,
+		level.ovaReplayReviewDelay = Com_Clamp( 0, OVA_PODIUM_LIMIT_MS,
 			trap_OVA_ReplayState( phase, ovaArchiveMatch, g_gametype.integer, level.roundNumber, level.roundNumberStarted ) );
 	}
 }

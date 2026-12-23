@@ -852,6 +852,7 @@ void G_ExecutePendingVote(void) {
     gentity_t *player;
 
     level.voteExecuteTime = 0;
+    level.ovaMapNoticeAt = 0;
     if (team == TEAM_FREE) {
         if(!Q_stricmp(level.voteString,"normalwarmup")) {
             if(g_allowVote.integer && allowedVote("normalwarmup"))OVA_NormalWarmupVote();
@@ -885,6 +886,14 @@ void G_ExecutePendingVote(void) {
 }
 
 void CheckVote( void ) {
+    /* A vote may have passed while the final review owned the screen. Start
+       the notice when the vote is actually free to run. */
+    if (level.voteExecuteTime && !level.ovaMapNoticeAt && !OVA_FinalReviewPending() &&
+        (G_IsElimGT() || g_gametype.integer == GT_FFA) && G_IsMapVote()) {
+        level.ovaMapNoticeAt = level.time + 3000;
+        level.voteExecuteTime = level.realtime + 3000;
+        trap_SendServerCommand(-1, va("ova_mapchange %i", level.ovaMapNoticeAt));
+    }
 	if ( level.voteExecuteTime && level.voteExecuteTime < level.realtime && !OVA_FinalReviewPending() ) {
         G_ExecutePendingVote();
 	}
@@ -959,6 +968,7 @@ void CheckVote( void ) {
 static void G_ClearVote( void ) {
     level.voteTime = 0;
     level.voteExecuteTime = 0;
+    level.ovaMapNoticeAt = 0;
     level.voteString[0] = 0;
     level.voteDisplayString[0] = 0;
     level.voteKickClient = -1;

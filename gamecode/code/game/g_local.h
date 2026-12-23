@@ -657,6 +657,7 @@ struct gclient_s {
 
 	// timers
 	int			respawnTime;		// can respawn when time > this, force after g_forcerespwan
+	qboolean	ovaSpawnKillBox; // Suppress only the spawn overlap award.
 	int			spawnRetryTime;	// waiting for an unoccupied spawn volume
 	int			inactivityTime;		// kick players when time > this
 	qboolean	inactivityWarning;	// qtrue if the five seoond warning has been given
@@ -1024,6 +1025,7 @@ typedef struct {
     int		nextMapVoteManual;
     int		nextMapVoteTime;
     int		nextMapVoteExecuted;
+    int         ovaMapNoticeAt, ovaNextMapAt, ovaNextMapPick;
     int		nextMapVoteClients;
     int		nextmapVotes[NEXTMAPVOTE_NUM_MAPS];
     char	nextmapVoteMaps[NEXTMAPVOTE_NUM_MAPS][MAX_MAPNAME];

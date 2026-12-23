@@ -41,7 +41,7 @@
 #endif
 
 #define MAX_OSPATH 1024
-#define VERSION "0.9.9.9"
+#define VERSION "1.0.0"
 typedef int qboolean;
 enum { qfalse, qtrue };
 #define Q_stricmp strcasecmp
@@ -775,7 +775,7 @@ typedef struct {
     SDL_Rect box;
     int w,h;
 } headerArt_t;
-static headerArt_t wordmark={.box={20,39,188,28}};
+static headerArt_t wordmark={.box={20,36,222,33}};
 static headerArt_t rocket={.box={LAUNCHER_WIDTH-527,0,527,214}};
 
 static void loadHeader(headerArt_t *art,const char *base,const char *name) {
@@ -838,7 +838,7 @@ static void drawHeader(headerArt_t *art) {
 }
 
 enum { SELECT_OA,SELECT_QL,SELECT_VK,SELECT_GL2,SELECT_GL1,
-    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_BALANCED,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,EDIT_PLAYER,EDIT_HUD,EDIT_WEAPONS,EDIT_AIM,EDIT_PREVIEW,EDIT_INPUT,EDIT_EXPORT,EDIT_RESTORE,EDIT_CONFIG,EDIT_AUTOEXEC,EDIT_DEMOS,EDIT_SYMBOLS,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,RUN_SEARCH,CLEAR_SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
+    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_BALANCED,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,EDIT_PLAYER,EDIT_HUD,EDIT_WEAPONS,EDIT_AIM,EDIT_EFFECTS,EDIT_GUIDE,EDIT_PREVIEW,EDIT_GRAPHICS,EDIT_INPUT,EDIT_EXPORT,EDIT_RESTORE,EDIT_CONFIG,EDIT_AUTOEXEC,EDIT_DEMOS,EDIT_SYMBOLS,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,HEAD_NAME,HEAD_MAP,HEAD_MODE,HEAD_PLAYERS,HEAD_PING,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,RUN_SEARCH,CLEAR_SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
     NAME_COLOR_0, NAME_COLOR_9=NAME_COLOR_0+9, NAME_RGB, NAME_FACE, NAME_SHADE, NAME_BACKGROUND,
     NAME_CLEAR_BG, NAME_CLEAR_STYLE, NAME_STEADY, NAME_FLASH_B=NAME_STEADY+4, CONTROL_COUNT };
 static const SDL_Rect boxes[CONTROL_COUNT]={
@@ -855,9 +855,12 @@ static const SDL_Rect boxes[CONTROL_COUNT]={
     [EDIT_RESTORE]={790,107,84,33},
     [EDIT_CONFIG]={879,107,58,33},
     [EDIT_AUTOEXEC]={942,107,98,33},
-    [EDIT_PREVIEW]={37,433,143,33}, [IMPORT_QL_CONFIG]={184,433,166,33}, [BROWSE_QL_CONFIG]={354,433,37,33},
+    [EDIT_GUIDE]={652,36,125,34},
+    [EDIT_GRAPHICS]={272,262,119,26}, [EDIT_PREVIEW]={37,433,143,33}, [IMPORT_QL_CONFIG]={184,433,166,33}, [BROWSE_QL_CONFIG]={354,433,37,33},
     [EDIT_PLAYER]={37,495,175,33}, [EDIT_WEAPONS]={216,495,175,33},
-    [EDIT_HUD]={37,532,175,33}, [EDIT_AIM]={216,532,175,33},
+    [EDIT_HUD]={37,532,116,33}, [EDIT_AIM]={156,532,116,33}, [EDIT_EFFECTS]={275,532,116,33},
+    [HEAD_NAME]={437,212,245,32}, [HEAD_MAP]={682,212,111,32}, [HEAD_MODE]={793,212,92,32},
+    [HEAD_PLAYERS]={885,212,79,32}, [HEAD_PING]={964,212,59,32},
     [OPEN_CONFIG]={368,107,116,33},[OPEN_SITE]={489,107,104,33},[UPDATE_CLIENT]={910,648,130,33},
     [PLAY]={37,PRIMARY_ACTION_Y,354,40},
     [TAB_HOME]={20,107,76,33}, [TAB_NAME]={101,107,108,33}, [TAB_BROWSER]={214,107,72,33},
@@ -1264,7 +1267,38 @@ static void folderButton(int id,int enabled,int focus) {
 
 typedef enum { SETUP_DONE, SETUP_ASSETS, SETUP_CONFIG, SETUP_IMPORTING, SETUP_NAME } setupStep_t;
 
+static const char *serverMapLabel(const char *map,char *label,size_t capacity) {
+    size_t n=strlen(map);
+    if(strncmp(map,"ova_gen_",8)||n<=14)return map;
+    snprintf(label,capacity,"Race #%s",map+n-6);
+    return label;
+}
+
+static int orderServers(const OvaServerStatus *a,const OvaServerStatus *b,int column,int reverse) {
+    int result=0;
+    char left[32],right[32];
+    if(column!=HEAD_NAME) {
+        int unknownA=a->state!=OVA_SERVER_ONLINE,unknownB=b->state!=OVA_SERVER_ONLINE;
+        if(unknownA||unknownB)return unknownA-unknownB;
+    }
+    switch(column) {
+        case HEAD_NAME:result=SDL_strcasecmp(a->hostname,b->hostname);break;
+        case HEAD_MAP:result=SDL_strcasecmp(serverMapLabel(a->map,left,sizeof(left)),serverMapLabel(b->map,right,sizeof(right)));break;
+        case HEAD_MODE:
+            result=SDL_strcasecmp(a->provider,b->provider);
+            if(!result)result=SDL_strcasecmp(a->mode,b->mode);
+            break;
+        case HEAD_PLAYERS:
+            result=a->clients-b->clients;
+            if(!result)result=a->max_clients-b->max_clients;
+            break;
+        case HEAD_PING:result=a->ping_ms-b->ping_ms;break;
+    }
+    return reverse?-result:result;
+}
+
 static int visibleControl(int control,int tab,int portable,setupStep_t setup,int qlReady) {
+    if(control==EDIT_GUIDE)return setup==SETUP_DONE;
     if(control==EDIT_SYMBOLS)return tab==TAB_NAME;
     if(control==SELECT_QL&&!qlReady)return 0;
     if((control>=EDIT_INPUT&&control<=EDIT_DEMOS)||(control>=TAB_HOME&&control<=TAB_BROWSER)||control==OPEN_CONFIG||control==OPEN_SITE||control==UPDATE_CLIENT)
@@ -1305,6 +1339,8 @@ static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint
         [BROWSE]="Choose your base game installation folder.",
         [FIELD_NAME]="Edit your name. Select text to apply a color or effect.",
         [EDIT_PLAYER]="Compare your model, teammates and enemies. Set colours and outlines for each group.",
+        [EDIT_EFFECTS]="Effects",
+        [EDIT_GUIDE]="Cvar Guide",
         [EDIT_AIM]="Set a pixel crosshair or load a local PNG. Each weapon can have its own sight.",
         [EDIT_HUD]="Move and resize on-screen displays such as health and ammo before playing.",
         [EDIT_WEAPONS]="Choose a model and sound per weapon. Listen before saving or apply a source to all compatible weapons.",
@@ -1315,12 +1351,13 @@ static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint
         [EDIT_SYMBOLS]="Insert a supported character at the cursor.",
         [EDIT_DEMOS]="Browse, import and play recorded matches with the selected game assets.",
         [EDIT_AUTOEXEC]="Open autoexec.cfg for commands run at startup. Create it if missing.",
+        [EDIT_GRAPHICS]="Save or load your own graphics profiles for this renderer.",
         [EDIT_PREVIEW]="Render a local map with this profile. Your settings stay unchanged.",
         [PLAY]="Open the main menu with this renderer and profile. Use Join to enter a server directly.",
         [UPDATE_CLIENT]="Check for the latest signed version and install it directly without intermediate updates.",
         [OPEN_CONFIG]="Open the folder containing your game settings.",
         [OPEN_SITE]="Open the official website.",
-        [IMPORT_QL_CONFIG]="Import compatible CFG settings into Custom. Use the folder to pick a file instead of the latest CFG.",
+        [IMPORT_QL_CONFIG]="Import controls and scripts from QL, ioq3, Quake Zero or FNQL. Keep your graphics profile.",
         [BROWSE_QL_CONFIG]="Choose the exact game CFG file to import.",
         [TAB_HOME]="Choose your assets, renderer and graphics profile.",
         [TAB_NAME]="Edit your player name, colors and animation.",
@@ -1680,7 +1717,7 @@ static int checkClientUpdates(const char *base,int startup,int portable) {
 #ifdef _WIN32
     char py[MAX_OSPATH],opts[MAX_OSPATH+96];
     packagePath(base,"runtime/python/python.exe",py,sizeof(py));
-    snprintf(opts,sizeof(opts),"-I -B \"%s\" --cancellable --launcher-pid %lu%s%s",path,(unsigned long)GetCurrentProcessId(),
+    snprintf(opts,sizeof(opts),"-I -B \"%s\" --cancellable --launcher-pid %lu --lang %s%s%s",path,(unsigned long)GetCurrentProcessId(),languageCodes[uiLanguage],
              startup?" --startup":"",portable?" --portable":"");
     wchar_t *program=wide(py),*args=wide(opts);
     SHELLEXECUTEINFOW info={0};
@@ -1696,8 +1733,8 @@ static int checkClientUpdates(const char *base,int startup,int portable) {
     snprintf(id,sizeof(id),"%ld",(long)getpid());
     pid_t action=fork();
     if(action==0){
-        char *args[]={"python3","-I","-B",path,"--launcher-pid",id,"--cancellable",NULL,NULL,NULL};
-        int n=7;
+        char *args[]={"python3","-I","-B",path,"--launcher-pid",id,"--cancellable","--lang",(char *)languageCodes[uiLanguage],NULL,NULL,NULL};
+        int n=9;
         if(startup)args[n++]="--startup";
         if(portable)args[n++]="--portable";
         execvp(args[0],args);
@@ -1812,7 +1849,7 @@ int main(int argc,char **argv) {
     child_t child={0};
     int editorPage=0;
     int restoring=0,running=0,done=0,result=0,focus=PLAY,tab=TAB_HOME;
-    int filtered=0,sortPing=0,selected=-1,page=0;
+    int filtered=0,sortColumn=0,reverseOrder=0,selected=-1,page=0;
     int rosterResult=0,rosterScroll=0;
     Uint32 rosterSince=0;
     OvaRosterQuery *rosterQuery=NULL;
@@ -1907,7 +1944,9 @@ int main(int argc,char **argv) {
                 SDL_Delay(35);
                 continue;
             }
-            if(editorPage==EDIT_SYMBOLS && code==OVA_QL_WORKER_BASE_READY) {
+            if(editorPage==EDIT_GRAPHICS && code==OVA_QL_WORKER_BASE_READY) {
+                state.quality=0;state.qualityChanged=1;saveSettings(config,&state);
+            } else if(editorPage==EDIT_SYMBOLS && code==OVA_QL_WORKER_BASE_READY) {
                 char symbols[OVA_NAME_RAW_CAPACITY];
                 if(readChoice(profileDirectory,symbols,sizeof(symbols),1))
                     nameChanged|=insertName(state.name,&nameCursor,&nameSelection,symbols);
@@ -1960,7 +1999,6 @@ int main(int argc,char **argv) {
                     nameCursor=(int)strlen(state.name);
                     nameSelection=-1;
                 }
-                if(importingConfig){state.quality=0;state.qualityChanged=1;saveSettings(config,&state);}
                 Q_strncpyz(status,importingConfig?"game settings imported.":"Portable profile copy complete. Existing files were kept.",sizeof(status));
             } else if(copied!=OVA_QL_WORKER_RUNNING) {
                 statusKind=-1;
@@ -2016,11 +2054,9 @@ int main(int argc,char **argv) {
             if(tab==TAB_BROWSER && *search && !matchesServer(server,search,addresses[i]))continue;
             order[visibleCount++]=i;
         }
-        if(sortPing)for(int i=1;i<visibleCount;++i)for(int j=i;j>0;--j) {
+        if(sortColumn)for(int i=1;i<visibleCount;++i)for(int j=i;j>0;--j) {
             const int previous=order[j-1],current=order[j];
-            const int a=servers[previous].state==OVA_SERVER_ONLINE?servers[previous].ping_ms:9999;
-            const int b=servers[current].state==OVA_SERVER_ONLINE?servers[current].ping_ms:9999;
-            if(a<=b)break;
+            if(orderServers(&servers[previous],&servers[current],sortColumn,reverseOrder)<=0)break;
             order[j-1]=current;
             order[j]=previous;
         }
@@ -2266,7 +2302,12 @@ int main(int argc,char **argv) {
                 continue; /* Recompute the visible rows before handling a join. */
             }
             if(activate==FILTER){filtered=!filtered;page=0;selected=-1;}
-            if(activate==SORT){sortPing=!sortPing;page=0;}
+            if(activate==SORT)activate=sortColumn==HEAD_PING?HEAD_MODE:HEAD_PING;
+            if(activate>=HEAD_NAME&&activate<=HEAD_PING) {
+                reverseOrder=activate==sortColumn&&!reverseOrder;
+                sortColumn=activate;
+                page=0;
+            }
             if(activate==PREV_PAGE&&page>0)--page;
             if(activate==NEXT_PAGE&&page<lastPage)++page;
             if(activate>=ROW_0&&activate<=ROW_5) {
@@ -2495,7 +2536,7 @@ int main(int argc,char **argv) {
         SDL_RenderClear(screen);
         drawHeader(&wordmark);
         drawHeader(&rocket);
-        text(smallFont,228,44,VERSION,76,207,211,219);
+        text(smallFont,258,44,VERSION,76,207,211,219);
         if(setup==SETUP_ASSETS||setup==SETUP_CONFIG||setup==SETUP_IMPORTING) {
             const int assets=setup==SETUP_ASSETS, importing=setup==SETUP_IMPORTING;
             fill(consentPanel,28,29,36);
@@ -2557,6 +2598,7 @@ int main(int argc,char **argv) {
             button(boxes[TAB_NAME],"Player Name",tab==TAB_NAME,1,focus==TAB_NAME);
             button(boxes[TAB_BROWSER],"Servers",tab==TAB_BROWSER,1,focus==TAB_BROWSER);
             button(boxes[OPEN_CONFIG],"Config folder",0,1,focus==OPEN_CONFIG);
+            button(boxes[EDIT_GUIDE],"Cvar Guide",0,!profileCopy.process,focus==EDIT_GUIDE);
             button(boxes[EDIT_DEMOS],"Demos",0,!profileCopy.process,focus==EDIT_DEMOS);
             button(boxes[EDIT_INPUT],"Input",0,!profileCopy.process,focus==EDIT_INPUT);
             button(boxes[EDIT_EXPORT],"Save as...",0,!profileCopy.process,focus==EDIT_EXPORT);
@@ -2605,11 +2647,13 @@ int main(int argc,char **argv) {
         } else if(tab==TAB_HOME) {
             section(37,165,"GAME ASSETS");
             section(37,265,"GRAPHICS PROFILE");
+            button(boxes[EDIT_GRAPHICS],"My profiles",0,!profileCopy.process,focus==EDIT_GRAPHICS);
             button(boxes[EDIT_PREVIEW],"Graphics preview",0,!profileCopy.process,focus==EDIT_PREVIEW);
             section(37,366,"RENDERER");
             section(37,470,"PERSONALISE");
             button(boxes[SELECT_OA],providerNames[OA],playProvider==OA,1,focus==SELECT_OA);
             button(boxes[SELECT_QL],providerNames[QL],playProvider==QL,qlReady,focus==SELECT_QL);
+            button(boxes[EDIT_EFFECTS],"Effects",0,!profileCopy.process,focus==EDIT_EFFECTS);
             button(boxes[EDIT_AIM],"Crosshair",0,!profileCopy.process,focus==EDIT_AIM);
             button(boxes[EDIT_PLAYER],"Player",0,!profileCopy.process,focus==EDIT_PLAYER);
             button(boxes[EDIT_HUD],"HUD Editor",0,!profileCopy.process,focus==EDIT_HUD);
@@ -2650,16 +2694,19 @@ int main(int argc,char **argv) {
                 text(smallFont,PAGE_MARGIN,389,"Direct connections use your Home asset selection.",455,160,159,168);
             }
             button(boxes[FILTER],filtered?"Favourites":"All servers",filtered,1,focus==FILTER);
-            button(boxes[SORT],sortPing?"By ping":"By mode",sortPing,1,focus==SORT);
+            button(boxes[SORT],sortColumn==HEAD_PING?"By ping":sortColumn==HEAD_MODE?"By mode":"Sort",sortColumn!=0,1,focus==SORT);
             button(boxes[REFRESH],"Refresh",0,1,focus==REFRESH);
             fill((SDL_Rect){SERVER_COLUMN-1,211,SERVER_WIDTH+2,286},56,60,69);
             fill((SDL_Rect){SERVER_COLUMN,212,SERVER_WIDTH,32},40,43,50);
             fill((SDL_Rect){SERVER_COLUMN,244,SERVER_WIDTH,252},25,27,32);
-            section(446,216,"Server");
-            section(690,216,"Map");
-            section(801,216,"Mode");
-            section(893,216,"Players");
-            section(972,216,"Ping");
+            const char *columns[]={"Server","Map","Mode","Players","Ping"};
+            for(int h=HEAD_NAME;h<=HEAD_PING;h++) {
+                SDL_Rect head=boxes[h];
+                if(focus==h||inside(head,pointerX,pointerY))fill(head,60,63,73);
+                text(smallFont,head.x+7,216,columns[h-HEAD_NAME],head.w-16,198,204,217);
+                if(sortColumn==h)for(int d=0;d<4;d++)
+                    fill((SDL_Rect){head.x+head.w-7-d,224+(reverseOrder?3-d:d),1+2*d,1},255,135,109);
+            }
             if(!visibleCount) {
                 const char *empty=tab==TAB_BROWSER&&*search?"No matching servers":filtered?"No favourite servers":
                     masterComplete?"No servers found":"Looking for servers...";
@@ -2681,12 +2728,7 @@ int main(int argc,char **argv) {
                     policy==USE_INCLUDED_OA?(SDL_Color){153,160,172,255}:(SDL_Color){244,244,246,255};
                 rawText(smallFont,446,y,line,238,ink.r,ink.g,ink.b);
                 if(server->state==OVA_SERVER_ONLINE) {
-                    const size_t mapLength=strlen(server->map);
-                    const char *map=server->map;
-                    if(!strncmp(map,"ova_gen_",8)&&mapLength>14) {
-                        snprintf(line,sizeof(line),"Race #%s",map+mapLength-6);
-                        map=line;
-                    }
+                    const char *map=serverMapLabel(server->map,line,sizeof(line));
                     rawText(smallFont,690,y,map,106,ink.r,ink.g,ink.b);
                     const char *mode=!strcmp(server->mode,"classic")?"Classic":
                                      !strcmp(server->mode,"vamp")?"Vamp":"Race";
@@ -2754,7 +2796,7 @@ int main(int argc,char **argv) {
         languageMenu(langOpen,langRow,state.language);
         SDL_RenderPresent(screen);
         if(editRequest>=0) {
-            const char *pages[]={"player","hud","weapons","crosshair","preview","input","export","restore","config","autoexec","demos","symbols"};
+            const char *pages[]={"player","hud","weapons","crosshair","effects","guide","preview","graphics","input","export","restore","config","autoexec","demos","symbols"};
             const char *preset="Custom";
             for(int k=0;k<6;k++)if(qualityId[k]==state.quality)preset=qualityLabels[k];
             const char *provider=state.provider==QL && qlReady && Sys_QLPathReadable(install) ? install : NULL;

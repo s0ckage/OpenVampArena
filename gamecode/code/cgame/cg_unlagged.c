@@ -388,8 +388,7 @@ void CG_RunPredictedMissile( predictedMissile_t *pm) {
 		VectorCopy( newOrigin, pm->refEntity.origin );
         if(weapon->missileDlight && (pm->weapon!=WP_PLASMAGUN || cg_effectOpacity[OVA_OPACITY_PLASMA]>0)) {
             float opacity=pm->weapon==WP_PLASMAGUN?cg_effectOpacity[OVA_OPACITY_PLASMA]:1;
-            trap_R_AddLightToScene(newOrigin,weapon->missileDlight*opacity,
-                weapon->missileDlightColor[0],weapon->missileDlightColor[1],weapon->missileDlightColor[2]);
+            CG_ProjectileLight(newOrigin,pm->weapon,weapon->missileDlight*opacity,weapon->missileDlightColor);
         }
 
 		if (pm->weapon == WP_PLASMAGUN) {

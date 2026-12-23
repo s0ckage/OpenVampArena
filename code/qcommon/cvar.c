@@ -1381,7 +1381,26 @@ Appends lines containing "set variable value" for all variables
 with the archive flag set to qtrue.
 ============
 */
-void Cvar_WriteVariables( fileHandle_t f )
+/* Snapshot graphics and HUD state once, on the explicit Save click.
+ * Exclude binds, commands, server variables and private player data. */
+void Cvar_WriteFilmSettings( fileHandle_t f ) {
+	const cvar_t *v;
+	const char *keys[] = { "cl_renderer", "ova_assetMode", "fs_qlPath", "ova_launcherQLReady" };
+	int i;
+	for ( i=0; i<ARRAY_LEN(keys); ++i ) {
+		const char *value = Cvar_VariableString(keys[i]);
+		if ( *value && !strpbrk(value,"\r\n") ) FS_Printf(f,"%s=%s\n",keys[i],value);
+	}
+	for ( v=cvar_vars; v; v=v->next ) {
+		if ( v->flags & (CVAR_PRIVATE|CVAR_SERVER_CREATED|CVAR_ROM) ) continue;
+		if ( Q_stricmpn(v->name,"cg_",3) && Q_stricmpn(v->name,"r_",2) &&
+			 Q_stricmp(v->name,"s_volume") && Q_stricmp(v->name,"s_musicvolume") ) continue;
+		if ( !*v->string || strlen(v->string)>255 || strpbrk(v->string,"\r\n\";") ) continue;
+		FS_Printf(f,"%s=%s\n",v->name,v->string);
+	}
+}
+
+static void Cvar_WriteArchive( fileHandle_t f, qboolean portable )
 {
 	cvar_t	*var;
 	char	buffer[MAX_CMD_LINE];
@@ -1397,6 +1416,10 @@ void Cvar_WriteVariables( fileHandle_t f )
 		if ( !var->name || Q_stricmp( var->name, "cl_cdkey" ) == 0 )
 			continue;
 
+#ifndef DEDICATED
+		if ( portable && ((var->flags & (CVAR_PRIVATE|CVAR_ROM|CVAR_INIT|CVAR_SERVER_CREATED)) ||
+			!Com_PortableSetting(var->name)) ) continue;
+#endif
 		if ( (var->flags & CVAR_ARCHIVE) &&
 			!( (var->flags & CVAR_PROTECTED) && (var->flags & (CVAR_ROM | CVAR_INIT)) ) ) {
 			int len;
@@ -1410,6 +1433,7 @@ void Cvar_WriteVariables( fileHandle_t f )
 			if ( (var->flags & CVAR_NODEFAULT) && !strcmp( value, var->resetString ) ) {
 				continue;
 			}
+			if ( portable && strpbrk(value,"\"\r\n") ) continue;
 			len = Com_sprintf( buffer, sizeof( buffer ), "seta %s \"%s\"" Q_NEWLINE, var->name, value );
 
 			FS_Write( buffer, len, f );
@@ -1417,6 +1441,11 @@ void Cvar_WriteVariables( fileHandle_t f )
 	}
 }
 
+
+void Cvar_WriteVariables(fileHandle_t f) { Cvar_WriteArchive(f,qfalse); }
+#ifndef DEDICATED
+void Cvar_WriteUserVariables(fileHandle_t f) { Cvar_WriteArchive(f,qtrue); }
+#endif
 
 /*
 ============
@@ -2109,6 +2138,10 @@ Cvar_Update
 updates an interpreted modules' version of a cvar
 =====================
 */
+const char *Cvar_VMName(const vmCvar_t *v) {
+	return (unsigned)v->handle < cvar_numIndexes ? cvar_indexes[v->handle].name : NULL;
+}
+
 void Cvar_Update( vmCvar_t *vmCvar, int privateFlag ) {
 	size_t	len;
 	cvar_t	*cv = NULL;

@@ -48,7 +48,8 @@ GAME OPTIONS MENU
 #define ID_LATENCY_STATS 2391
 #define ID_WALLSPARKDENSITY 167
 #define ID_GIBQUANTITY 168
-#define ID_EFFECTOPACITY 169
+#define ID_EFFECTCONTROL 169
+#define EFFECT_CONTROL_COUNT 11
 #define ID_EJECTINGBRASS		130
 #define ID_WALLMARKS			131
 #define ID_DYNAMICLIGHTS		132
@@ -133,7 +134,7 @@ typedef struct {
     menuradiobutton_s autoRecording,replayDownload,raceGhost;
     menuslider_s gunPosition[3];
     menulist_s cosmeticDensity[2];
-    menuslider_s effectOpacity[4];
+    menuslider_s effectControl[EFFECT_CONTROL_COUNT];
     menuslider_s bloodParticles;
     int page,firstControl,controlCount;
 
@@ -142,7 +143,14 @@ typedef struct {
 static preferences_t s_preferences;
 #include "../qcommon/ova_runtime119_player_palette.h"
 #include "ova_damage_options.inc"
-static const char *ovaEffectOpacityCvars[]={"cg_explosionOpacity","cg_railOpacity","cg_plasmaOpacity","cg_lightningOpacity"};
+static const struct {const char *cvar,*label,*initial;} effectControls[EFFECT_CONTROL_COUNT]={
+    {"cg_explosionSize","Explosion size (%)","50"}, {"cg_explosionOpacity","Explosion opacity","50"},
+    {"cg_railSize","Rail beam size (%)","50"}, {"cg_railOpacity","Rail beam opacity","50"},
+    {"cg_plasmaSize","Plasma ball size (%)","50"}, {"cg_plasmaOpacity","Plasma ball opacity","50"},
+    {"cg_lightningSize","Lightning size (%)","50"}, {"cg_lightningOpacity","Lightning opacity","50"},
+    {"cg_decalSize","Wall decal size (%)","50"}, {"cg_decalOpacity","Wall decal opacity","100"},
+    {"cg_weaponLight","Projectile / flash (%)","70"}
+};
 #define OVA_BLOOD_PARTICLE_CVAR(id,name,value,lo,hi) static const char *const bloodParticleCvar = #name; \
     static const char *const bloodParticleDefault = #value; enum { BLOOD_PARTICLE_MIN = lo, BLOOD_PARTICLE_MAX = hi };
 OVA_GORE_BLOOD_PARTICLE_SETTING(OVA_BLOOD_PARTICLE_CVAR)
@@ -244,7 +252,8 @@ static int Preferences_ControlCategory(menucommon_s *item) {
     case ID_SIMPLEITEMS:case ID_WEAPONBAR:case ID_FORCEMODEL:case ID_DRAWTEAMOVERLAY:
     case ID_TEAMPOI:case ID_DAMAGENUMBERS:case ID_HUDHEAD:case ID_SCOREHEAD:case ID_HUDAWARDS:case ID_PLAYERAWARDS:return 1;
     case ID_WALLMARKS:case ID_EJECTINGBRASS:case ID_DYNAMICLIGHTS:
-    case ID_EFFECTOPACITY:case ID_EFFECTOPACITY+1:case ID_EFFECTOPACITY+2:case ID_EFFECTOPACITY+3:
+    case ID_EFFECTCONTROL:case ID_EFFECTCONTROL+1:case ID_EFFECTCONTROL+2:case ID_EFFECTCONTROL+3:
+    case ID_EFFECTCONTROL+4:case ID_EFFECTCONTROL+5:case ID_EFFECTCONTROL+6:case ID_EFFECTCONTROL+7:case ID_EFFECTCONTROL+8:case ID_EFFECTCONTROL+9:case ID_EFFECTCONTROL+10:
     case ID_WALLSPARKDENSITY:case ID_GIBQUANTITY:case ID_BLOOD_PARTICLES:
     case ID_WETBLOOD:case ID_WEAPONBLOOD:case ID_BLOODDECALS:case ID_PLAYERSHADOWS:case ID_MUZZLEFLASH:case ID_GIBSTYLE:case ID_GIBBING:case ID_HIT_BLOOD:return 2;
     case ID_MAPAMBIENCE:case ID_TEAMCHATBEEP:case ID_CHATBEEP:return 4;
@@ -292,11 +301,9 @@ void UI_OVAAssetUnavailable(void) {
     s_preferences.assetUnavailable = qtrue;
 }
 
-static void Preferences_MenuDraw(void) {
-    Menu_Draw(&s_preferences.menu);
-    if(Preferences_ActiveGroup()==0)Preferences_DrawCrosshairPreview();
-    {
-        static const ovaSettingHelp_t help[]={
+static const ovaSettingHelp_t gameHelp[]={
+            {2108,"Choose damage number colors.","cg_damagePlumColors",NULL},
+            {ID_FORCEMODEL,"Use your model for everyone.","cg_forcemodel",NULL},
             {ID_SIMPLEITEMS,"Show pickups as icons.","cg_simpleItems",NULL},
             {ID_IDENTIFYTARGET,"Show the names above players.","cg_drawCrosshairNames",NULL},
             {ID_LAGOMETER,"Show the connection and packet timing graph.","cg_lagometer",NULL},
@@ -337,14 +344,21 @@ static void Preferences_MenuDraw(void) {
             {ID_RACEGHOST,"Show your best run as a ghost during Race.","cg_raceGhost",NULL},
             {ID_ENDSHOT,"Save a screenshot of the final scoreboard.","cl_autoEndScoreboardShot",NULL}
         };
+static void Preferences_MenuDraw(void) {
+    Menu_Draw(&s_preferences.menu);
+    UI_OVADrawResets(&s_preferences.menu);
+    if(Preferences_ActiveGroup()==0)Preferences_DrawCrosshairPreview();
+    {
+
         const menucommon_s *item=Menu_ItemAtCursor(&s_preferences.menu);
         int i;
         if(item && item->id>=AIM_CTRL && item->id<AIM_CTRL+A_COUNT){
             UI_OVADrawSettingHelp(item,aimChoices[A_COUNT].curvalue?"Changes apply to this weapon only.":"Global applies to weapons without an override.",aimRules[item->id-AIM_CTRL].key,NULL);
             return;
         }
-        for(i=0;i<4;i++)if(item==&s_preferences.effectOpacity[i].generic) {
-            UI_OVADrawSettingHelp(item,"Set how visible this effect is.",ovaEffectOpacityCvars[i],NULL);
+        for(i=0;i<EFFECT_CONTROL_COUNT;i++)if(item==&s_preferences.effectControl[i].generic) {
+            UI_OVADrawSettingHelp(item,i==10?"Brightness of projectile lights and muzzle flashes with dynamic lights on.":
+                (i%2?"Zero hides the effect. Decals keep their normal lifetime.":"50 is normal size. Zero hides the effect."),effectControls[i].cvar,NULL);
             return;
         }
         if(item==&s_preferences.bloodParticles.generic) {
@@ -355,7 +369,7 @@ static void Preferences_MenuDraw(void) {
             UI_OVADrawSettingHelp(item,"Show hit damage for this weapon.","cg_damagePlums","Off / On");
             return;
         }
-        UI_OVAMenuSettingHelp(&s_preferences.menu,help,(int)(sizeof(help)/sizeof(help[0])));
+        UI_OVAMenuSettingHelp(&s_preferences.menu,gameHelp,(int)(sizeof(gameHelp)/sizeof(gameHelp[0])));
     }
 }
 
@@ -451,9 +465,10 @@ static void Preferences_Event( void* ptr, int notification ) {
     case ID_WALLSPARKDENSITY:case ID_GIBQUANTITY:
         {int kind=((menucommon_s*)ptr)->id-ID_WALLSPARKDENSITY;
          trap_Cvar_SetValue(kind?"cg_gibQuantity":"cg_wallSparkDensity",s_preferences.cosmeticDensity[kind].curvalue);}break;
-    case ID_EFFECTOPACITY:case ID_EFFECTOPACITY+1:case ID_EFFECTOPACITY+2:case ID_EFFECTOPACITY+3:
-        {int kind=((menucommon_s*)ptr)->id-ID_EFFECTOPACITY;
-         trap_Cvar_SetValue(ovaEffectOpacityCvars[kind],s_preferences.effectOpacity[kind].curvalue);}break;
+    case ID_EFFECTCONTROL:case ID_EFFECTCONTROL+1:case ID_EFFECTCONTROL+2:case ID_EFFECTCONTROL+3:
+    case ID_EFFECTCONTROL+4:case ID_EFFECTCONTROL+5:case ID_EFFECTCONTROL+6:case ID_EFFECTCONTROL+7:case ID_EFFECTCONTROL+8:case ID_EFFECTCONTROL+9:case ID_EFFECTCONTROL+10:
+        {int kind=((menucommon_s*)ptr)->id-ID_EFFECTCONTROL;
+         trap_Cvar_SetValue(effectControls[kind].cvar,s_preferences.effectControl[kind].curvalue);}break;
     case ID_HIT_BLOOD:
         trap_Cvar_SetValue("cg_hitBlood",s_preferences.hitBlood.curvalue!=0);break;
     case ID_BLOOD_PARTICLES:
@@ -599,6 +614,7 @@ static void Preferences_DrawCrosshairPreview(void) {
 }
 
 static sfxHandle_t Preferences_MenuKey(int key) {
+    if(UI_OVAResetKey(&s_preferences.menu,key))return menu_move_sound;
     return Menu_DefaultKey(&s_preferences.menu,key);
 }
 
@@ -936,15 +952,15 @@ static void Preferences_MenuInit( void ) {
         }
     }
     {
-        static const char *labels[]={"Rocket / Grenade Opacity:","Rail Beam Opacity:","Plasma Ball Opacity:","Lightning Beam Opacity:"};int kind;
-        for(kind=0;kind<4;kind++) {
-            menuslider_s *item=&s_preferences.effectOpacity[kind];
-            trap_Cvar_Register(NULL,ovaEffectOpacityCvars[kind],"50",CVAR_ARCHIVE);
+        int kind;
+        for(kind=0;kind<EFFECT_CONTROL_COUNT;kind++) {
+            menuslider_s *item=&s_preferences.effectControl[kind];
+            trap_Cvar_Register(NULL,effectControls[kind].cvar,effectControls[kind].initial,CVAR_ARCHIVE);
             item->generic.type=MTYPE_SLIDER;item->generic.flags=QMF_SMALLFONT|QMF_PULSEIFFOCUS;
-            item->generic.name=labels[kind];item->generic.id=ID_EFFECTOPACITY+kind;
+            item->generic.name=effectControls[kind].label;item->generic.id=ID_EFFECTCONTROL+kind;
             item->generic.callback=Preferences_Event;item->generic.x=360;item->generic.y=350;
             item->minvalue=0;item->maxvalue=100;
-            item->curvalue=Com_Clamp(0,100,trap_Cvar_VariableValue(ovaEffectOpacityCvars[kind]));
+            item->curvalue=Com_Clamp(0,100,trap_Cvar_VariableValue(effectControls[kind].cvar));
             Menu_AddItem(&s_preferences.menu,item);
         }
     }
@@ -1097,7 +1113,27 @@ static void Preferences_MenuInit( void ) {
     s_preferences.weaponAssets.string = "WEAPON ASSETS";
     Menu_AddItem(&s_preferences.menu, &s_preferences.weaponAssets);
 
-	Preferences_SetMenuItems();
+    Preferences_SetMenuItems();
+    UI_OVAReadDefaults(&s_preferences.menu,gameHelp,sizeof(gameHelp)/sizeof(gameHelp[0]),1);
+    {
+        int k,j;
+        for(k=0;k<EFFECT_CONTROL_COUNT;k++)
+            UI_OVARowDefault(&s_preferences.effectControl[k].generic,atof(effectControls[k].initial));
+        UI_OVARowDefault(&s_preferences.bloodParticles.generic,atof(bloodParticleDefault));
+        for(k=0;k<A_COUNT;k++) {
+            const float v=atof(aimRules[k].initial)*aimRules[k].factor;
+            if(aimRules[k].hi==1 && aimRules[k].factor==1)UI_OVARowDefault(&aimChoices[k].generic,v);
+            else UI_OVARowDefault(&aimSliders[k].generic,v);
+        }
+        for(k=0;k<2;k++) {
+            UI_OVARowDefault(&s_preferences.healthFeedback[k].generic,2);
+            UI_OVARowDefault(&s_preferences.healthFeedbackColor[k].generic,1);
+            for(j=0;j<HEALTH_FEEDBACK_CONTROLS-2;j++)
+                UI_OVARowDefault(&s_preferences.healthFeedbackSliders[k][j].generic,
+                    atof(ovaHealthFeedbackSliders[j].fallback)*ovaHealthFeedbackSliders[j].units);
+        }
+        for(k=0;k<8;k++)UI_OVARowDefault(&s_preferences.damageWeapon[k].generic,1);
+    }
     Preferences_UpdatePage();
 }
 

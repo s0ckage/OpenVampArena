@@ -1046,7 +1046,8 @@ static void CG_OVA_SpectatorKeyContext(void) {
 
 void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demoPlayback ) {
 	int		inwater;
-	char replayCamera[8];
+	char replayCamera[16];
+	const int previousFilmHUD = cg.filmStyle >> 14;
 	const qboolean previousFreecam = cg.replayFreecam;
 	const qboolean previousThirdPerson = cg.renderingThirdPerson;
 
@@ -1056,6 +1057,11 @@ void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demo
 	cg.replayCapture = cg.replayPlayback ? CG_ReplayCvarInteger( "cl_ovaReplayCapture", 0 ) : 0;
 	cg.replayHideHUD = cg.replayPlayback && (cg.replayCapture ? cg.replayCapture == 2 :
 		CG_ReplayCvarInteger( "cl_ovaReplayHUD", 1 ) == 0);
+	cg.filmStyle = trap_OVA_GetEngineValue( replayCamera, sizeof(replayCamera), "ova.cgame.filmStyle" ) ?
+		atoi( replayCamera ) : 0;
+	if ( previousFilmHUD != (cg.filmStyle >> 14) ) CG_HudFilmLayout();
+	if ( cg.filmStyle && !cg.showScores && !cg.showAcc && !cgs.ovaShowChatHistory )
+		cg.replayHideHUD = (cg.filmStyle & 2) != 0;
 	cg.replayFreecam = cg.replayPlayback && trap_OVA_ReplayCamera( cg.replayPose );
 	ovaReplayCameraPolicy = cg.replayPlayback && trap_OVA_GetEngineValue( replayCamera, sizeof(replayCamera), "ova.replay.cameraPolicy" ) ?
 		atoi( replayCamera ) : -1;

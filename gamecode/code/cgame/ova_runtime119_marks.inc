@@ -343,6 +343,11 @@ static int OVA_ImpactMark( qhandle_t markShader, const vec3_t origin, const vec3
 		return admitted;
 	}
 
+    if(!blood && !temporary) {
+        if(cg_effectOpacity[OVA_OPACITY_MARKS]<=0)return admitted;
+        radius*=cg_effectScale[OVA_OPACITY_MARKS];
+    }
+
     /* Preserve the previous pregame projection policy. Apply the new
      * fraction to candidates it would have admitted, before BSP clipping.
      * Blood flow projections use their own previous parent validation. */
@@ -672,9 +677,36 @@ static void OVA_SubmitMark(markPoly_t *mark, qboolean drawBlood, qboolean drawOt
          if(mark->verts[0].modulate[3]!=alpha)
              for(i=0;i<mark->numVerts;i++)mark->verts[i].modulate[3]=alpha;}
     }
-    /* Arena round decals retain their authored RGB/alpha. */
-    submitted=OVA_BatchMark(mark->markShader,mark->numVerts,mark->verts);
-    if(!submitted)return;
+    /* Adjust the submitted copy only. Never accumulate opacity in the retained vertices. */
+    {
+        float a=cg_effectOpacity[OVA_OPACITY_MARKS];
+        qhandle_t shader=mark->markShader;
+        qboolean bullet=shader==cgs.media.bulletMarkShader && a<1 && cgs.media.ovaFadeBulletShader;
+        submitted=OVA_BatchMark(bullet?cgs.media.ovaFadeBulletShader:shader,mark->numVerts,mark->verts);
+        if(!submitted)return;
+        if(!(mark->ovaFlags & OVA_MARK_BLOOD) && a<1) {
+            if(bullet) {
+                /* Two stages multiply by (1+k)*(1-alpha+k*T) = 1-a+2*a*T.
+                 * Neutral grey stays neutral even at very low opacity. */
+                float k=sqrt(.25f+2*a)-.5f;
+                byte v=(byte)(255*k+.5f), alpha=(byte)(255*(1-(1-a)/(1+k))+.5f);
+                for(i=0;i<mark->numVerts;i++) {
+                    byte *rgba=submitted[i].modulate;
+                    rgba[0]=rgba[1]=rgba[2]=v;
+                    rgba[3]=alpha;
+                }
+            } else {
+                qboolean multiply=shader==cgs.media.burnMarkShader ||
+                    shader==cgs.media.ovaRocketMarkShader || shader==cgs.media.holeMarkShader;
+                for(i=0;i<mark->numVerts;i++) {
+                    byte *rgba=submitted[i].modulate;
+                    int k;
+                    if(multiply)for(k=0;k<3;k++)rgba[k]=(byte)(a*rgba[k]+.5f);
+                    else rgba[3]=(byte)(a*rgba[3]+.5f);
+                }
+            }
+        }
+    }
     if((mark->ovaFlags & OVA_MARK_POOL) && cg.time-mark->time<OVA_PoolDuration()) {
         int k;
         float fraction=OVA_PoolSpread(cg.time-mark->time);
@@ -691,7 +723,7 @@ void CG_AddMarks(void) {
     enum { MARK_PRIORITY_WINDOW = 128 };
     unsigned int priorityGeneration[3] = {0, 0, 0};
     int index,viewCluster,i,scope,warmupLifetime,warmupFade;
-    qboolean drawBlood=cg_gore.integer && cg_bloodDecals.integer,drawOther=cg_addMarks.integer!=0;
+    qboolean drawBlood=cg_gore.integer && cg_bloodDecals.integer,drawOther=cg_addMarks.integer!=0 && cg_effectOpacity[OVA_OPACITY_MARKS]>0;
     markPoly_t *mark;
     ovaMarkCluster_t *bucket;
     OVA_CompleteVisualRound();

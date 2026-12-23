@@ -382,6 +382,9 @@ void R_AddMD3Surfaces( trRefEntity_t *ent ) {
 			continue;
 		}
 
+		if ( R_SkipMeshSurface( tr.currentModel->name, surface->name ) )
+			continue;
+
 		if ( ent->e.customShader ) {
 			shader = R_PlayerSurfaceOverride( R_GetShaderByHandle( ent->e.customShader ),
 			                                  tr.currentModel->name, surface->name, i, ent->e.customSkin );

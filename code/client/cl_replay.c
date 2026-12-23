@@ -7,6 +7,9 @@
 
 #include <limits.h>
 #include <stdint.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #define REPLAY_FRAME_HEADER 12
 #define REPLAY_DONE_BYTES (OVA_REPLAY_CHUNK_BYTES + 4)
@@ -154,12 +157,12 @@ static struct {
 	gameState_t config;
 	char commands[MAX_RELIABLE_COMMANDS][MAX_STRING_CHARS];
 	int parsed, commandSequence, serverId, startAt;
-	int arenaCamera, round;
+	int arenaCamera, round, rank;
 	qboolean roundPlaying, roundVMPrepared, roundWarmEligible, roundTargetWarmed;
 	unsigned deadline, startedAt, boardSeen, nextBoardFrame;
 	int64_t nextCaptureUs;
 	qhandle_t boardShader;
-	qboolean audible, arena, recording, titleCuePlayed;
+	qboolean audible, arena, recording, titleCuePlayed, preview;
 } liveReplay;
 static struct {
 	int serverId, time;
@@ -171,6 +174,15 @@ static struct {
 	unsigned nextAt, expires;
 	qboolean active;
 } arenaQueue;
+
+/* Paths only. Validation, indexing, audio and the VM belong to the one
+ * active clip. Never keep three world snapshots or compete with autosave. */
+static struct {
+	struct { char path[MAX_QPATH]; qboolean received, played; } clips[OVA_PODIUM_SIZE];
+	int match, serverId, remaining, startAt;
+	unsigned expires;
+	qboolean started;
+} podium;
 typedef struct {
 	int start, end, source, camera;
 	char clip[MAX_QPATH];
@@ -1036,7 +1048,10 @@ static void Replay_MoveCamera( int msec ) {
 static void Replay_Failed( const char *message ) {
 	Com_Printf( S_COLOR_YELLOW "Replay: %s\n", message );
 	if ( replay.live ) CL_ReplayClose();
-	else CL_Disconnect( qtrue );
+	else {
+		CL_Disconnect( qtrue );
+		if ( cls.launcherPreview && getenv("OVA_EXPORT_CLIP") ) Cbuf_AddText( "quit\n" );
+	}
 }
 
 static void Replay_RequestSeek( int64_t time );
@@ -1060,6 +1075,49 @@ static void Replay_ReleaseTimeline( void ) {
 	Replay_RequestSeek( replay.firstTime + (int)((replay.lastTime - replay.firstTime) * (double)fraction) );
 }
 
+/* Only the isolated renderer created by the local launcher can enter
+ * this path. A server, demo or config cannot request an unattended export. */
+static qboolean Replay_ExportWorker( void ) {
+	return cls.launcherPreview && !replay.live && getenv( "OVA_EXPORT_CLIP" ) != NULL;
+}
+
+static qboolean Replay_ExportStep( void ) {
+	static int stage, first, last, reported = -1;
+	if ( !Replay_ExportWorker() ) return qfalse;
+	replay.controlsHidden = qtrue;
+	if ( !stage ) {
+		stage = 1;
+		if ( !(replay.highlight.kind == OVA_HIGHLIGHT_ROUND_END ?
+			   Replay_StartRoundView() : Replay_PlayHighlight()) )
+			Cbuf_AddText( "quit\n" );
+		return qtrue;
+	}
+	if ( stage == 1 ) {
+		first = (int)replay.position;
+		last = replay.seriesEnd;
+		stage = 2;
+		Cbuf_ExecuteText( EXEC_NOW, "video-mp4 highlight" );
+		if ( !CL_MP4Recording() ) Cbuf_AddText( "quit\n" );
+		return qtrue;
+	}
+	if ( !CL_MP4Recording() ) {
+		Cbuf_AddText( "quit\n" );
+		return qtrue;
+	}
+	{
+		int percent = (int)(replay.position-first)*100 / MAX( 1, last-first );
+		if ( percent >= reported+2 ) {
+			fileHandle_t out = FS_FOpenFileWrite( "export-progress.txt" );
+			if ( out ) {
+				FS_Printf( out, "%d", percent );
+				FS_FCloseFile( out );
+			}
+			reported = percent;
+		}
+	}
+	return qfalse;
+}
+
 qboolean CL_ReplayFrame( void ) {
 	int msec, steps = 0;
 	if ( !replay.file ) return qfalse;
@@ -1068,7 +1126,7 @@ qboolean CL_ReplayFrame( void ) {
 		else if ( replay.live && replay.scanPosition == replay.endOffset ) {
 			replay.player = replay.highlight.attacker;
 			if ( liveReplay.arena ) liveReplay.arenaCamera = Replay_ArenaCameraForHighlight( replay.highlight.kind );
-			if ( !(liveReplay.round && replay.highlight.kind == OVA_HIGHLIGHT_ROUND_END ?
+			if ( !(replay.highlight.kind == OVA_HIGHLIGHT_ROUND_END ?
 				   Replay_StartRoundView() :
 				   replay.highlightFrag >= 0 && Replay_Seek( replay.highlight.start ) && Replay_PlayHighlight()) )
 				Replay_Failed( "no complete live highlight" );
@@ -1087,7 +1145,7 @@ qboolean CL_ReplayFrame( void ) {
 		return qtrue;
 	}
 
-	if ( CL_ReplayCapturePaused() ) return qtrue;
+	if ( Replay_ExportStep() || CL_ReplayCapturePaused() ) return qtrue;
 
 	msec = MAX( 0, MIN( 200, !replay.live && CL_VideoRecording() ? cls.frametime : cls.realFrametime ) );
 	if ( replay.seriesActive && replay.curatedClip && !replay.paused ) {
@@ -1247,9 +1305,66 @@ static void CL_LiveArenaTick( unsigned now ) {
 	if ( arenaQueue.next == arenaQueue.count ) arenaQueue.active = qfalse;
 }
 
+#include "cl_highlight_export.inc"
+
+void CL_PodiumQueue( int match, int count, int startAt ) {
+	if ( match <= 0 || count < 1 || count > OVA_PODIUM_SIZE ) return;
+	CL_CloseHighlightDialog();
+	memset( &podium, 0, sizeof(podium) );
+	memset( &arenaQueue, 0, sizeof(arenaQueue) );
+	memset( &liveReplayReview, 0, sizeof(liveReplayReview) );
+	podium.match = match;
+	podium.serverId = cl.serverId;
+	podium.remaining = count;
+	podium.startAt = startAt;
+	podium.expires = (unsigned)Sys_Milliseconds() + OVA_HIGHLIGHT_LIVE_LEAD_MAX + OVA_PODIUM_LIMIT_MS;
+}
+
+void CL_PodiumReady( int match, int slot, const char *path ) {
+	if ( match != podium.match || cl.serverId != podium.serverId || slot < 0 ||
+		 slot >= podium.remaining || podium.clips[slot].received ) return;
+	podium.clips[slot].received = qtrue;
+	if ( path ) Q_strncpyz( podium.clips[slot].path, path, sizeof(podium.clips[slot].path) );
+}
+
+static void Replay_PodiumTick( unsigned now ) {
+	if ( !podium.match ) return;
+	if ( cls.state != CA_ACTIVE || cl.serverId != podium.serverId || !CL_MatchIntermission() ||
+		 !Cvar_VariableIntegerValue( "cl_ovaLiveHighlights" ) || (int)(now - podium.expires) >= 0 ) {
+		memset( &podium, 0, sizeof(podium) );
+		if ( replay.live && liveReplay.rank ) CL_LiveReplayStop();
+		return;
+	}
+	if ( replay.file ) return;
+	while ( podium.remaining ) {
+		const int slot = podium.remaining - 1;
+		int start = podium.startAt;
+		if ( !podium.clips[slot].received &&
+			 (int64_t)cl.serverTime < (int64_t)start + OVA_PODIUM_GRACE_MS ) return;
+		--podium.remaining;
+		if ( !podium.clips[slot].path[0] ) continue;
+		/* The winner transfers first. Play verified paths in reverse order,
+		 * skipping failures without renumbering the surviving clips. */
+		if ( podium.started ) start = (int)MIN( INT_MAX, (int64_t)cl.serverTime + OVA_PODIUM_GAP_MS );
+		else start = (int)MAX( start, MIN( INT_MAX, (int64_t)cl.serverTime + 1000 ) );
+		if ( !CL_LiveReplayStart( podium.clips[slot].path, podium.match, start ) ) continue;
+		liveReplay.rank = slot + 1;
+		podium.started = qtrue;
+		return;
+	}
+	Film_Open();
+	memset( &podium, 0, sizeof(podium) );
+}
+
 void CL_LiveReplayTick( void ) {
 	const unsigned now = Sys_Milliseconds();
 	if ( CL_ReplayActive() ) return;
+	Film_Tick( now );
+	if ( liveReplay.preview ) {
+		if ( film.open && CL_MatchIntermission() && cl.serverId==liveReplay.serverId ) return;
+		CL_LiveReplayStop();
+	}
+	Replay_PodiumTick( now );
 	CL_LiveArenaTick( now );
 	if ( !replay.live ) return;
 	if ( cls.state != CA_ACTIVE || cl.serverId != liveReplay.serverId ||
@@ -1260,7 +1375,7 @@ void CL_LiveReplayTick( void ) {
 		CL_LiveReplayStop();
 		return;
 	}
-	if ( liveReplay.round && !liveReplay.roundVMPrepared ) {
+	if ( (liveReplay.round || liveReplay.rank) && !liveReplay.roundVMPrepared ) {
 		/* Compile or reset on a separate frame before indexing and loading the scene. */
 		liveReplay.roundVMPrepared = CL_PrepareRoundReplayVM();
 		if ( !liveReplay.roundVMPrepared ) CL_LiveReplayStop();
@@ -1297,19 +1412,13 @@ void CL_LiveReplayTick( void ) {
 			}
 			return;
 		}
-		if ( !CL_ReplayLiveVoiceFinished() ||
-			 (liveReplay.startAt && cl.serverTime - liveReplay.startAt > 100) ) {
-			if ( liveReplay.startAt ) {
-				Com_DPrintf( "OVA_LIVE_HIGHLIGHT_MISSED server=%d scheduled=%d voiceBusy=%d\n",
-					cl.serverTime, liveReplay.startAt, !CL_ReplayLiveVoiceFinished() );
-				CL_LiveReplayStop();
-			}
-			return;
-		}
+		/* Loading and voice completion may miss a single frame. Keep the
+		 * verified clip pending within its existing bounded load deadline. */
+		if ( !CL_ReplayLiveVoiceFinished() ) return;
 		S_StopAllSounds();
 		liveReplay.audible = qtrue;
 		liveReplay.startedAt = now;
-		liveReplay.deadline = now + OVA_HIGHLIGHT_MAX_MSEC;
+		liveReplay.deadline = now + OVA_HIGHLIGHT_MAX_MSEC + 500u;
 		Com_DPrintf( "OVA_LIVE_HIGHLIGHT_START server=%d recorded=%i end=%i player=%i\n",
 			cl.serverTime, (int)replay.position, replay.seriesEnd, replay.player );
 		return;
@@ -1317,13 +1426,25 @@ void CL_LiveReplayTick( void ) {
 	CL_ReplayFrame();
 	if ( replay.live && !replay.seriesActive ) {
 		Com_DPrintf( "OVA_LIVE_HIGHLIGHT_END server=%i message=%i\n", cl.serverTime, cl.snap.messageNum );
-		if ( liveReplay.startAt ) {
+		if ( liveReplay.startAt && (!liveReplay.rank || !podium.remaining) ) {
 			liveReplayReview.serverId = cl.serverId;
 			liveReplayReview.time = cl.serverTime;
 		}
 		if ( liveReplay.recording && CL_VideoRecording() ) finishLiveCapture = qtrue;
 		liveReplay.recording = qfalse;
-		if ( arenaQueue.match == replay.match && arenaQueue.serverId == cl.serverId && arenaQueue.count > 0 ) {
+		if ( liveReplay.rank ) {
+			podium.clips[liveReplay.rank-1].played = qtrue;
+			if ( !podium.remaining ) {
+				Film_Open();
+				memset( &podium, 0, sizeof(podium) );
+				if ( film.open && Replay_Seek( MAX(replay.highlight.start,replay.highlight.impact-250) ) ) {
+					liveReplay.preview = qtrue;
+					S_StopAllSounds();
+					return;
+				}
+			}
+			CL_LiveReplayStop();
+		} else if ( arenaQueue.match == replay.match && arenaQueue.serverId == cl.serverId && arenaQueue.count > 0 ) {
 			arenaQueue.active = qtrue;
 			arenaQueue.nextAt = now + 650;
 			CL_LiveReplayStop();
@@ -1347,12 +1468,12 @@ qboolean CL_LiveReplayPlaying( void ) {
 }
 
 qboolean CL_LiveReplayPending( void ) {
-	return replay.live;
+	return (replay.live && !liveReplay.preview) || podium.match;
 }
 
 int CL_LiveReplayReviewTime( void ) {
 	if ( !CL_MatchIntermission() ) return 0;
-	if ( CL_LiveReplayPlaying() && liveReplay.startAt ) return -1;
+	if ( (podium.match && podium.started) || (CL_LiveReplayPlaying() && liveReplay.startAt) ) return -1;
 	return cl.serverId == liveReplayReview.serverId ? liveReplayReview.time : 0;
 }
 
@@ -1420,7 +1541,8 @@ const char *CL_ArenaReplayLabel( void ) {
 	}
 	const char *kind = "LONG RANGE ROCKET KILL";
 	const char *unit = "U";
-	if ( highlight.kind == OVA_HIGHLIGHT_ROUND_END ) return "LAST ROUND";
+	if ( highlight.kind == OVA_HIGHLIGHT_ROUND_END ) return "ROUND FINISH";
+	if ( highlight.kind == OVA_HIGHLIGHT_FINISH ) return "FINISH";
 	if ( highlight.kind == OVA_HIGHLIGHT_MIDAIR_ROCKET ) kind = "MIDAIR ROCKET KILL";
 	if ( highlight.kind == OVA_HIGHLIGHT_MIDAIR_RAIL ) kind = "MIDAIR RAIL KILL";
 	if ( highlight.kind == OVA_HIGHLIGHT_RAIL_FLICKSHOT ) {
@@ -1474,7 +1596,8 @@ void CL_LiveReplayTitle( void ) {
 	char player[MAX_NAME_LENGTH];
 	int elapsed = OVA_HIGHLIGHT_TITLE_LEAD_MS;
 
-	if ( !replay.live || !replay.started || liveReplay.arena || replay.highlightFrag < 0 ) return;
+	if ( liveReplay.preview || !replay.live || !replay.started || liveReplay.arena ||
+		 (replay.highlightFrag < 0 && replay.highlight.kind != OVA_HIGHLIGHT_ROUND_END) ) return;
 	if ( !playing ) {
 		const int64_t untilStart = (int64_t)liveReplay.startAt - cl.serverTime;
 		float remaining;
@@ -1486,11 +1609,23 @@ void CL_LiveReplayTitle( void ) {
 	SCR_FillRect( x, 20, 196, 22, panel );
 	SCR_FillRect( x, 20, 196, 1, edge );
 	SCR_FillRect( x, 41, 196, 1, accent );
-	if ( playing ) SCR_DrawLabelBox( x + 6, 25, 184, qtrue, "MATCH HIGHLIGHT", colorWhite );
+	if ( liveReplay.rank ) {
+		int round = replay.highlightFrag >= 0 ? replay.frags[replay.highlightFrag].round : replay.frame.roundStarted;
+		SCR_DrawLabelBox( x+6, 25, 184, qtrue, round > 0 ?
+			va( "TOP %d    /    ROUND %d", liveReplay.rank, round ) :
+			va( "MATCH HIGHLIGHT    /    #%d", liveReplay.rank ), colorWhite );
+		if ( playing ) {
+			Q_strncpyz( player, Info_ValueForKey( liveReplay.config.stringData +
+				liveReplay.config.stringOffsets[CS_PLAYERS + replay.highlight.attacker], "n" ), sizeof(player) );
+			Q_CleanStr( player );
+			SCR_FillRect( x, 42, 196, 20, panel );
+			SCR_DrawLabelBox( x+6, 46, 184, qtrue, player, colorWhite );
+		}
+	} else if ( playing ) SCR_DrawLabelBox( x + 6, 25, 184, qtrue, "MATCH HIGHLIGHT", colorWhite );
     else SCR_DrawLabelBox( x + 6, 25, 184, qtrue, va("MATCH HIGHLIGHT  /  IN %i", (OVA_HIGHLIGHT_TITLE_LEAD_MS-elapsed+999)/1000), colorWhite );
 
 	if ( !playing && elapsed >= REPLAY_TITLE_SLIDE ) {
-		const int round = replay.frags[replay.highlightFrag].round;
+		const int round = replay.highlightFrag >= 0 ? replay.frags[replay.highlightFrag].round : replay.frame.roundStarted;
 		const float alpha = Com_Clamp( 0.f, 1.f, (OVA_HIGHLIGHT_TITLE_LEAD_MS - elapsed) / 280.f );
 		const vec4_t ink = { 1.f, 1.f, 1.f, alpha };
 		const vec4_t caption = { .05f, .05f, .06f, .82f * alpha };
@@ -1511,7 +1646,7 @@ void CL_LiveReplayTitle( void ) {
 		SCR_FillRect( (640 - captionWidth) / 2, 209, captionWidth, round > 0 ? 44 : 28, caption );
 		SCR_DrawStringExt( (640 - width) / 2, 216, 12, player, ink, qtrue, qfalse );
 		if ( round > 0 ) {
-			const char *label = va( "ROUND %d", round );
+			const char *label = liveReplay.rank ? va( "#%d    /    ROUND %d", liveReplay.rank, round ) : va( "ROUND %d", round );
 			SCR_DrawLabelBox( 10, 235, 620, qtrue, label, ink );
 		}
 	}
@@ -1546,6 +1681,7 @@ void CL_ReplayFinishCapture( void ) {
 	replay.finishCapture = qfalse;
 	finishLiveCapture = qfalse;
 	CL_CloseAVI( qfalse );
+	if ( Replay_ExportWorker() ) Cbuf_AddText( "quit\n" );
 }
 
 static qboolean Replay_CaptureOverlaySupported( void ) {
@@ -1600,7 +1736,7 @@ void CL_ReplayClose( void ) {
 			arenaVisibleAt = arenaSourceAt = 0;
 		} else if ( !replay.historicalBoard ) Replay_RememberArena();
 		if ( liveReplay.recording && CL_VideoRecording() ) finishLiveCapture = qtrue;
-		CL_StopReplayCGame( round != 0 );
+		CL_StopReplayCGame( round != 0 || (liveReplay.rank && podium.remaining) );
 		if ( liveReplay.audible ) S_StopAllSounds();
 		memset( &liveReplay, 0, sizeof(liveReplay) );
 	}
@@ -1715,7 +1851,7 @@ static qboolean Replay_StartHighlight( const ovaHighlight_t *clip, int frag ) {
 		 * A shorter tail may remove unrelated speech from an otherwise valid cut. */
 		start = clip->start;
 		end = clip->impact + 550;
-		if ( replay.live || end >= clip->end ||
+		if ( end >= clip->end ||
 			 !Replay_FitAudioCut( clip->attacker, replay.speed, &start, &end, OVA_HIGHLIGHT_MAX_MSEC ) ||
 			 start < replay.frags[frag].occupantSince || end > replay.frags[frag].occupantUntil ) return qfalse;
 	}
@@ -1727,7 +1863,7 @@ static qboolean Replay_StartHighlight( const ovaHighlight_t *clip, int frag ) {
 	replay.seriesEnd = end;
 	replay.seriesNext = replay.fragCount;
 	replay.lastFrag = -1;
-	Replay_QueueSeek( start );
+	if ( !replay.live || (int)replay.position != start ) Replay_QueueSeek( start );
 	Com_DPrintf( "OVA_REPLAY_HIGHLIGHT: kind=%i score=%i player=%i duration=%i wall=%i\n",
 		clip->kind, clip->score, clip->attacker, end - start, (int)ceil((end-start) / (double)replay.speed) );
 	return qtrue;
@@ -1959,11 +2095,34 @@ static void Replay_ToggleControls( void ) {
 	replay.cursorY = REPLAY_BAR_Y + REPLAY_BAR_H / 2;
 }
 
+// A packet demo has no multi-player frame index. Keep its controls
+// separate from .ovareplay seeking, follow cameras and live highlights.
+static qboolean Demo_Active( void ) {
+	return cls.state == CA_ACTIVE && clc.demoplaying && clc.demofile &&
+		!com_timedemo->integer && !replay.file;
+}
+
+static void Demo_ToggleMenu( void ) {
+	clc.demoMenuHidden = !clc.demoMenuHidden;
+	CL_ResetMouseDeltas();
+}
+
 static void CL_ReplayCommand_f( void ) {
 	const char *action = Cmd_Argv( 1 );
 	const char *arg = Cmd_Argv( 2 );
 	int value;
 
+	if ( Demo_Active() ) {
+		if ( !Q_stricmp( action, "menu" ) ) Demo_ToggleMenu();
+		else if ( !Q_stricmp( action, "pause" ) ) clc.demoMenuPaused = !clc.demoMenuPaused;
+		else if ( !Q_stricmp( action, "speed" ) && *arg && atof(arg) >= .25 && atof(arg) <= 4 )
+			clc.demoRateQuarters = (int)(atof(arg)*4 + .5);
+		else if ( !Q_stricmp( action, "status" ) )
+			Com_Printf( "Demo controls visible=%i paused=%i speed=%gx\n", !clc.demoMenuHidden,
+				clc.demoMenuPaused, clc.demoRateQuarters * .25 );
+		else Com_Printf( "Demo controls  replay menu [M / F10]   pause [F6]   speed 0.25-4 [Up/Down]   status\n" );
+		return;
+	}
 	if ( !Q_stricmp( action, "live" ) && Cvar_VariableIntegerValue( "developer" ) ) {
 		if ( !Replay_Path( arg, qfalse ) || strlen( arg ) >= MAX_QPATH - 20 ||
 			 !CL_LiveReplayStart( va( "replays/%s.ovareplay", arg ), 0, 0 ) )
@@ -2179,7 +2338,44 @@ static void Replay_ClickButton( int button ) {
 	}
 }
 
+static const replayButton_t demoButtons[] = {
+	{ 78, 25, 91, { "Pause [F6]", "Play [F6]" } },
+	{ 175, 25, 84, { "Slower", NULL } },
+	{ 265, 25, 84, { "Faster", NULL } },
+	{ 355, 25, 100, { "Start MP4 [F11]", NULL } },
+	{ 461, 25, 101, { "Hide [M]", NULL } }
+};
+
+static qboolean Demo_Hover( const replayButton_t *b ) {
+	return clc.demoCursorX >= b->x && clc.demoCursorX < b->x + b->width &&
+		clc.demoCursorY >= b->y && clc.demoCursorY < b->y + REPLAY_BUTTON_HEIGHT;
+}
+
+static qboolean Demo_Key( int key, qboolean repeated ) {
+	static const int keys[] = { K_F6, K_DOWNARROW, K_UPARROW, K_F11, 'm' };
+	int i;
+	if ( Key_GetCatcher() ) return qfalse;
+	if ( key == K_MOUSE1 && !clc.demoMenuHidden && !CL_VideoRecording() ) {
+		for ( i = 0; i < ARRAY_LEN(demoButtons); i++ )
+			if ( Demo_Hover( &demoButtons[i] ) ) { key = keys[i]; break; }
+		if ( key == K_MOUSE1 ) return qtrue;
+	}
+	switch ( key ) {
+	case K_ESCAPE: if ( clc.demoMenuHidden || CL_VideoRecording() ) return qfalse;
+		// fall through
+	case 'm': case K_F10: if ( !repeated ) Demo_ToggleMenu(); break;
+	case K_F6: if ( !repeated ) clc.demoMenuPaused = !clc.demoMenuPaused; break;
+	case K_UPARROW: if ( !repeated && clc.demoRateQuarters < 16 ) clc.demoRateQuarters++; break;
+	case K_DOWNARROW: if ( !repeated && clc.demoRateQuarters > 1 ) clc.demoRateQuarters--; break;
+	case K_F11: if ( !repeated ) Cbuf_AddText( CL_VideoRecording() ? "stopvideo\n" : "video-mp4\n" ); break;
+	default: return qfalse;
+	}
+	return qtrue;
+}
+
 qboolean CL_ReplayKey( int key, qboolean repeated ) {
+	if ( Demo_Active() ) return Demo_Key( key, repeated );
+	if ( Film_Key( key, repeated ) ) return qtrue;
 	if ( replay.live || !replay.started || Key_GetCatcher() ) return qfalse;
 	switch ( key ) {
 	case K_F5: if ( !repeated ) Replay_ToggleThirdPerson(); return qtrue;
@@ -2252,6 +2448,16 @@ qboolean CL_ReplayKey( int key, qboolean repeated ) {
 }
 
 qboolean CL_ReplayMouse( int dx, int dy ) {
+	if ( Demo_Active() && !clc.demoMenuHidden && !CL_VideoRecording() && !Key_GetCatcher() ) {
+		clc.demoCursorX = Com_Clamp( 0, 639, clc.demoCursorX + dx * 640.f / MAX(1,cls.glconfig.vidWidth) );
+		clc.demoCursorY = Com_Clamp( 0, 479, clc.demoCursorY + dy * 480.f / MAX(1,cls.glconfig.vidHeight) );
+		return qtrue;
+	}
+	if ( CL_HighlightDialog() && !Key_GetCatcher() ) {
+		film.x = Com_Clamp( 0, 639, film.x + dx * 640.0f / MAX(1,cls.glconfig.vidWidth) );
+		film.y = Com_Clamp( 0, 479, film.y + dy * 480.0f / MAX(1,cls.glconfig.vidHeight) );
+		return qtrue;
+	}
 	if ( replay.live || !replay.started || !replay.cursor || Key_GetCatcher() ) return qfalse;
 	replay.cursorX = Com_Clamp( 0.0f, 639.0f, replay.cursorX + dx * 640.0f / MAX(1, cls.glconfig.vidWidth) );
 	replay.cursorY = Com_Clamp( 0.0f, 479.0f, replay.cursorY + dy * 480.0f / MAX(1, cls.glconfig.vidHeight) );
@@ -2274,6 +2480,30 @@ void CL_ReplayDraw( void ) {
 	char line[96];
 	char view[32];
 	qhandle_t buttonShader;
+	if ( Demo_Active() ) {
+		qhandle_t cursor;
+		if ( clc.demoMenuHidden || CL_VideoRecording() || Key_GetCatcher() ) return;
+		SCR_FillRect( 68, 5, 504, 42, panel );
+		SCR_FillRect( 68, 5, 504, 1, progress );
+		Com_sprintf( line, sizeof(line), "DEMO    %s    %gx     Up / Down  Speed     M / F10  Menu     F11  Start / stop MP4",
+			clc.demoMenuPaused ? "Paused" : "Playing", clc.demoRateQuarters * .25 );
+		SCR_DrawLabelBox( 78, 10, 484, qtrue, line, colorWhite );
+		buttonShader = re.RegisterShaderNoMip( "gfx/openvamparena/ui/final/selection" );
+		for ( i = 0; i < ARRAY_LEN(demoButtons); i++ ) {
+			const replayButton_t *b = &demoButtons[i];
+			float x = b->x, y = b->y, w = b->width, h = REPLAY_BUTTON_HEIGHT;
+			SCR_AdjustFrom640( &x, &y, &w, &h );
+			re.SetColor( Demo_Hover(b) ? buttonHover : buttonFace );
+			re.DrawStretchPic( x, y, w, h, .5f, 0, 1, 1, buttonShader ? buttonShader : cls.whiteShader );
+			re.SetColor( NULL );
+			SCR_FillRect( b->x + 1, b->y, b->width - 12, 1, buttonShine );
+			SCR_FillRect( b->x + 1, b->y + REPLAY_BUTTON_HEIGHT - 1, b->width - 12, 1, buttonShade );
+			SCR_DrawLabelBox( b->x + 5, b->y + 1, b->width - 10, qtrue, b->labels[i == 0 && clc.demoMenuPaused], colorWhite );
+		}
+		cursor = re.RegisterShaderNoMip( "gfx/openvamparena/ui/cursor" );
+		if ( cursor ) SCR_DrawPic( clc.demoCursorX - 13, clc.demoCursorY - 12.5f, 32, 32, cursor );
+		return;
+	}
 	if ( replay.live || !replay.file || replay.controlsHidden ) return;
 	SCR_FillRect( 68, 5, 504, replay.started ? (Replay_HasHighlight() ? 157 : 140) : 55, panel );
 	if ( !replay.started ) {

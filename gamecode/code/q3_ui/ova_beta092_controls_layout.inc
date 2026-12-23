@@ -22,9 +22,7 @@ static qboolean OVA_ControlsPageKey(int key) {
     if(s_controls.waitingforkey)return qfalse;
     return UI_OVAScrollKey(&s_controls.menu,key,qtrue);
 }
-static void OVA_ControlsDraw(void) {
-    vec4_t secondary={.71f,.71f,.74f,1};
-    static const ovaSettingHelp_t help[]={
+static const ovaSettingHelp_t inputHelp[]={
         {ID_MOUSESPEED,"Set how far the view moves with the mouse.","sensitivity",NULL},
         {ID_FREELOOK,"Use the mouse to look vertically.","cl_freelook",NULL},
         {ID_INVERTMOUSE,"Reverse vertical mouse movement.","m_pitch","negative / positive"},
@@ -38,6 +36,9 @@ static void OVA_ControlsDraw(void) {
         {ID_ZOOMFOV,"Set the field of view when zoomed in.","cg_zoomfov",NULL},
         {ID_ZOOMTOGGLE,"Toggle zoom with a press or hold the key.","cg_zoomToggle",NULL}
     };
+static void OVA_ControlsDraw(void) {
+    vec4_t secondary={.71f,.71f,.74f,1};
+
     static const char *const mouseHelp[]={
         "Turn faster as the mouse moves faster.","Change the shape of mouse acceleration.",
         "Set the mouse speed offset for acceleration.","Limit the accelerated sensitivity.",
@@ -50,9 +51,10 @@ static void OVA_ControlsDraw(void) {
     s_controls.changesmade=OVA095_ControlsDirty();
     UI_OVASetAccept(&s_controls.apply.generic,s_controls.changesmade && !s_controls.waitingforkey);
     Menu_Draw(&s_controls.menu);
+    if(!s_controls.waitingforkey)UI_OVADrawResets(&s_controls.menu);
     item=Menu_ItemAtCursor(&s_controls.menu);
     if(!s_controls.waitingforkey) {
-        UI_OVAMenuSettingHelp(&s_controls.menu,help,(int)(sizeof(help)/sizeof(help[0])));
+        UI_OVAMenuSettingHelp(&s_controls.menu,inputHelp,(int)(sizeof(inputHelp)/sizeof(inputHelp[0])));
         for(i=0;i<6;i++)if(item==&ovaControlsMouse[i].generic || (i==4 && item==&ovaControlsStyle.generic))
             UI_OVADrawSettingHelp(item,mouseHelp[i],ovaControlsMouseNames[i],mouseRange[i]);
     }

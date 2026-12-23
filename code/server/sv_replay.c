@@ -26,17 +26,16 @@
 #define REPLAY_NOTICE_CAPACITY REPLAY_PENDING_PUBLICATIONS
 #define REPLAY_PUBLICATION_RETRY_MS 250
 #define REPLAY_HIGHLIGHT_CANDIDATES 8
-#define REPLAY_BOARD_CANDIDATES 8
+#define REPLAY_BOARD_CANDIDATES 24
 #define REPLAY_ELIMINATION_GAMETYPE 8
 #define REPLAY_RACE_GAMETYPE 2
 #define REPLAY_RACE_KEYFRAMES (86400000 / OVA_REPLAY_KEY_MSEC + 2)
 #define REPLAY_RACE_PENDING 16
 #define REPLAY_RACE_NOTICES 8
 #define REPLAY_ROUND_OFFER_MSEC 6500
-#define REPLAY_BOARD_EXPIRY 90000
 #define REPLAY_INTERMISSION_TAIL 15000
 #define REPLAY_BOARD_INTERMISSION_TAIL 45000
-#define REPLAY_REVIEW_LIMIT 60000
+#define REPLAY_REVIEW_LIMIT (OVA_MATCH_REVIEW_MS + OVA_PODIUM_LIMIT_MS)
 /* Basic frag rewards and the match cue can occupy the voice channel even
  * when the server has no recent extended award events to budget. */
 #define REPLAY_HIGHLIGHT_LEAD 4000
@@ -55,6 +54,8 @@ typedef char replay_entity_size[sizeof(entityState_t) == OVA_REPLAY_ENTITY_WORDS
 typedef char replay_player_size[sizeof(playerState_t) == OVA_REPLAY_PLAYER_WORDS * 4 ? 1 : -1];
 typedef char replay_event_size[sizeof(ovaReplayEvent_t) == 32 ? 1 : -1];
 typedef char replay_frame_size[REPLAY_FRAME_BYTES <= OVA_REPLAY_MAX_PAYLOAD ? 1 : -1];
+/* Replay_FinalizeBoardQueue reserves a slot for the round end. */
+typedef char replay_board_count[OVA_PODIUM_SIZE - 1 <= OVA_HIGHLIGHT_BOARD_COUNT ? 1 : -1];
 
 enum {
 	REPLAY_KEY = 1,
@@ -1281,11 +1282,23 @@ static void Replay_ConsiderHighlight( const char *value ) {
 		return;
 	}
 	if ( !OVA_HighlightParse( value, strlen(value), &clip ) ||
-		 clip.kind == OVA_HIGHLIGHT_ROUND_END || clip.start < replay.firstTime || clip.impact != sv.time ||
-		 !replay.playerSince[clip.attacker] || replay.playerSince[clip.attacker] > clip.start ||
+		 clip.kind == OVA_HIGHLIGHT_ROUND_END || clip.impact != sv.time ||
+		 !replay.playerSince[clip.attacker] || sv.time > INT_MAX - 3200 ||
 		 replay.playerConnection[clip.attacker] != svs.clients[clip.attacker].lastConnectTime ) return;
 
-	for ( i = 1; i < REPLAY_HIGHLIGHT_CANDIDATES; ++i ) {
+	/* Expand from the verified shot, bounded by this life, round and the
+	 * decoder window. Never pull warmup or a previous occupant into a cut. */
+	clip.end = MIN( clip.start + (int64_t)OVA_HIGHLIGHT_MAX_MSEC, clip.end + (int64_t)750 );
+	clip.start = MAX( MAX( replay.firstTime, replay.playerSince[clip.attacker] ),
+		MAX( replay.roundStartTime, MAX( clip.start - 950, clip.end - OVA_HIGHLIGHT_MAX_MSEC ) ) );
+	if ( clip.impact - clip.start < 420 ) return;
+	for ( i = 0; i < REPLAY_HIGHLIGHT_CANDIDATES; ++i ) {
+		ovaHighlight_t *pending = &replay.highlights[i];
+		if ( pending->kind && pending->attacker == clip.attacker && pending->impact == clip.impact ) {
+			if ( pending->score >= clip.score ) return;
+			weakest = i;
+			break;
+		}
 		if ( replay.highlights[i].score < replay.highlights[weakest].score ) weakest = i;
 	}
 	if ( clip.score > replay.highlights[weakest].score ) replay.highlights[weakest] = clip;
@@ -1301,19 +1314,25 @@ static void Replay_ConsiderHighlight( const char *value ) {
 }
 
 static qboolean Replay_BoardOverlap( const ovaHighlight_t *a, const ovaHighlight_t *b ) {
-	return a->kind && b->kind && a->attacker == b->attacker && a->start < b->end && b->start < a->end;
+	if ( !a->kind || !b->kind ) return qfalse;
+	/* Collapse a burst, including different viewpoints of the same fight. */
+	if ( abs( a->impact - b->impact ) < 1300 &&
+		 (a->attacker == b->attacker || a->attacker == b->victim ||
+		  a->victim == b->attacker || a->victim == b->victim) ) return qtrue;
+	return a->attacker == b->attacker && a->start <= b->impact && b->start <= a->impact;
 }
 
 static int Replay_BoardBaseWeight( const ovaHighlight_t *clip ) {
-	if ( !clip->kind || sv.time - clip->impact > REPLAY_BOARD_EXPIRY ) return 0;
-	return clip->score + (REPLAY_BOARD_EXPIRY - (sv.time - clip->impact)) / 7500;
+	/* The writer stores immutable file ranges for runners-up, not whole
+	 * buffers, so an early exceptional frag never needs to expire. */
+	return clip->kind ? MAX( 1, clip->score ) : 0;
 }
 
 static void Replay_RememberBoardCut( const ovaHighlight_t *clip ) {
 	int weakest = 0, i;
 	for ( i = 0; i < REPLAY_BOARD_CANDIDATES; ++i ) {
 		ovaHighlight_t *current = &replay.boardCandidates[i];
-		if ( Replay_BoardOverlap( clip, current ) ) {
+		if ( current->kind && current->attacker == clip->attacker && current->impact == clip->impact ) {
 			if ( clip->score > current->score ) *current = *clip;
 			return;
 		}
@@ -1323,32 +1342,43 @@ static void Replay_RememberBoardCut( const ovaHighlight_t *clip ) {
 		replay.boardCandidates[weakest] = *clip;
 }
 
+static int Replay_BoardWeight( const ovaHighlight_t *clip, const ovaHighlight_t *first ) {
+	const ovaHighlight_t *winner = &replay.bestHighlight;
+	if ( !clip->kind || Replay_BoardOverlap( clip, winner ) ||
+		 (first && Replay_BoardOverlap( clip, first )) ) return 0;
+	return Replay_BoardBaseWeight( clip ) * 8 +
+		(clip->attacker != winner->attacker && (!first || clip->attacker != first->attacker) ? 2 : 0) +
+		(clip->kind != winner->kind && (!first || clip->kind != first->kind) ? 1 : 0);
+}
+
 static void Replay_FinalizeBoardQueue( void ) {
 	ovaHighlight_t chosen[OVA_HIGHLIGHT_BOARD_COUNT];
-	int count;
-	for ( count = 0; count < OVA_HIGHLIGHT_BOARD_COUNT; ++count ) {
-		int i, best = -1, bestWeight = 0;
-		for ( i = 0; i < REPLAY_BOARD_CANDIDATES; ++i ) {
-			const ovaHighlight_t *clip = &replay.boardCandidates[i];
-			int j, weight = Replay_BoardBaseWeight( clip );
-			qboolean samePlayer = qfalse, sameKind = qfalse;
-			if ( !weight || Replay_BoardOverlap( clip, &replay.bestHighlight ) ) continue;
-			for ( j = 0; j < count; ++j ) {
-				if ( Replay_BoardOverlap( clip, &chosen[j] ) ) break;
-				samePlayer |= clip->attacker == chosen[j].attacker;
-				sameKind |= clip->kind == chosen[j].kind;
-			}
-			if ( j < count ) continue;
-			weight += (samePlayer ? 0 : 12) + (sameKind ? 0 : 8);
-			if ( best < 0 || weight > bestWeight ||
-				 (weight == bestWeight && clip->impact < replay.boardCandidates[best].impact) ) {
-				bestWeight = weight;
-				best = i;
-			}
+	int count = 0, bestWeight = 0;
+	/* Evaluate the two remaining places together. A single high-scoring
+	 * exchange can overlap two independent cuts. Prefer a complete podium
+	 * of valid scenes, then total score, with variety breaking ties. */
+	for ( int i = 0; i < REPLAY_BOARD_CANDIDATES; ++i ) {
+		const ovaHighlight_t *a = &replay.boardCandidates[i];
+		int weight = Replay_BoardWeight( a, NULL );
+		if ( !weight ) continue;
+		if ( count < 2 && (weight > bestWeight ||
+			 (weight == bestWeight && a->impact < chosen[0].impact)) ) {
+			chosen[0] = *a;
+			count = 1;
+			bestWeight = weight;
 		}
-		if ( best < 0 ) break;
-		chosen[count] = replay.boardCandidates[best];
+		for ( int j = i + 1; j < REPLAY_BOARD_CANDIDATES; ++j ) {
+			const ovaHighlight_t *b = &replay.boardCandidates[j];
+			int other = Replay_BoardWeight( b, a );
+			if ( !other || (count == 2 && weight + other <= bestWeight) ) continue;
+			int swap = b->score > a->score || (b->score == a->score && b->impact < a->impact);
+			chosen[0] = swap ? *b : *a;
+			chosen[1] = swap ? *a : *b;
+			count = 2;
+			bestWeight = weight + other;
+		}
 	}
+	replay.highlightQueue[0] = '\0';
 	for ( int i = 0; i < count; ++i ) {
 		char text[OVA_HIGHLIGHT_TEXT];
 		replay.boardOrder[i] = chosen[i];
@@ -1375,11 +1405,16 @@ static void Replay_CheckHighlights( qboolean finishing ) {
 	for ( i = 0; i < REPLAY_HIGHLIGHT_CANDIDATES; ++i ) {
 		ovaHighlight_t *clip = &replay.highlights[i];
 		if ( !clip->kind ) continue;
-		if ( !replay.playerSince[clip->attacker] || replay.playerSince[clip->attacker] > clip->start ) {
+		/* A death or intermission can shorten the tail, but must not throw
+		 * away the last scored kill. Never follow a re-used client slot. */
+		if ( finishing || !replay.playerSince[clip->attacker] )
+			clip->end = MIN( clip->end, sv.time );
+		if ( replay.playerConnection[clip->attacker] != svs.clients[clip->attacker].lastConnectTime ||
+			 replay.playerSince[clip->attacker] > clip->start || clip->end <= clip->impact ) {
 			memset( clip, 0, sizeof(*clip) );
 		} else if ( sv.time >= clip->end ) {
 			Replay_RememberBoardCut( clip );
-			if ( clip->score > replay.bestHighlight.score ||
+			if ( !replay.bestHighlight.kind || clip->score > replay.bestHighlight.score ||
 				 (clip->score == replay.bestHighlight.score && clip->impact < replay.bestHighlight.impact) )
 				replay.bestHighlight = *clip;
 			memset( clip, 0, sizeof(*clip) );
@@ -1443,12 +1478,13 @@ static void Replay_CompleteRound( void ) {
 	memset( cut, 0, sizeof(*cut) );
 	for ( i = 0; i < sv.maxclients; ++i ) {
 		const int since = replay.playerSince[i];
-		const int start = MAX( replay.roundStartTime, MAX( since, sv.time - 3500 ) );
+		const int start = MAX( replay.roundStartTime, MAX( since, sv.time - 4600 ) );
 		if ( !since || svs.clients[i].state != CS_ACTIVE ||
 			 replay.playerConnection[i] != svs.clients[i].lastConnectTime ||
 			 sv.time - start < 100 || (cut->kind && start >= cut->start) ) continue;
-		*cut = (ovaHighlight_t){ OVA_HIGHLIGHT_ROUND_END, i, i, start, sv.time, sv.time + 750, 0, 0, 0 };
+		*cut = (ovaHighlight_t){ OVA_HIGHLIGHT_ROUND_END, i, i, start, sv.time, sv.time + 1250, 0, 0, 0 };
 	}
+	/* Unscored views belong to the arena boards only, never the podium. */
 }
 
 void SV_ReplayPresentationConfig( int index, const char *value ) {
@@ -1576,8 +1612,9 @@ static void Replay_OfferParticipant( unsigned i, client_t *client ) {
 	if ( replay.intermissionAt && replay.highlight[0] && startAt <= INT_MAX && startAt - sv.time >= 250 &&
 		 !strcmp( Info_ValueForKey( client->userinfo, "cl_ovaLiveHighlights" ), "1" ) ) {
 		SV_SendServerCommand( client, "ova_replay_highlight %u %d %d", replay.serial, replay.meta.match, (int)startAt );
-		if ( !strcmp( Info_ValueForKey( client->userinfo, "cl_ovaArenaReplayLive" ), "1" ) )
-			SV_SendServerCommand( client, "ova_replay_arena %u %d %d", replay.serial, replay.meta.match, replay.boardCount );
+		/* New clients use the same two validated ranges for full screen.
+		 * Earlier clients ignore the extra argument and keep the winner. */
+		SV_SendServerCommand( client, "ova_replay_arena %u %d %d top3", replay.serial, replay.meta.match, replay.boardCount );
 	}
 	SV_SendServerCommand( client, "ova_replay_ready %u", replay.serial );
 	transferSeats[i].offered = qtrue;
@@ -1644,7 +1681,8 @@ void SV_ReplayCapture( void ) {
 		if ( replayTransferPort->integer && replay.highlight[0] ) {
 			Replay_ScheduleHighlight();
 			if ( replay.reviewRecording )
-				replay.reviewDelay = OVA_HIGHLIGHT_TITLE_LEAD_MS + OVA_HIGHLIGHT_MAX_MSEC;
+				replay.reviewDelay = OVA_HIGHLIGHT_TITLE_LEAD_MS + OVA_PODIUM_GRACE_MS +
+					OVA_HIGHLIGHT_MAX_MSEC + replay.boardCount * (OVA_PODIUM_GAP_MS + OVA_HIGHLIGHT_MAX_MSEC);
 		} else if ( replay.reviewRecording ) {
 			replay.intermissionAt = sv.time;
 			replay.highlightStartAt = 0;

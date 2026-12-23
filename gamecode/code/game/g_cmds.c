@@ -4015,8 +4015,8 @@ void Cmd_CallVote_f( gentity_t *ent ) {
     }
 	// if there is still a vote to be executed
 	if ( level.voteExecuteTime ) {
-        if (OVA_FinalReviewPending()) {
-            trap_SendServerCommand(ent - g_entities, "print \"A passed vote is waiting for the final scoreboard.\n\"");
+        if (OVA_FinalReviewPending() || G_IsMapVote() || level.ovaNextMapPick) {
+            trap_SendServerCommand(ent - g_entities, "print \"A passed vote is still pending.\n\"");
             return;
         }
         G_ExecutePendingVote();

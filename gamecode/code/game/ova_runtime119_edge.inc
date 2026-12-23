@@ -266,14 +266,15 @@ qboolean PM_OpenVampArenaEdgeStepReady(void) {
     int recovery=pm->ps->stats[STAT_EDGEJUMPTIME];
     if(!pm->ovaQlPhysics || !(pm->pmove_ratflags&RAT_EDGEASSIST) ||
        pm->ps->pm_type!=PM_NORMAL || pm->waterlevel>=2 || pml.walking ||
-       pm->ps->groundEntityNum!=ENTITYNUM_NONE || !(pm->ps->velocity[2]>0.0f) ||
+       pm->ps->groundEntityNum!=ENTITYNUM_NONE || (!pm->ovaArenaSteps && !(pm->ps->velocity[2]>0.0f)) ||
        (pm->ps->stats[STAT_EXTFLAGS]&EXTFL_EDGEASSIST_USED))return qfalse;
     if(pm->ovaMovementValid){jump=jump&&(pm->ovaEdgeMask&1);duck=duck&&(pm->ovaEdgeMask&2);}
     /* Takeoff eligibility is determined before SlideMove can clip the
      * incoming velocity upward against geometry. */
     if(jump)return PM_OVAJumpReady(recovery,pm->ovaClassicMovement) &&
         (!(pm->ps->pm_flags&PMF_JUMP_HELD) || (pm->pmove_ratflags&RAT_AUTOHOP));
-    return duck && (pm->ps->pm_flags&PMF_DUCKED) && recovery==0;
+    return duck && (pm->ps->pm_flags&PMF_DUCKED) && recovery==0 &&
+        (!pm->ovaArenaSteps || !pml.groundPlane);
 }
 
 /* Caller has already found an upward step and real walkable map support.
@@ -281,7 +282,7 @@ qboolean PM_OpenVampArenaEdgeStepReady(void) {
  * step with a narrower footprint, not a threshold on the incoming VZ. */
 qboolean PM_OpenVampArenaEdgeStepComplete(float incomingZ) {
     qboolean jump=pm->cmd.upmove>=10;
-    if(!(incomingZ>0.0f))return qfalse;
+    if(!pm->ovaArenaSteps && !(incomingZ>0.0f))return qfalse;
     if(!jump){
         vec3_t mins,maxs,down;trace_t support;int i;
         if(!(pm->ps->velocity[2]>=0.0f))return qfalse;

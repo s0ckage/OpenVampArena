@@ -516,6 +516,13 @@ void RE_RenderScene( const refdef_t *fd ) {
 	parms.viewportWidth = tr.refdef.width;
 	parms.viewportHeight = tr.refdef.height;
 
+    /* The board has its own full 16:9 target, even for reduced viewsize.
+     * vk_begin_screenmap_render_pass scales these virtual coordinates. */
+    if (arenaReplay) {
+        parms.viewportX=parms.viewportY=0;
+        parms.viewportWidth=glConfig.vidWidth;
+        parms.viewportHeight=glConfig.vidHeight;
+    }
 	parms.scissorX = parms.viewportX;
 	parms.scissorY = parms.viewportY;
 	parms.scissorWidth = parms.viewportWidth;

@@ -845,8 +845,8 @@ void G_CheckDeathEAwards(gentity_t *victim, gentity_t *inflictor, gentity_t *att
 
 	switch (meansOfDeath) {
 		case MOD_TELEFRAG:
-			if (!G_IsElimTeamGT() 
-					|| level.roundNumber == level.roundNumberStarted) {
+			if (!attacker->client->ovaSpawnKillBox &&
+					(!G_IsElimTeamGT() || level.roundNumber == level.roundNumberStarted)) {
 				AwardMessage(attacker, EAWARD_TELEFRAG, ++(attacker->client->pers.awardCounts[EAWARD_TELEFRAG]));
 			}
 			break;
@@ -2421,6 +2421,7 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 	}
 
 	// do the damage
+	if ( take > 0 && take >= targ->health ) OVA_ConsiderFinish( targ, attacker, mod, take );
 	if ( ovaHighlight ) {
 		if ( mod == MOD_SHOTGUN ) {
 			if ( take > 0 && ovaShotgunHit && !ovaShotgunHit->cosmeticDamage ) {

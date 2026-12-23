@@ -1,4 +1,4 @@
-/* UI and CGAME share the original button mask. Each VM owns its shader handle. */
+/* Shared action button, inset gloss and lower shadow for all OVA menus. */
 OVA_BUTTON_PLATE_SCOPE void OVA_BUTTON_PLATE(float x, float y, float w, float h,
                                             const float *color) {
     static qhandle_t selectionShader;

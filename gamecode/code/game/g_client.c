@@ -3618,7 +3618,9 @@ else
             }*/
 	} else {
 		if (!respawn_inplace) {
+			client->ovaSpawnKillBox = qtrue;
 			G_KillBox( ent );
+			client->ovaSpawnKillBox = qfalse;
 		}
 		trap_LinkEntity (ent);
 

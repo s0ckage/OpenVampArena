@@ -542,6 +542,166 @@
       "origin": "Owner handoff OVA_WEAPONS.zip, SHA-256 46a026fedb736c85d142f30a1fccea399044f57027cfe39290e786fe46aa8d0b",
       "sha256": "c633025396ccaee65c6f92c3f05813ddfe2b758d4d94da99bea7ee41a10553de",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
+    },
+    "media/ova-weapon-models/panel-source/gauntlet.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "cf8b691086cb5fc2e9e002b42ad419ed3ae97b48031cf14edf91cea3b97f6fc1"
+    },
+    "media/ova-weapon-models/panel-source/gauntlet_1.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "d9a33ebcea298072074b4dea3e670af6d96d6a1cc559148ceca395d02524a4c9"
+    },
+    "media/ova-weapon-models/panel-source/gauntlet_2.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "d6f211785ab8cd0bc183974e53561f008838b4f2a7a6750b4b94974aecf5aedc"
+    },
+    "media/ova-weapon-models/panel-source/gauntlet_barrel.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "09a4e69597210afabfd872a3e5a8679b9ee43d31a2b3eed305ce7f75ae1c758c"
+    },
+    "media/ova-weapon-models/panel-source/gauntlet_barrel_1.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "16c3eef2e9cc19a643202a588c440abe71f2e36a2666f8a029dd7cd83d27128a"
+    },
+    "media/ova-weapon-models/panel-source/gauntlet_barrel_2.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "0fb246e5c1c5aaf236de8c6e7ab1e89b0151b16ac8031bc44efa76fefb12bce0"
+    },
+    "media/ova-weapon-models/panel-source/grenadel.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "3dab3532201d5e075c6c93847eb53f1c263174f52c6fa7e36b891e99395c1d56"
+    },
+    "media/ova-weapon-models/panel-source/grenadel_1.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "745cdd6b09abed0bb4bb54105609a48cd38fd992f909aaceb1b6887f6dfc8639"
+    },
+    "media/ova-weapon-models/panel-source/grenadel_2.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "1537ff9db81967b95f42aed814203563568cdbcdde6f44bc9c3ecf6a9fd90eaa"
+    },
+    "media/ova-weapon-models/panel-source/lightning.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "e99245f45304768a1da69a807953271693fa2ef98dc1f933e51bc39029725162"
+    },
+    "media/ova-weapon-models/panel-source/lightning_1.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "41565ce43dd28ba5527246c8919f57a155fa3c2b2f3b4bbec5d7ae20d71745d6"
+    },
+    "media/ova-weapon-models/panel-source/lightning_2.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "4b9425ee4214337980a1901c0b3bd9b9158a534886aec07292c130988f9a5b79"
+    },
+    "media/ova-weapon-models/panel-source/machinegun.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "e03e6cb3285cf4bb92dbca87852c720f189c9a0d2e5b92982398571bbf22a9c8"
+    },
+    "media/ova-weapon-models/panel-source/machinegun_1.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "1a66cfd34f61c6a62ee296b2f14654f76e2f560b814a41b7c54916db2bf4d7bc"
+    },
+    "media/ova-weapon-models/panel-source/machinegun_2.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "ec880bb0beae98541019ad911061343317fb73b52ca2b2d6141081147088b71c"
+    },
+    "media/ova-weapon-models/panel-source/plasma.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "e5de77d9db65ef090e2bae6f3f2ee1222db9f00b67274560e8c67c57ee2623b3"
+    },
+    "media/ova-weapon-models/panel-source/plasma_1.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "db2ddf79141896df853e4ec64bc267ea651d5e3b9f658bb528360a7b0f3da81a"
+    },
+    "media/ova-weapon-models/panel-source/plasma_2.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "7a1a518e79dfb506a6449ae3b441ff1b63c998f7f7aa53b46e6bee829c6a261b"
+    },
+    "media/ova-weapon-models/panel-source/railgun.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "2538f4eec8cc53593640a9149c1f22fa89f009f6f409d2c09fdf20227aa5a643"
+    },
+    "media/ova-weapon-models/panel-source/railgun_1.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "4245ee22b6566afa61c6d7adad13f007da50ea9ca14eb1c5bae31c28874d4c3b"
+    },
+    "media/ova-weapon-models/panel-source/railgun_2.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "9ec2909537c25f57aea62badd7c4f285aea3068604a9dd5f1d26709e7654c795"
+    },
+    "media/ova-weapon-models/panel-source/rocketl.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "3476e01239b4a650f4c815d8ebd37d1a6efd175a8ace3826c92d2dc708bb5fc5"
+    },
+    "media/ova-weapon-models/panel-source/rocketl_1.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "3f91e35caffd3ec89c8afbf339ad6de48c56ffba8973f9b30a97388c7e54f438"
+    },
+    "media/ova-weapon-models/panel-source/rocketl_2.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "6b7c8f249303cd35c6c479117dd02105ce09c14ab9adc9af83137971210ea621"
+    },
+    "media/ova-weapon-models/panel-source/shotgun.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "e1b060d67819cd259ea1c105883ee3f5f2c797b9d1fd8ad6ac40b3702396beb6"
+    },
+    "media/ova-weapon-models/panel-source/shotgun_1.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "60dddfbe7dcf189b752e9b54358c5255d205c50a4c25d61c90b03abbad46ee65"
+    },
+    "media/ova-weapon-models/panel-source/shotgun_2.md3": {
+      "origin": "Owner-authored OVA weapon geometry prepared as input for tools/ova/refine_ova_panels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "7027666e58583b0e9ec528e28b6c2e8e24ac75985f14eb03e214d8906e03a9b1"
+    },
+    "openvamparena/ova12.pk3/models/players/liz/animation.cfg": {
+      "origin": "OpenArena Liz gauntlet pose. Generated from 0.9.9.9 ova02.pk3 and ova12.pk3 with tools/ova/author_liz_gauntlet.py.",
+      "terms": "OpenArena-derived offline OVA asset, see LICENSES/OpenArena and release component notices",
+      "sha256": "4c09eddf38e0d95656bf07ef640c168976e0f295d79e5b1f63555a12bb8e116f"
+    },
+    "openvamparena/ova12.pk3/models/players/liz/upper.md3": {
+      "origin": "OpenArena Liz gauntlet pose. Generated from 0.9.9.9 ova02.pk3 and ova12.pk3 with tools/ova/author_liz_gauntlet.py.",
+      "terms": "OpenArena-derived offline OVA asset, see LICENSES/OpenArena and release component notices",
+      "sha256": "1527962655f4fb4eb3fdd96886c662b74d626ab6da6cc19617b30e454a9c8378"
+    },
+    "openvamparena/ova12.pk3/models/players/liz/upper_hq.md3": {
+      "origin": "OpenArena Liz gauntlet pose. Generated from 0.9.9.9 ova02.pk3 and ova12.pk3 with tools/ova/author_liz_gauntlet.py.",
+      "terms": "OpenArena-derived offline OVA asset, see LICENSES/OpenArena and release component notices",
+      "sha256": "82f15486e7b3d5470c590d18424850fde69eda79386b0a42a1bc5f3e1627fb8c"
+    },
+    "openvamparena/ova12.pk3/ova/player-lods/models/players/liz/upper_1.md3": {
+      "origin": "OpenArena Liz gauntlet pose. Generated from 0.9.9.9 ova02.pk3 and ova12.pk3 with tools/ova/author_liz_gauntlet.py.",
+      "terms": "OpenArena-derived offline OVA asset, see LICENSES/OpenArena and release component notices",
+      "sha256": "e5550a5e98cb57ffcf64a5f5bf95313baf07c858b3354dbb4413a5452c08eeab"
+    },
+    "openvamparena/ova12.pk3/ova/player-lods/models/players/liz/upper_2.md3": {
+      "origin": "OpenArena Liz gauntlet pose. Generated from 0.9.9.9 ova02.pk3 and ova12.pk3 with tools/ova/author_liz_gauntlet.py.",
+      "terms": "OpenArena-derived offline OVA asset, see LICENSES/OpenArena and release component notices",
+      "sha256": "ed761d88bffc53dcd7bb44f01df6f9e72135d37ed39d89daa0849182fb73c250"
     }
   },
   "gamecode_assets": {
@@ -1836,38 +1996,38 @@
       "terms": "GPL-2.0-or-later; see OpenArena attribution in LICENSES/OpenArena and docs/ova/oa-stock-extension-weapon-materials.md."
     },
     "models/ova/weapons/gauntlet.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py.",
-      "sha256": "78219fdcb7f0554b71cfd3a56da1826d855ef1be896c2d77054594269a1327ac",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "f19dde49d4a63b77dead44d71a94bfe3386f16a0a76cb79bf161c1c14b442cdc",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/gauntlet_1.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py.",
-      "sha256": "5433c91191911fe3d18449263e82a97415a60f45df293991fe292a486df15b9d",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "49cb8586dbda360eb63bf06befc339758affc505601416f33c08df0fab7f915a",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/gauntlet_2.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py.",
-      "sha256": "bcc83e399f8c1e1c01e3ce8b505a3ae3542a0b2b6aae4725f261d1e6fc1fee63",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "a9565cf3bdd2175da4c279c62d9e9bc0d2ecd9326ba990e6552bbc00dd002f07",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/gauntlet_baked.tga": {
-      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 e59065c21615e5948076bf4b21ae612394fb102f802c10e2bb21c1af80570ff3. Reprojected on the current MD3 UV atlas; owner-provided V1 remaster texels fill newly modelled areas without a historical match. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 0be1b7e07f0b135e918a9eb4db5e3589bb0cc880cdf24b0c93c3872aace7d488.",
-      "sha256": "d797f88f582ac94a89976e7fe3b8cc0d3124381ac5b2a5b00f77a92b09131ce8",
+      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 e59065c21615e5948076bf4b21ae612394fb102f802c10e2bb21c1af80570ff3. Reprojected on the current MD3 UV atlas; owner-provided V1 remaster texels fill newly modelled areas without a historical match. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 0be1b7e07f0b135e918a9eb4db5e3589bb0cc880cdf24b0c93c3872aace7d488. Edge finish revised with tools/ova/refine_ova_edge_wear.py.",
+      "sha256": "52c4698ada5dd37f397463664e59b34ffef526fd101d37e37b555bdfa973500a",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/gauntlet_barrel.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py.",
-      "sha256": "56c38ecdd53568eb1fa24322827e858d8c1d39f649c978af47a8509896e64da7",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "8555bdc31237e71e5669d1e465ebea1147a57b0baaa84c6c22f8f9ee5652b380",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/gauntlet_barrel_1.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py.",
-      "sha256": "61b4afb5ecf4a51a946a2017a4c5b46ca0b6cc7a81739a4c0ec772985bc9c72b",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "3a224a2c8f1418d3856277067d7fe7b11c542ebeff2433279de960b9e2bdb590",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/gauntlet_barrel_2.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py.",
-      "sha256": "34afa00a5ebf4705f61d6a03c627a1b3714c88275f6d9021cb68e8eb50419269",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Material variants added by tools/assets/build_gauntlet_stains.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "44af38a94e331e7ce87df3053aef9d0e90a24f4a1093b315a07e85323123a4b3",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/gauntlet_stain_1.png": {
@@ -1891,153 +2051,153 @@
       "terms": "OpenVampArena source distribution. Existing owner-authored weapon notices apply."
     },
     "models/ova/weapons/grenadel.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "3e7ccce790b5c67967af6a8ca83843fbf12ba4f6d6d56f6a1e0a77de32fbe6f5",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "7b81be516715b8eaa100c811fbaec5eeb0f6b214655be2dc186dd8bdafc4665a",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/grenadel_1.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "bc791d809f8311e0e9d99143bd7c715fc1b73c25b65ea7e4963b45e652282f89",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "e2e80b19a480b2f406b9fbee6219f41a2b10f7f6697b0f2005fc9e0774cab4c4",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/grenadel_2.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "f9a8e26082f4bc4a60224a6bb76886946af952851c2b64e370c45604002cd7e3",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "11ebfa8163876eb0f264cdf7f8c44b65b1004feab35bd80299d980eed1abcfde",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/grenadel_baked.tga": {
-      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 9cfe23b017987d9f7ebae58cb1efdf513c4755e5f9ead5906b21d2d7b82c6088. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 9cfe23b017987d9f7ebae58cb1efdf513c4755e5f9ead5906b21d2d7b82c6088.",
-      "sha256": "8e25234249c09a79504dbf25ce00d7d798f4c9c03328b836c96e969235eaa79f",
+      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 9cfe23b017987d9f7ebae58cb1efdf513c4755e5f9ead5906b21d2d7b82c6088. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 9cfe23b017987d9f7ebae58cb1efdf513c4755e5f9ead5906b21d2d7b82c6088. Edge finish revised with tools/ova/refine_ova_edge_wear.py.",
+      "sha256": "7a122ffce28287c462ef7c447f39a836fd01a87fe6d4b4fd3a7a7861164935ad",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/lightning.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "b312f1969f5ff792201549d895354c30330a4758048cb7dbab4eb5781e3d512f",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "e99245f45304768a1da69a807953271693fa2ef98dc1f933e51bc39029725162",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/lightning_1.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "31a2418f81f26c151764cba46874bbaa6d945ce696003c3dda806a4416503305",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "41565ce43dd28ba5527246c8919f57a155fa3c2b2f3b4bbec5d7ae20d71745d6",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/lightning_2.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "5da0257435ad4c56365778aeb1d8deb6a8382ed88b35efd37b81e68f5bfea4fa",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "4b9425ee4214337980a1901c0b3bd9b9158a534886aec07292c130988f9a5b79",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/lightning_baked.tga": {
-      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 be596d0bb33dc09b42ba8af8097875fb95afa689c00a63ab16a503eb70e85042. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 be596d0bb33dc09b42ba8af8097875fb95afa689c00a63ab16a503eb70e85042.",
-      "sha256": "6ba9e1a4d02e26d3ef07708563519d25c9e8acbcc3f6f0173c3237c5bfa9ceca",
+      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 be596d0bb33dc09b42ba8af8097875fb95afa689c00a63ab16a503eb70e85042. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 be596d0bb33dc09b42ba8af8097875fb95afa689c00a63ab16a503eb70e85042. Edge finish revised with tools/ova/refine_ova_edge_wear.py.",
+      "sha256": "43c9618e3650c516c2a4537192d679906b9045916e6f1cc0a03c7ace6974a22e",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/machinegun.md3": {
-      "origin": "Owner-authored OVA Machinegun, centered 16-vent octagonal jacket v2. Blender 3.6 export and material bake. See docs/ova/machinegun-0.9.8.8.json.",
-      "sha256": "067996489e237db47dfe8a3981ed9c99ff5865b9fd1e349cab77f9152f0f85ca",
+      "origin": "Owner-authored OVA Machinegun, centered 16-vent octagonal jacket v2. Blender 3.6 export and material bake. See docs/ova/machinegun-0.9.8.8.json. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "e21ea8ac96b40768e223590a2b3170fe841ea5686e5b0ffc96084b2d32e1ad52",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/machinegun_1.md3": {
-      "origin": "Owner-authored OVA Machinegun, centered 16-vent octagonal jacket v2. Blender 3.6 export and material bake. See docs/ova/machinegun-0.9.8.8.json.",
-      "sha256": "c0933f63321363416b19a474e45624a1f305cbf8f6b6402733f5020a15abeed4",
+      "origin": "Owner-authored OVA Machinegun, centered 16-vent octagonal jacket v2. Blender 3.6 export and material bake. See docs/ova/machinegun-0.9.8.8.json. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "a6e1ffffbf6f98cab24b808edd33cbee1de17f10a91cbd2c96112af0c91513e3",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/machinegun_2.md3": {
-      "origin": "Owner-authored OVA Machinegun, centered 16-vent octagonal jacket v2. Blender 3.6 export and material bake. See docs/ova/machinegun-0.9.8.8.json.",
-      "sha256": "ed02ae2c683069a546cfe8c5dc8d6fc565d9aaf9b58db9d413c484a46920285b",
+      "origin": "Owner-authored OVA Machinegun, centered 16-vent octagonal jacket v2. Blender 3.6 export and material bake. See docs/ova/machinegun-0.9.8.8.json. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "76b7a2ab0760ace9ee85774a99926f82b4180fb0713b5ea94e6bbf31cb14f5ec",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/machinegun_baked.tga": {
-      "origin": "Owner-authored OVA Machinegun, centered 16-vent octagonal jacket v2. Blender 3.6 export and material bake. See docs/ova/machinegun-0.9.8.8.json.",
-      "sha256": "59002944f67eda40070258f8b52e5ffb7ba361b4a0a68bd72917077b642d7efb",
+      "origin": "Owner-authored OVA Machinegun, centered 16-vent octagonal jacket v2. Blender 3.6 export and material bake. See docs/ova/machinegun-0.9.8.8.json. Edge finish revised with tools/ova/refine_ova_edge_wear.py.",
+      "sha256": "4ae41e35d8cdecb2df9d22151b9acaa696c776ad107890d03caeafd0cde31991",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/plasma.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "3dde34b6736dafc24409d80f73ba8b6c339b1e3b4a7b8cd9b93051b455e42dbf",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "28cc272ba4d065da0a1d42f5c849cc876c38d303775a9ee67fd67b14d5f1f5bd",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/plasma_1.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "85f9efd95512f3931da555fe56d2dedb41c10a5fe0db803eb507c6a7dbe26714",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "3222082beed5b70de88dc360910b31a09c8997dd163cd632aaddbb559905d87a",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/plasma_2.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "79d4c55d1f6abf3d2139700b2cc5afd82493d40d444d2cf1d5faae7f66febecf",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "e1b9b94444e80a78a0bef00eb86574afc78208ea961f175635deda0c33d227f9",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/plasma_baked.tga": {
-      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 1e234fd2f52fa245021c3e594a3c0fdea3999347c497286f3e700a29aff50fd1. Reprojected on the current MD3 UV atlas; owner-provided V1 remaster texels fill newly modelled areas without a historical match. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 53614b642e58ce6e05cf34bdafe0892b52e8e6302370daa9561fecdb9751b1ae.",
-      "sha256": "283a8017a0b175db28dcc278483709f961681adb053f20c1cd6e2551a19979e9",
+      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 1e234fd2f52fa245021c3e594a3c0fdea3999347c497286f3e700a29aff50fd1. Reprojected on the current MD3 UV atlas; owner-provided V1 remaster texels fill newly modelled areas without a historical match. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 53614b642e58ce6e05cf34bdafe0892b52e8e6302370daa9561fecdb9751b1ae. Edge finish revised with tools/ova/refine_ova_edge_wear.py.",
+      "sha256": "92986d00a4c55a8d2331cba7d9675a4695e213d4ab08a069bd5b9852a660a462",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json."
     },
     "models/ova/weapons/railgun.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "f399222ec0d8594d4258038b9f707cada0326d7cc8461b18412bd6405099c85d",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "982877329dd1224cc228d5318e9847b097332930b6e6fcc2b49233abec0671fc",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/railgun_1.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "3e6b57ec8da25923045500f14a2ceb4e9021dd5acfa104041548b7e8ad940208",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "b2fc4110ed84627ec86df56533ca0afc272e2a818ad75033903f2f60068f8322",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/railgun_2.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "b1301c8a380b47b3308991b7615098562f5e754db7a674bf68048c9c9adf2872",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "a907b26afb9c02c0e115f4346717218e8ed28318959b4ff8128ac55102a12c78",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/railgun_baked.tga": {
-      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 e65d36efd7d5cd843471fdf0df56be48db2b7e379ac0f106be618248fee5b8d0. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 e65d36efd7d5cd843471fdf0df56be48db2b7e379ac0f106be618248fee5b8d0.",
-      "sha256": "ffdaf283a486130157a08e6ca7f6162a325df54b7cda16cc13fdf1df23f8b348",
+      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 e65d36efd7d5cd843471fdf0df56be48db2b7e379ac0f106be618248fee5b8d0. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 e65d36efd7d5cd843471fdf0df56be48db2b7e379ac0f106be618248fee5b8d0. Edge finish revised with tools/ova/refine_ova_edge_wear.py.",
+      "sha256": "02cfdebb84edf48e8d931067e584ebfa5acfb70aa2101d5be0b9bb93c2a63a0e",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/rocketl.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. The red shroud is raised over the housing seam and its upper edge chamfer is widened within the shipped UV chart; tags remain intact.",
-      "sha256": "f11f9b6eda7d43bc6b59b27b20870db5f185f7cb26f56bc2505aca6fb5cd8abb",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. The red shroud is raised over the housing seam and its upper edge chamfer is widened within the shipped UV chart; tags remain intact. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "d8cd6a2652949f3907d43059b3c283c4226cf40b276a3e22fab112ef2b18f6b0",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/rocketl_1.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. The red shroud is raised over the housing seam and its upper edge chamfer is widened within the shipped UV chart; tags remain intact.",
-      "sha256": "597ea4114acdf015a4c995a673c9926e6104f01d14873328a1743fdc43b8c839",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. The red shroud is raised over the housing seam and its upper edge chamfer is widened within the shipped UV chart; tags remain intact. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "2066f961afbd9e00c319e2ac9885d81dc3f866dfdb7f2cc556798950f363c49a",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/rocketl_2.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. The red shroud is raised over the housing seam and its upper edge chamfer is widened within the shipped UV chart; tags remain intact.",
-      "sha256": "bbb7a65d283a2896cd0938b94b33212cfe9674976f215c28eb8db11511565692",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. The red shroud is raised over the housing seam and its upper edge chamfer is widened within the shipped UV chart; tags remain intact. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "6b7c8f249303cd35c6c479117dd02105ce09c14ab9adc9af83137971210ea621",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/rocketl_baked.tga": {
-      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 38b9eb693688239c3aeb3dca18a6727a7ff5556380a1405b601c1815869e256a. Reprojected on the current MD3 UV atlas; owner-provided V1 remaster texels fill newly modelled areas without a historical match. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 a6c8499b31c0ee9209d40a7ef97a51b0bc3d668e197ce940bb96e88a4c0d0017.",
-      "sha256": "7fdf9375a7345895a102fd26bf2af150d8fdd60c4c5a534b09e8959319228730",
+      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 38b9eb693688239c3aeb3dca18a6727a7ff5556380a1405b601c1815869e256a. Reprojected on the current MD3 UV atlas; owner-provided V1 remaster texels fill newly modelled areas without a historical match. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 a6c8499b31c0ee9209d40a7ef97a51b0bc3d668e197ce940bb96e88a4c0d0017. Edge finish revised with tools/ova/refine_ova_edge_wear.py.",
+      "sha256": "be0fbb7928c2d7d573e348094fad181941ae5978006bbd906449551c9a2ece37",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/shotgun.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "a47e6f88a8eb640b5bedb941048c85583b97569345912e52b02b19af543c96ba",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "c8ccc6829b11ad7f3554ac859fe6a834dfac42cd1fcfcfb5dd574bd887d6ae35",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/shotgun_1.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "37ed35901c15119759a356837a85b3079105279168cc85242ad815743d4ca322",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "bccd250fac8124468d2cf8cafb992e73f43abff17c4a587c8f36f1124d023ea8",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/shotgun_2.md3": {
-      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py.",
-      "sha256": "96705d46931a29307fa14c1fd44865340a9899e28a3ffa7a2516fbf1064feeb9",
+      "origin": "Owner-authored OVA_WEAPONS.zip, exported with baked UVs by tools/ova/export_ova_weapon_models.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "8318d2a79a828760bd0bbdd6fb38e53780e641d801de64e812cda45840b5d690",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "models/ova/weapons/shotgun_baked.tga": {
-      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 04d4c69c832a3b9682db812238ffa78bcaf6844eb732538b1d7406abed428591. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 04d4c69c832a3b9682db812238ffa78bcaf6844eb732538b1d7406abed428591.",
-      "sha256": "dae296b51e420014fce1e7ef9b7d4b401b39fb880a778a03917f34b11e4be4e9",
+      "origin": "Original owner-authored OVA weapon albedo from the verified 6e4f3a67 video capture client, SHA-256 04d4c69c832a3b9682db812238ffa78bcaf6844eb732538b1d7406abed428591. Bright wear refined on the existing UV charts by tools/ova/refine_ova_edge_wear.py from the preceding atlas SHA-256 04d4c69c832a3b9682db812238ffa78bcaf6844eb732538b1d7406abed428591. Edge finish revised with tools/ova/refine_ova_edge_wear.py.",
+      "sha256": "6d47e304d758713b8a6059e305c8839b417cac5dd0da82b51130cb3105d394a2",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "ova_competitive.cfg": {
       "origin": "OVA competitive settings with 8x anisotropic filtering on supported devices.",
-      "sha256": "5a827865eb89ee9346ac8277fef3fca1e449b0f7d6094f28bb76ded527e35d90",
+      "sha256": "803ac3548b837d454f6647b4803a7aca00127d358127379bb43dbc4d44d67646",
       "terms": "OVA source distribution"
     },
     "scripts/ova_combat_feedback.shader": {
       "origin": "OVA outline and Race ghost materials and updated tint for existing OVA gore textures",
-      "sha256": "0628798224745d69cd9be07c585054f341625efa4886888fc2ba7a69869ded57",
+      "sha256": "448eb26f93e0211f8733b62842311ee1e58db0d5c9e8b97676447869678dd2c2",
       "terms": "OVA source distribution"
     },
     "scripts/ova_hud_room.shader": {
@@ -2147,7 +2307,7 @@
     },
     "scripts/ova_weapon_models.shader": {
       "origin": "OVA weapon shader declarations using authored albedo, normal, legacy specular and smoothness/metallic atlases.",
-      "sha256": "d523a2f3b657f85f89d52234e9332fcf2fde03948ae36ded5b13c6387448b206",
+      "sha256": "340eec1f8e6844c01088354d09d455681ea811599c3aa01bca6b42049d9f96f7",
       "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply."
     },
     "scripts/ova_powerup_overlays.shader": {
@@ -2601,53 +2761,53 @@
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/gauntlet_barrel_hq.md3": {
-      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "5b590b074c316feddd911f34096cc205dca019aff6b3d53b14b6520ecdc006e3",
+      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "32a64f512d4116831a9736e6b5f87505b59ba2abfe58d788c399969b4d4efd1b",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/gauntlet_hq.md3": {
-      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "c756f334e631db03ee65a40f8408dede63e15a66a253bca65167f78095c16bf2",
+      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "2abd0da5d10178f1db9e8dbad042931e3f65e72545b1bffc1e7bb500b078871b",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/grenadel_hq.md3": {
-      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "a670bb97e8330e731b4bdf37507c6b2e682b7171e9d7dcc06b29d949609810e8",
+      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "b4a7e3d519359d587e14165a1a9dd2293ac43f92d08b3f6990e282e9ed92211b",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/lightning_hq.md3": {
-      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "ffa3c398e5278595a4714096cabadb72ebaf555ed765b9c4070b1339bb8c0a2e",
+      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "5fcb3970e24d091ba4f8d2c4eeecc7f4f94f2d96c41a631938dd99aad8298244",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/machinegun_hq.md3": {
-      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "36e9e3764b396c2c63f231a012fb37204301fa7d143a4005a4f07271a69c143e",
+      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "bbfda78977e3887f2f68e6aa52273d68a454de0392c5f33876a69a217c327590",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/plasma_hq.md3": {
-      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "bc0fdf34e991ec2bb7f1046289fbaf2ee6c710dbf91acd6f16b8600f6cdc9a6b",
+      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "04e495f3ab9f6d2e12a3de2ed0f4e3efeb8c830ac6e00ae96ebd2ffe86688a7e",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/railgun_hq.md3": {
-      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "f21f0e079e440a7a06f224047a757145d9efbf7253f14551ad560b27d02795db",
+      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "96c59c64a48273151d1e461df2ca1516a5259dbedb7dfade3fd13337d90e65a2",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/rocketl_hq.md3": {
-      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "6e253b6314cdb4e88121437f2674f58df14a52a1d388d9d09850163880e42d99",
+      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "bc8b66b17f8d1b7608365c7f93619c088957bd33cd21b3d2a1f02163f3fa1076",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/weapons/shotgun_hq.md3": {
-      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py.",
-      "sha256": "6fd69185a36101d8aad3c3ea5f914375ae27b39b986ea822fa61dd90c10e402f",
+      "origin": "OpenVampArena native weapon surface, built by unwrap_ova_weapons.py and author_ova_weapon_channels.py. Panel geometry and shading revised with tools/ova/refine_ova_panels.py and tools/ova/align_ova_weapon_normals.py.",
+      "sha256": "9608a19c5d15abb1af94ea77a3b2fb4e313eb342810a53c11777534ba5605e11",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "scripts/ova_hq.shader": {
       "origin": "OpenVampArena remapped weapon finishes.",
-      "sha256": "67429aa108f27cd7d2b219591e152252ad83cd08216c535e9d7fb459163878e0",
+      "sha256": "2e8f7dcae7b2e53b809aefc4dc25ae8bfbbeb186d66b53fb641b099e1a609525",
       "terms": "Existing OpenArena and OpenVampArena GPL-2.0-or-later asset notices apply."
     },
     "models/ova/oa/bfg/barrel_normal.png": {
@@ -3204,6 +3364,126 @@
       "origin": "rubberduck, 40 CC0 Water Splash Slime SFX. Title edit via tools/ova/build_title_cues.py.",
       "sha256": "adfcf19e74e5d6123923da6d117f1b938ee946aa0377b294faacbd4d77fb4736",
       "terms": "CC0-1.0"
+    },
+    "models/ova/weapons/gauntlet_normal.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "a45a545b0527d0c4cec82ab27a928078e903052fe04425b3e69c2ca07cc8190e"
+    },
+    "models/ova/weapons/grenadel_normal.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "6f5a383fa3ff914b07f5469209f25b929ac64e9d8db60c2170a9c32b514a4f8a"
+    },
+    "models/ova/weapons/lightning_normal.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "3a4c27dc0ee87388ac092871f2fd83572eee09c0b1f710ac768b86bc32d8e1d4"
+    },
+    "models/ova/weapons/machinegun_normal.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "d4d8cfd7ad249b38fe8615d6b8acb48ea68c7ebb42a4f9c5804a79fa93374502"
+    },
+    "models/ova/weapons/plasma_normal.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "9f434a0f8f97d5cd291c118eceb20bcaff796e8ba49034620802353fdbf77242"
+    },
+    "models/ova/weapons/railgun_normal.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "2d2f53b9d2b96f417be4d6af3a24b36e374a3fc9c340f3ddfeeca0d4d7b80998"
+    },
+    "models/ova/weapons/rocketl_normal.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "1ecf912f0e6eac5becd9e671ba3582004033e7848c8b3a99f20d40c77d7bd298"
+    },
+    "models/ova/weapons/shotgun_normal.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "bb5ebc822beaae52b9ada9ef2ccc6d0344da34ad1a2fe73daa1146018361bfb8"
+    },
+    "models/ova/weapons/gauntlet_pbr.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "bc9d0222541215aeb045793e2283e1b79681a35bffcb7fe333a96f32e0761048"
+    },
+    "models/ova/weapons/grenadel_pbr.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "0307e056c300c1573b201e717452b791120f3c6c7ef1337e4db403eec7de6918"
+    },
+    "models/ova/weapons/lightning_pbr.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "cafe1c226abf866da976cf8d30bf4b4a31c8ae01f69d24a958d2466b75d7fe60"
+    },
+    "models/ova/weapons/machinegun_pbr.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "a969f1ef5b412232aa5edfeb1070078656b1223cfba164fc17489ea34ef635eb"
+    },
+    "models/ova/weapons/plasma_pbr.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "511902f20f265a109bacba53f8cf7b322e971c6ed0a21bb101f0e01f5f781058"
+    },
+    "models/ova/weapons/railgun_pbr.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "7acaa834437ff8427278620794e34332300bdb0cf860c8f7a9890542aa3c28b4"
+    },
+    "models/ova/weapons/rocketl_pbr.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "89d054d800373c6c5751dffe296ac13f838595b9488124e1cff890bdf0484ab6"
+    },
+    "models/ova/weapons/shotgun_pbr.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "b79f350428bca59c50eab2e1918d1354309bc60d21ac5e49f4f04474bde9924a"
+    },
+    "models/ova/weapons/gauntlet_specular.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "c1ad099976e22fe657fe370643967d08b5cf6a2bc38b777c910d1d799c7f4e3f"
+    },
+    "models/ova/weapons/grenadel_specular.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "1a9a2f28c9008b7ee3ba9ddce80666088241d5908b5db233bba267f85c141ffb"
+    },
+    "models/ova/weapons/lightning_specular.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "38f0f85da53e79d0987a72656ad15b705a1bba78d70729594017229f140d567b"
+    },
+    "models/ova/weapons/machinegun_specular.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "4143dda548ceec2fc6f62792d5316980c077acf7585e746a22076a2b48c9a052"
+    },
+    "models/ova/weapons/plasma_specular.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "300383cecc4ac740054605fb4e9b519cc5999e2128ee7fdb5fe62d2e2e56efaa"
+    },
+    "models/ova/weapons/railgun_specular.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "342c1c37754173c072fdc924fa584952aa213321519596c6e455b039f7804b8d"
+    },
+    "models/ova/weapons/rocketl_specular.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "e642357f8e6f00b58bc5937e124a03551c477daaaf662c369a277773d23018f2"
+    },
+    "models/ova/weapons/shotgun_specular.png": {
+      "origin": "Derived from the owner-authored OVA weapon atlas and UV layout with tools/ova/author_ova_weapon_channels.py.",
+      "terms": "Public redistribution within OpenVampArena under docs/ova/owner-weapon-distribution-grant-0.9.8.7.json. Existing third-party notices apply.",
+      "sha256": "7095d1d588de1a9546f2af16bf1b76430bfe55140d6b9fa8a9484e291ea272bc"
     }
   },
   "schema": 1

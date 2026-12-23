@@ -523,7 +523,7 @@ void CG_RailTrail (clientInfo_t *ci, vec3_t start, vec3_t end, qboolean predicte
     le->endTime=cg.time+MAX(300,cg_railTrailTime.integer);
     le->lifeRate=1.0f/(le->endTime-le->startTime);
     re->reType=RT_RAIL_CORE; /* OVA114: one quad, not four additive crossed quads. */
-    re->radius=2.0f*CG_RaceActorVisualScale((int)(ci-cgs.clientinfo));
+    re->radius=cg_railBaseWidth.value*CG_RaceActorVisualScale((int)(ci-cgs.clientinfo))*cg_effectScale[OVA_OPACITY_RAIL];
     re->customShader=cgs.media.ovaRailBeamShader;
     VectorCopy(start,re->origin);
     VectorCopy(end,re->oldorigin);
@@ -1535,6 +1535,8 @@ void CG_RegisterWeapon( int weaponNum ) {
 
 	case WP_PLASMAGUN:
 //		weaponInfo->missileModel = cgs.media.invulnerabilityPowerupModel;
+		weaponInfo->missileDlight = 112;
+		MAKERGB(weaponInfo->missileDlightColor, 0.20f, 0.57f, 1.0f);
 		weaponInfo->missileTrailFunc = CG_PlasmaTrail;
 		MAKERGB( weaponInfo->flashDlightColor, 0.6f, 0.6f, 1.0f );
 		cgs.media.plasmaExplosionShader = trap_R_RegisterShader( "plasmaExplosion" );
@@ -1859,10 +1861,10 @@ static void CG_LightningBolt( centity_t *cent, vec3_t origin ) {
         unsigned int style=(unsigned int)cg_lightningStyle.integer;
         const float raceScale=CG_RaceActorVisualScale(cent->currentState.clientNum);
         beam.reType=RT_LIGHTNING;beam.customShader=cgs.media.lightningShader;
-        if (raceScale<1.0f) beam.radius=8.0f*raceScale;
+        beam.radius=8.0f*raceScale*cg_effectScale[OVA_OPACITY_LIGHTNING];
         OVA_OwnerColor(cent->currentState.clientNum,beam.shaderRGBA);
         if(style==5) {
-            beam.reType=RT_RAIL_CORE;beam.radius=4.0f*raceScale;beam.shaderRGBA[3]=96;
+            beam.reType=RT_RAIL_CORE;beam.radius=cg_railBaseWidth.value*raceScale*cg_effectScale[OVA_OPACITY_LIGHTNING];beam.shaderRGBA[3]=96;
         } else if (opacity < 1) {
             beam.customShader=cgs.media.opacityLightning[style<5?style:0];beam.shaderRGBA[3]=255;
         }
@@ -2221,15 +2223,8 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
 		CG_SpawnRailTrail( cent, flash.origin );
 
 		if ( cg_muzzleFlash.integer && (weapon->flashDlightColor[0] || weapon->flashDlightColor[1] || weapon->flashDlightColor[2]) ) {
-			float radius = 180;
-			/* Keep rapid plasma flashes tight, especially beside the first-person camera. */
-			if ( weaponNum == WP_PLASMAGUN ) radius = ps ? 96 : 128;
-			if (weaponNum == WP_ROCKET_LAUNCHER) {
-                float u=Com_Clamp(0,1,(float)(cg.time-cent->muzzleFlashTime)/MUZZLE_FLASH_TIME);
-                radius=(ps?150.f:195.f)*(1.f-.45f*u*u*(3.f-2.f*u));
-            } else radius+=rand()&31;
-            trap_R_AddLightToScene( flash.origin, radius * flashLightScale * CG_RaceActorVisualScale(cent->currentState.clientNum), weapon->flashDlightColor[0],
-				weapon->flashDlightColor[1], weapon->flashDlightColor[2] );
+			CG_MuzzleLight(flash.origin,weaponNum,cg.time-cent->muzzleFlashTime,ps!=NULL,
+                flashLightScale*CG_RaceActorVisualScale(cent->currentState.clientNum),weapon->flashDlightColor);
 		}
 	}
 }
@@ -4604,9 +4599,7 @@ static void CG_MissileHitWallEffect( int weapon, int clientNum, vec3_t origin, v
 		light = 300;
 		isSprite = qtrue;
 		duration = 1000;
-		lightColor[0] = 1;
-		lightColor[1] = 0.75;
-		lightColor[2] = 0.0;
+		VectorSet( lightColor, 1.0f, 0.58f, 0.27f );
 		/* OPENVAMPARENA_RUNTIME108_SINGLE_ROCKET_IMPACT:
 		 * Do not launch Rat's secondary moving explode1 particle cloud.
 		 * The normal CG_MakeExplosion below is the single authoritative wall impact. */

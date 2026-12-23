@@ -20,6 +20,8 @@ typedef struct {
 
 typedef struct {
     int revision, glyphCount, replayPresentation;
+    int page, pending, nextUpdate;
+    qboolean initialized;
     refEntity_t portrait;
     polyVert_t glyphs[OVA_ARENA_DISPLAY_GLYPHS * 4];
 } ovaArenaDisplayCache_t;
@@ -38,16 +40,15 @@ static ovaArenaDisplayCache_t ovaWorldCache;
 
 /* The boards use public match state already received for the HUD and scoreboard. */
 static char ovaDisplayRows[OVA_ARENA_DISPLAY_ROWS][OVA_ARENA_DISPLAY_LINE];
-static int ovaDisplayRevision, ovaDisplayUpdate, ovaDisplayScoresTime;
-static int ovaDisplaySlot, ovaDisplayNextPage, ovaDisplayActivePage, ovaDisplayPendingPage;
-static int ovaSeenRound, ovaSeenFlawless, ovaSeenRecord, ovaDisplayTeam;
+static int ovaDisplayRevision, ovaDisplayScoresTime, ovaDisplayTeam;
 #define OVA_DISPLAY_ROUND_STATS 6
 #define OVA_DISPLAY_ROUND_RESULT (OVA_DISPLAY_ROUND_STATS + OVA_ARENA_BEST_COUNT)
 #define OVA_DISPLAY_TEAM_SCORES (OVA_DISPLAY_ROUND_RESULT + 1)
 #define OVA_DISPLAY_FLAWLESS (OVA_DISPLAY_TEAM_SCORES + 1)
 #define OVA_DISPLAY_MATCH_MVP (OVA_DISPLAY_FLAWLESS + 1)
 #define OVA_DISPLAY_MATCH_STATS (OVA_DISPLAY_MATCH_MVP + 1)
-#define OVA_DISPLAY_PAGE_MS 10000
+#define OVA_DISPLAY_PERSONAL 100
+#define OVA_DISPLAY_REPLAY 101
 #define OVA_DISPLAY_RED_INK 0xff6b59u
 #define OVA_DISPLAY_BLUE_INK 0x68baffu
 static qhandle_t ovaDisplayHead, ovaDisplaySkin;
@@ -56,11 +57,9 @@ static byte ovaDisplayPortraitTone[4];
 void CG_OVA_ResetArenaDisplayCycle( void ) {
     memset( ovaDisplayRows, 0, sizeof(ovaDisplayRows) );
     ++ovaDisplayRevision;
-    ovaDisplayUpdate = 0;
     ovaDisplayHead = ovaDisplaySkin = 0;
     memset( ovaDisplayPortraitTone, 0, sizeof(ovaDisplayPortraitTone) );
-    ovaDisplayScoresTime = ovaDisplaySlot = ovaDisplayNextPage = ovaDisplayActivePage = ovaDisplayPendingPage = 0;
-    ovaSeenRound = ovaSeenFlawless = ovaSeenRecord = ovaDisplayTeam = 0;
+    ovaDisplayScoresTime = ovaDisplayTeam = 0;
 }
 
 static void OVA_ResetArenaDisplay( void ) {
@@ -267,7 +266,69 @@ static qboolean OVA_ArenaBrightHead( int player, const clientInfo_t *client ) {
     return skin && !Q_stricmp(skin + 1, "bright");
 }
 
-static void OVA_UpdateArenaDisplay( void ) {
+
+/* One physical impact, one local panel. Snap-to-integer event positions and
+ * recessed BSP backing brushes need a little depth tolerance. */
+static qboolean BoardInputAllowed(int owner) {
+    return cg_ovaArenaDisplays.integer && ovaNumAdvertisements && cg.snap && !cg.demoPlayback && !cg.replayPlayback &&
+        owner == cg.clientNum && cg.snap->ps.clientNum == owner &&
+        cg.snap->ps.pm_type != PM_SPECTATOR;
+}
+
+void CG_ArenaBoardHit(int owner, const vec3_t point, qboolean hitscan) {
+    vec3_t start, ray;
+    int i, found = -1;
+    float closest = 6.0f;
+    if (!BoardInputAllowed(owner)) return;
+    VectorCopy(cg.predictedPlayerState.origin, start);
+    start[2] += cg.predictedPlayerState.viewheight;
+    VectorSubtract(point, start, ray);
+    for (i = 0; i < ovaNumAdvertisements; ++i) {
+        const ovaAdvertisement_t *ad = &ovaAdvertisements[i];
+        vec3_t delta, eye;
+        float gap;
+        VectorSubtract(start, ad->center, eye);
+        if (DotProduct(eye, ad->normal) <= 0 || ad->width < 1 || ad->height < 1) continue;
+        if (hitscan) {
+            /* Signs may be non-solid. Clip to the first panel along the
+             * actual shot segment, never beyond an intervening wall. */
+            float facing = -DotProduct(ray, ad->normal);
+            if (facing < .001f) continue;
+            gap = DotProduct(eye, ad->normal) / facing;
+            if (gap >= closest || gap > 1.0f + 1.75f/facing) continue;
+            VectorMA(eye, gap, ray, delta);
+        } else {
+            VectorSubtract(point, ad->center, delta);
+            gap = fabs(DotProduct(delta, ad->normal));
+            if (gap >= closest) continue;
+        }
+        if (fabs(DotProduct(delta, ad->horizontal)) > .5f * ad->width * ad->width ||
+            fabs(DotProduct(delta, ad->vertical)) > .5f * ad->height * ad->height) continue;
+        closest = gap;
+        found = i;
+    }
+    if (cg_debugEvents.integer > 1)
+        CG_Printf("Panel impact %d at %.0f %.0f %.0f\n", found, point[0], point[1], point[2]);
+    if (found >= 0) ++ovaDisplayCache[found].pending;
+}
+
+/* A shotgun blast counts once. LG wall events have no reliable shooter on
+ * every protocol. Trace the local shot centre with normal collision rules. */
+void CG_ArenaBoardFire(const entityState_t *es) {
+    const playerState_t *ps = &cg.predictedPlayerState;
+    vec3_t start, forward, end;
+    trace_t trace;
+    if ((es->weapon != WP_SHOTGUN && es->weapon != WP_LIGHTNING) ||
+        !BoardInputAllowed(es->number)) return;
+    VectorCopy(ps->origin, start);
+    start[2] += ps->viewheight;
+    AngleVectors(ps->viewangles, forward, NULL, NULL);
+    VectorMA(start, es->weapon == WP_LIGHTNING ? LIGHTNING_RANGE : 8192, forward, end);
+    CG_Trace(&trace, start, NULL, NULL, end, cg.clientNum, MASK_SHOT);
+    CG_ArenaBoardHit(es->number, trace.endpos, qtrue);
+}
+
+static void OVA_UpdateArenaDisplay( ovaArenaDisplayCache_t *cache ) {
     static const char *const roundLabels[OVA_ARENA_HIGHLIGHTS] = {
         "ROUND BEST LG", "ROUND BEST RAIL", "ROUND MOST VAMP HEAL",
         "ROUND BEST MG", "ROUND BEST PLASMA", "ROUND BEST SHOTGUN"
@@ -297,8 +358,8 @@ static void OVA_UpdateArenaDisplay( void ) {
     byte portraitTone[4] = {255, 255, 255, 0};
     qboolean damage, toneChanged;
     const score_t *leader, *fragLeader = NULL, *damageLeader = NULL;
-    if ( cg.time >= ovaDisplayUpdate - 500 && cg.time < ovaDisplayUpdate ) return;
-    ovaDisplayUpdate = cg.time + 500;
+    char support[8];
+    qboolean available;
     if ( cg.replayPlayback ) CG_ReplayScoreboard();
     memset( rows, 0, sizeof(rows) );
     seconds = (cg.time - cgs.levelStartTime - cgs.timeoutOvertime) / 1000;
@@ -357,46 +418,23 @@ static void OVA_UpdateArenaDisplay( void ) {
             }
         }
     }
-    if ( cg.replayPlayback ) {
-        const int epoch = cg.intermissionStarted && cgs.ovaMatchMvpStart ? cgs.ovaMatchMvpStart : cgs.levelStartTime;
-        const int elapsed = MAX(0, cg.time - epoch);
-        /* A seek must show the same data and page as continuous playback. */
-        phase = pages[(elapsed / OVA_DISPLAY_PAGE_MS) % pageCount];
-        if ( teamGame && !cg.intermissionStarted && CG_OVARoundMvpActive() &&
-             cg.time >= cgs.ovaMvpEnd - OVA_ROUND_MVP_MS ) {
-            phase = 1;
-        }
-    } else {
-        if ( teamGame && cg.intermissionStarted ) {
-            ovaDisplayPendingPage = 0;
-        } else if ( flawless && cgs.ovaFlawlessEnd != ovaSeenFlawless ) {
-            ovaSeenFlawless = cgs.ovaFlawlessEnd;
-            ovaDisplayPendingPage = OVA_DISPLAY_FLAWLESS;
-        } else if ( cgs.ovaMvpRound > ovaSeenRound ) {
-            ovaSeenRound = cgs.ovaMvpRound;
-            if ( !flawless ) {
-                ovaDisplayPendingPage = cgs.ovaMvpCount ? 1 : OVA_DISPLAY_ROUND_RESULT;
-            }
-        } else if ( cgs.gametype == GT_RACE && cg.ovaRaceTopCount &&
-                    cg.ovaRaceTopTime[0] > 0 && cg.ovaRaceTopTime[0] != ovaSeenRecord ) {
-            ovaSeenRecord = cg.ovaRaceTopTime[0];
-            ovaDisplayPendingPage = 2;
-        }
-        if ( ovaDisplayNextPage == 0 || cg.time >= ovaDisplayNextPage ||
-             cg.time < ovaDisplayNextPage - OVA_DISPLAY_PAGE_MS ) {
-            if ( ovaDisplayPendingPage && ovaDisplayPendingPage != ovaDisplayActivePage ) {
-                ovaDisplayActivePage = ovaDisplayPendingPage;
-            } else {
-                int nextPage = pages[ovaDisplaySlot++ % pageCount];
-                if ( ovaDisplayNextPage && pageCount > 1 && nextPage == ovaDisplayActivePage )
-                    nextPage = pages[ovaDisplaySlot++ % pageCount];
-                ovaDisplayActivePage = nextPage;
-            }
-            ovaDisplayPendingPage = 0;
-            ovaDisplayNextPage = cg.time + OVA_DISPLAY_PAGE_MS;
-        }
-        phase = ovaDisplayActivePage;
+    if ( flawless ) pages[pageCount++] = OVA_DISPLAY_FLAWLESS;
+    pages[pageCount++] = OVA_DISPLAY_PERSONAL;
+    trap_Cvar_VariableStringBuffer( "cl_ovaArenaReplaySupported", support, sizeof(support) );
+    if ( cg_ovaArenaHighlights.integer && atoi(support) && !cg.replayPlayback ) {
+        pages[pageCount++] = OVA_DISPLAY_REPLAY;
+        if ( !cache->initialized ) cache->page = OVA_DISPLAY_REPLAY;
     }
+    cache->initialized = qtrue;
+    /* Keep a stable channel id even if results expire or new ones arrive. */
+    for ( index = 0; index < pageCount && pages[index] != cache->page; ++index ) {}
+    available = index < pageCount;
+    if ( cache->pending ) {
+        cache->page = pages[((available ? index : -1) + cache->pending) % pageCount];
+        cache->pending = 0;
+        available = qtrue;
+    }
+    phase = available && cache->page < OVA_DISPLAY_PERSONAL ? cache->page : 0;
     if ( phase < 0 ) {
         playerPage = -1 - phase;
         phase = 5;
@@ -533,6 +571,17 @@ static void OVA_UpdateArenaDisplay( void ) {
     } else {
         Q_strncpyz( rows[0], cgs.gametype == GT_RACE ? "OVA RACE" : "LIVE ARENA", sizeof(rows[0]) );
         Com_sprintf( rows[1], sizeof(rows[1]), "MATCH TIME %d:%02d", seconds / 60, seconds % 60 );
+    }
+    if ( !available ) {
+        Q_strncpyz( rows[0], "AWAITING RESULTS", sizeof(rows[0]) );
+        Q_strncpyz( rows[1], "SHOOT TO CHANGE PAGE", sizeof(rows[1]) );
+        rows[2][0] = 0;
+    } else if ( cache->page == OVA_DISPLAY_PERSONAL ) {
+        Q_strncpyz( rows[0], "YOUR SCORE", sizeof(rows[0]) );
+        Com_sprintf( rows[1], sizeof(rows[1]), "%d POINTS", cg.snap->ps.persistant[PERS_SCORE] );
+        Com_sprintf( rows[2], sizeof(rows[2]), "TIME %d:%02d", seconds / 60, seconds % 60 );
+    } else if ( cache->page == OVA_DISPLAY_REPLAY ) {
+        Q_strncpyz( rows[0], "LIVE  /  HIGHLIGHTS", sizeof(rows[0]) );
     }
     if ( player >= 0 && player < MAX_CLIENTS ) {
         clientInfo_t *client = &cgs.clientinfo[player];
@@ -936,13 +985,13 @@ void CG_OVA_LoadAdvertisements( void ) {
         CG_Printf("OpenVampArena: %i arena display surfaces loaded.\n", ovaNumAdvertisements);
 }
 
-static void OVA_RefreshArenaDisplay( void ) {
+static void OVA_RefreshArenaDisplay( ovaArenaDisplayCache_t *cache ) {
     if ( !cg.demoPlayback && cg.time - ovaDisplayScoresTime >= 8000 &&
          cg.time - cg.scoresRequestTime >= 8000 ) {
         cg.scoresRequestTime = ovaDisplayScoresTime = cg.time;
         trap_SendClientCommand("score");
     }
-    OVA_UpdateArenaDisplay();
+    OVA_UpdateArenaDisplay(cache);
 }
 
 static qboolean OVA_AddArenaReplay( const ovaAdvertisement_t *ad, ovaArenaDisplayCache_t *cache ) {
@@ -1010,6 +1059,21 @@ static qboolean OVA_AddArenaReplay( const ovaAdvertisement_t *ad, ovaArenaDispla
     return qtrue;
 }
 
+/* Refresh data independently from the channel selection. No round, timer
+ * or incoming clip may replace a player's manually selected channel. */
+static qboolean OVA_PresentDisplay( const ovaAdvertisement_t *ad, ovaArenaDisplayCache_t *cache ) {
+    if ( cache->page == OVA_DISPLAY_REPLAY && !cache->pending && OVA_AddArenaReplay(ad, cache) )
+        return qtrue;
+    if ( cache->pending || cache->revision <= 0 || cg.time >= cache->nextUpdate ||
+         cg.time < cache->nextUpdate - 500 ) {
+        OVA_RefreshArenaDisplay(cache);
+        cache->nextUpdate = cg.time + 500;
+        if ( cache->page == OVA_DISPLAY_REPLAY && OVA_AddArenaReplay(ad, cache) ) return qtrue;
+        if ( cache->revision != ovaDisplayRevision ) OVA_BuildArenaDisplay(ad, cache);
+    }
+    return qfalse;
+}
+
 static void OVA_UpdateWorldCanvas( void ) {
     polyVert_t verts[4];
     const qboolean enabled = cg_ovaArenaDisplays.integer != 0;
@@ -1023,10 +1087,10 @@ static void OVA_UpdateWorldCanvas( void ) {
         ovaWorldCache.revision = -1;
     }
     if ( !enabled ) return;
-    if ( OVA_AddArenaReplay( &ovaWorldCanvas, &ovaWorldCache ) ) return;
-    OVA_RefreshArenaDisplay();
-    if ( ovaWorldCache.revision == ovaDisplayRevision ) return;
-    OVA_BuildArenaDisplay( &ovaWorldCanvas, &ovaWorldCache );
+    {
+        int previous = ovaWorldCache.revision;
+        if ( OVA_PresentDisplay(&ovaWorldCanvas, &ovaWorldCache) || previous == ovaWorldCache.revision ) return;
+    }
     for ( j = 0; j < 4; ++j ) {
         VectorCopy( ovaWorldCanvas.rect[j], verts[j].xyz );
         verts[j].st[0] = ovaWorldCanvas.st[j][0];
@@ -1064,9 +1128,7 @@ void CG_OVA_AddAdvertisements( void ) {
              fabs(DotProduct(delta, cg.refdef.viewaxis[2])) * cosY - depth * sinY > ad->radius ) continue;
         live = cg_ovaArenaDisplays.integer && ovaArenaDisplayBackground && ovaArenaDisplayGlyphs &&
             ad->width >= 1.0f && ad->height >= 1.0f;
-        if ( live && OVA_AddArenaReplay( ad, cache ) ) continue;
-        if ( live ) OVA_RefreshArenaDisplay();
-        if ( live && cache->revision != ovaDisplayRevision ) OVA_BuildArenaDisplay( ad, cache );
+        if ( live && OVA_PresentDisplay(ad, cache) ) continue;
         live = live && cache->glyphCount;
         if ( !live && !ad->shader ) continue;
         for ( j = 0; j < 4; ++j ) {

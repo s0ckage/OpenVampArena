@@ -1107,8 +1107,10 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
 		     backEnd.currentEntity == &tr.worldEntity ) {
 			pipeline = pStage->worldBakedPbrPipeline[fog_stage] - 1;
 			vk_update_descriptor( pStage->worldBakedPbrDescriptor, pStage->worldLightPbrMap->descriptor );
-			if ( pStage->worldBakedPbrF0Descriptor )
+			if ( pStage->worldBakedPbrF0Descriptor ) {
 				vk_update_descriptor( pStage->worldBakedPbrF0Descriptor, pStage->worldLightSpecularMap->descriptor );
+				backEnd.materialMapsDrawn |= VK_WORLD_MATERIAL_EXPLICIT_F0;
+			}
 			backEnd.materialMapsDrawn |= VK_WORLD_MATERIAL_PBR;
 			if ( r_materialAO->integer && !pStage->worldMaterialAO )
 				backEnd.materialMapsDrawn |= VK_WORLD_MATERIAL_AO;
@@ -1173,8 +1175,10 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
 				if ( normalProbe )
 					vk_update_descriptor( fog_stage ? VK_DESC_PROBE_FOG_NORMAL : VK_DESC_PROBE_NORMAL,
 						( pStage->worldProbeParallax ? pStage->worldParallaxMap : pStage->worldLightNormalMap )->descriptor );
-				if ( pStage->worldProbeF0 )
+				if ( pStage->worldProbeF0 ) {
 					vk_update_descriptor( VK_DESC_WORLD_F0, pStage->worldLightSpecularMap->descriptor );
+					backEnd.materialMapsDrawn |= VK_WORLD_MATERIAL_EXPLICIT_F0;
+				}
 				if ( modelProbe && pStage->modelReflectivityMap )
 					vk_update_descriptor( VK_DESC_WORLD_F0, pStage->modelReflectivityMap->descriptor );
 				if ( pStage->worldProbeParallax )
@@ -1394,6 +1398,7 @@ void VK_LightingPass( void )
 		vk_update_descriptor( VK_DESC_TEXTURE2, ( normal ? normalMap : tr.whiteImage )->descriptor );
 		vk_update_descriptor( VK_DESC_WORLD_PBR, material->descriptor );
 		backEnd.materialMapsDrawn |= ( pbr ? VK_WORLD_MATERIAL_PBR : VK_WORLD_MATERIAL_SPECULAR ) |
+			( authoredF0 ? VK_WORLD_MATERIAL_EXPLICIT_F0 : 0 ) |
 			( normal ? VK_WORLD_MATERIAL_NORMAL : 0 );
 	} else if ( pStage->worldLightNormalMap && !r_lightmap->integer ) {
 		const int linear = tess.light->linear != 0;

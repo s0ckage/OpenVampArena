@@ -164,5 +164,6 @@ static int OVA_ResolveMovementFlags(int flags) {
 void OVA_ApplyServerMovement(pmove_t *movement) {
     OVA_MoveApply(movement,&ovaMovement);
     movement->ovaCurveBoost=OVA_UseVampMovementBoost(g_gametype.integer,&ovaMovement);
+    movement->ovaArenaSteps = g_gametype.integer==GT_ELIMINATION && ovaMovement.official;
     movement->ovaRaceDownhill = g_gametype.integer==GT_RACE && !ovaMovement.official;
 }

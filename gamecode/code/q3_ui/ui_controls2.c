@@ -1182,6 +1182,10 @@ static sfxHandle_t Controls_MenuKey( int key )
 	qboolean	found;
 	bind_t*		bindptr;
     found = qfalse;
+    if(!s_controls.waitingforkey && UI_OVAResetKey(&s_controls.menu,key)) {
+        s_controls.changesmade=qtrue;
+        return menu_move_sound;
+    }
     /* Text editing uses the existing menu field handler, never key binding capture. */
     if(!s_controls.waitingforkey && s_controls.menu.cursor>=0 && s_controls.menu.cursor<s_controls.menu.nitems &&
        key!=K_ESCAPE && key!=K_MOUSE4 && key!=K_PGUP && key!=K_PGDN) {
@@ -2058,6 +2062,7 @@ static void Controls_MenuInit( void )
 
 	// initialize the current config
 	Controls_GetConfig();
+    UI_OVAReadDefaults(&s_controls.menu,inputHelp,sizeof(inputHelp)/sizeof(inputHelp[0]),1);
     OVA_ControlsCaptureBindings();
     OVA095_ControlsSnapshot();
 

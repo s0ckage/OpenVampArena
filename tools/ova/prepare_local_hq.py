@@ -459,7 +459,7 @@ def main():
 
 
 # Fixed-point MD3 units. Width is set by the narrowest usable vent lip.
-BEVEL_WIDTH = 5.0
+BEVEL_WIDTH = 6.25
 
 
 def repack_surface(h, buf, v, uv, tris):
@@ -552,7 +552,55 @@ def repair_strip(model):
             for (h,buf,_),(v,uv,tris,_) in zip(model.surfaces,tables)]
 
 
-def bevel_charts(charts, max_vertices=4095, max_faces=8191):
+def join_weapon_panels(charts):
+    """Share lighting along flat UV cuts without changing curves or tag geometry."""
+    result = []
+    for h, data, faces in charts:
+        src = list(VERTEX.iter_unpack(data[h[10]:h[11]]))
+        parent = list(range(len(src)))
+        edges = {}
+        planes = []
+        def root(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+        for j, tri in enumerate(faces):
+            a,b,c = (src[i][:3] for i in tri)
+            planes.append(face_normal(a,c,b))
+            for i, k in zip(tri, tri[1:] + tri[:1]):
+                p, q = src[i][:3], src[k][:3]
+                if p > q:
+                    i, k, p, q = k, i, q, p
+                edges.setdefault((p,q), []).append((j,i,k))
+        for pair in edges.values():
+            if len(pair) != 2:
+                continue
+            first, second = pair
+            if dot(planes[first[0]], planes[second[0]]) < .997:
+                continue
+            for a,b in zip(first[1:], second[1:]):
+                if a != b and dot(normal(src[a][3]), normal(src[b][3])) > .35:
+                    parent[root(b)] = root(a)
+        groups = {}
+        for i in range(len(src)):
+            groups.setdefault(root(i), []).append(i)
+        out = bytearray(data)
+        for indices in groups.values():
+            if len({src[i][3] for i in indices}) == 1:
+                continue
+            # Preserve radial lathe lighting by averaging the authored directions,
+            # never replacing the ends of a curved barrel with one face normal.
+            direction = unit(tuple(map(sum, zip(*(normal(src[i][3]) for i in indices)))))
+            if any(direction):
+                value = encode_normal(direction)
+                for i in indices:
+                    VERTEX.pack_into(out, h[10]+8*i, *src[i][:3], value)
+        result.append((h,bytes(out),faces))
+    return result
+
+
+def bevel_charts(charts, max_vertices=4095, max_faces=8191, *, width=BEVEL_WIDTH, min_span=9):
     """Cut a continuous micro-bevel along convex lips, including UV splits.
 
     Use one quantized ridge per geometric point. Offset the supporting rails
@@ -577,7 +625,7 @@ def bevel_charts(charts, max_vertices=4095, max_faces=8191):
         # uncut point in the middle of a slot. Solve at welded positions.
         fans, creases = {}, set()
         for edge,pair in edges.items():
-            if len(pair)!=2 or pair[0][1]!=pair[1][2] or math.dist(*edge)<9:
+            if len(pair)!=2 or pair[0][1]!=pair[1][2] or math.dist(*edge)<min_span:
                 continue
             j,k = pair[0][0],pair[1][0]
             n,m = planes[j],planes[k]
@@ -593,10 +641,16 @@ def bevel_charts(charts, max_vertices=4095, max_faces=8191):
         border = {p for edge, pair in edges.items() if len(pair) != 2 for p in edge}
         for p,indices in fans.items():
             if p in border: continue
-            direction=unit(tuple(sum(planes[j][axis] for j in sorted(indices)) for axis in range(3)))
+            # A tessellated panel still contributes just one direction.
+            # Otherwise the ridge tilts toward whichever side has more triangles.
+            planes_at_corner = []
+            for j in sorted(indices):
+                if all(dot(planes[j], n) < .997 for n in planes_at_corner):
+                    planes_at_corner.append(planes[j])
+            direction = unit(tuple(map(sum, zip(*planes_at_corner))))
             if any(dot(direction,planes[j]) < .18 for j in indices):
                 continue
-            crown[p]=tuple(max(lo,min(hi,round(x-2.15*d))) for x,d,(lo,hi) in zip(p,direction,bounds))
+            crown[p]=tuple(max(lo,min(hi,round(x-width*.40*d))) for x,d,(lo,hi) in zip(p,direction,bounds))
             shading[p]=direction
         # A tiny sliver can share a point with a broad face. Reject its
         # displacement for every incident chart corner, not just one side.
@@ -620,7 +674,7 @@ def bevel_charts(charts, max_vertices=4095, max_faces=8191):
             direction=shading.get(src[index][:3])
             n=normal(p[3])
             if src[index][:3] not in crown or direction is None or dot(n,direction)<=.08:return index
-            n=unit(tuple(.19*x+.81*y for x,y in zip(n,direction)))
+            n=unit(tuple(.32*x+.68*y for x,y in zip(n,direction)))
             shoulders[index]=len(points)
             points.append((*p[:3],encode_normal(n)))
             uv.append(uv[index])
@@ -638,7 +692,7 @@ def bevel_charts(charts, max_vertices=4095, max_faces=8191):
             if radii[j]<3.4 or not priority(j):continue
             xyz=[pos[k] for k in tri]
             spans=[math.dist(xyz[i-1],xyz[(i+1)%3]) for i in range(3)]
-            t=min(.64,BEVEL_WIDTH/radii[j])
+            t=min(.60,width/radii[j])
             weights=[d*t/sum(spans) for d in spans]
             inside=[]
             for i in range(3):
@@ -658,7 +712,7 @@ def bevel_charts(charts, max_vertices=4095, max_faces=8191):
                 # Choose the diagonal least affected by fixed-point rounding.
                 patch.extend(max(([(a,b,c),(a,c,d)],[(a,b,d),(b,c,d)]),
                                  key=lambda split:min(map(score,split))))
-            if min(map(score,patch)) < .58:continue
+            if min(map(score,patch)) < .72:continue
             points.extend(p for p,_ in inside)
             uv.extend(t for _,t in inside)
             for i in range(3):
@@ -681,19 +735,31 @@ def tube_region(weapon, p):
     # Fixed point MD3 coordinates. Isolate the exposed return hose and
     # saddle from the sights, the square receiver and the emissive core.
     x, y, z = p
+    # The right-hand side window overlaps the hose's bounding box.
+    # Never inflate its four straight edges or the surrounding armour.
+    if 520 <= x <= 855 and 115 <= y <= 236 and 168 <= z <= 325:
+        return False
     return weapon == "plasma" and 300 <= x <= 1130 and y >= 115 and -70 <= z <= 325
 
 
 def rocket_fin_normal(p, face):
     """Shared normals along the stock rocket fin ridge, across both UV charts."""
     x, y, z = p
-    if not (1490 <= x <= 1725 and 82 <= z <= 99):
+    if not (1490 <= x <= 1725 and 82 <= z <= 133):
         return None
     # The barrel axis drifts slightly in fixed-point MD3 coordinates.
     offset = y + 16 + .0055 * x
     side = 1 if offset > 0 else -1
     if face[0] >= .7 or face[1] * side <= .1:
         return None  # Preserve the hard front cap and the inside of the vents.
+    # The innermost ridge belongs to the common barrel field in lathe_normal.
+    # Finish only the outer two creases here, mirrored on the barrel axis.
+    if 1605 <= x <= 1620 and 250 <= abs(offset) <= 264 and 120 <= z <= 133:
+        return unit((-.2, .55 * side, .81))
+    if 1710 <= x <= 1725 and 265 <= abs(offset) <= 277 and 120 <= z <= 133:
+        return unit((-.08, .57 * side, .82))
+    if z > 99:
+        return None
     if x <= 1502 and 178 <= abs(offset) <= 188:
         return unit((-.55, .82 * side, .20))
     if 1550 <= x <= 1570 and 265 <= abs(offset) <= 282:
@@ -706,10 +772,10 @@ def rocket_fin_normal(p, face):
 def lathe_normal(weapon, p, face):
     """Analytic barrel field, independent of a UV cut or a long diagonal."""
     x, y, z = p
-    if weapon == "shotgun" and 840 <= x <= 1230 and abs(y+21) <= 2 and 176 <= z <= 183 and face[2] > .8:
+    if weapon == "shotgun" and 225 <= x <= 1230 and abs(y+21) <= 2 and 176 <= z <= 183 and face[2] > .8:
         # The shallow groove between the barrels is one continuous trough.
         return (0., 0., 1.)
-    if weapon == "shotgun" and x >= 840 and z >= 120 and abs(y + 21) >= 19:
+    if weapon == "shotgun" and x >= 225 and z >= 120 and abs(y + 21) >= 19:
         side = 1 if y > -21 else -1
         dy = abs(y + 21) - 78
         dz = z - 124 - (1224 - x) * .0037
@@ -723,7 +789,9 @@ def lathe_normal(weapon, p, face):
             return None
     elif weapon in ("rocketl", "railgun"):
         rocket = weapon == "rocketl"
-        if x < (530 if rocket else -215) or z < (115 if rocket else 290):
+        # Follow the rail casing down to the side windows. Exclude
+        # the back plate and rail sight from the radial field.
+        if x < (530 if rocket else -215) or z < (115 if rocket else 185):
             return None
         slope = .0055 if rocket else .006
         dy = y + (16 if rocket else 24) + x * slope
@@ -865,6 +933,8 @@ def refine_weapon(charts, weapon, second=False):
             a, b = points[i], points[j]
             key = tuple(sorted((a[:3], b[:3])))
             groups.setdefault(key, []).append((si, (i,j)))
+            if weapon == "plasma" and si == 3:
+                continue  # planar animated inserts are rebuilt after the casing
             hose = all(tube_region(weapon, p) for p in key)
             if second and not hose:
                 continue
@@ -923,6 +993,83 @@ def refine_weapon(charts, weapon, second=False):
     return result, len(plan)
 
 
+def plasma_window(raw):
+    """Fit the two animated panes and their sloped returns to the side walls.
+
+    Only the narrow outer chamfer uses the opaque housing material.
+    Preserve the original UV corners on the animated inset and both tags.
+    """
+    model = load_model(raw)
+    if model.header[4] != 1 or len(model.surfaces) < 4:
+        return raw
+    # OVA can split the housing over multiple index buffers. Use the
+    # last housing partition, preserving every shader and tag.
+    body_index = len(model.surfaces) - 4
+    body, glow = model.surfaces[body_index], model.surfaces[-1]
+    if not (body[0][1].rstrip(b"\0") == b"w_plasma01" and
+            glow[0][1].rstrip(b"\0") == b"w_plasma04"):
+        return raw
+    def unpack(surface):
+        h, data, faces = surface
+        return (list(VERTEX.iter_unpack(data[h[10]:h[11]])),
+                list(UV.iter_unpack(data[h[9]:h[10]])), list(faces))
+    metal = unpack(body)
+    old, coords, _ = unpack(glow)
+    pane = ([], [], [])
+    if not all(565 < x < 795 and 155 < abs(y) < 232 and 180 < z < 315 for x,y,z,n in old):
+        return raw
+
+    def quad(target, points, texcoords, side):
+        verts, uvs, tris = target
+        a,b,c,d = range(len(verts),len(verts)+4)
+        n = face_normal(points[0], points[2], points[1])
+        if n[1]*side < 0:
+            b,d = d,b
+            n = tuple(-v for v in n)
+        verts.extend((*p,encode_normal(n)) for p in points)
+        uvs.extend(texcoords)
+        tris.extend(((a,b,c),(a,c,d)))
+
+    corners = ((-1,-1),(1,-1),(1,1),(-1,1))
+    for side, x0, y0, z0 in ((-1,681,-192,245),(1,679,170,248)):
+        # The wall is closed. Set the luminous pane just above it and
+        # retain one low chamfer instead of a projecting metal box.
+        rings = [[(x0+sx*rx, y0+side*depth, z0+sz*rz) for sx,sz in corners]
+                 for rx,rz,depth in ((103,54,-3),(96,47,10),(90,41,6))]
+        outer, lip, inner = rings
+        for i in range(4):
+            j = (i+1)%4
+            u, v = .718, .634 if i in (0,2) else .681
+            length = .040 if i in (0,2) else .020
+            quad(metal,(outer[i],outer[j],lip[j],lip[i]),
+                 ((u,v),(u+length,v),(u+length,v+.012),(u,v+.012)),side)
+        uv = []
+        for sx,sz in corners:
+            p = (x0+92*sx,y0+side*28,z0+44*sz)
+            k = min(range(len(old)),key=lambda i: math.dist(old[i][:3],p))
+            if math.dist(old[k][:3],p) > 6:
+                return raw
+            uv.append(coords[k])
+        # Extend the animated UV field over the inner return. The
+        # shared UVs on the four corners avoid a stationary dark border.
+        extended = [(.5+(u-.5)*47/41, .5+(v-.5)*96/90) for u,v in uv]
+        for i in range(4):
+            j = (i+1)%4
+            quad(pane,(lip[i],lip[j],inner[j],inner[i]),
+                 (extended[i],extended[j],uv[j],uv[i]),side)
+        quad(pane,inner,uv,side)
+    require(len(metal[0]) < 4096 and len(metal[2]) < 8192,"Plasma frame exceeds MD3 budget")
+    parts = [data for _,data,_ in model.surfaces]
+    from prepare_hq_models import split_surface
+    parts[-1] = repack_surface(*glow[:2],*pane)[1]
+    parts[body_index:body_index+1] = split_surface(*repack_surface(*body[:2],*metal))
+    require(len(parts) <= 32, "Plasma frame surface count")
+    header = list(model.header)
+    header[6] = len(parts)
+    header[-1] = header[-2] + sum(map(len,parts))
+    return HEADER.pack(*header) + expanded_frame_bounds(model.frames,parts) + model.tags + b"".join(parts)
+
+
 def weapon_family(name, raw, model, binding, baseline_triangles, *, authored=False):
     # The other three levels are the client's existing native LODs. Keep
     # owner-authored replacements intact, including their attachment frames.
@@ -934,7 +1081,7 @@ def weapon_family(name, raw, model, binding, baseline_triangles, *, authored=Fal
         if weapon == "plasma":
             charts, extra = refine_weapon(charts, weapon, second=True)
             count += extra
-        charts = bevel_charts(charts)
+        charts = join_weapon_panels(bevel_charts(charts))
         parts = [part for chart in charts for part in split_surface(*chart)]
         require(0 < len(parts) <= 32, "Weapon surface limit")
         h = list(model.header)
@@ -945,6 +1092,8 @@ def weapon_family(name, raw, model, binding, baseline_triangles, *, authored=Fal
         h[10] = h[9] + len(model.tags)
         h[11] = h[10] + sum(map(len, parts))
         raw = HEADER.pack(*h) + frames + model.tags + b''.join(parts)
+        if weapon == "plasma":
+            raw = plasma_window(raw)
     triangles = sum(len(faces) for _, _, faces in load_model(raw).surfaces)
     return [(name, raw, binding)], {"authored": authored, "arc_candidates": count,
             "triangles": [baseline_triangles, triangles], "frames": model.header[4]}
@@ -1009,7 +1158,7 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
                 if prefix and override is None:
                     generated_weapons.append(name)
                 inputs = {"sources": source_inputs(source, [stock]), "generator": tools,
-                          "output": name, "topology": "weapon-rims-v8" if prefix else "adaptive-curvature-v2",
+                          "output": name, "topology": "weapon-rims-v10" if prefix else "adaptive-curvature-v2",
                           "authored_sha256": sha256(override[0]).hexdigest() if override else None}
 
                 guard_animation = stock == "models/players/keel/lower.md3"
@@ -1028,7 +1177,7 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
             require(source_identity(source_path) == identity, "Local source changed during export")
 
         def previous_inputs(inputs):
-            if inputs["topology"] == "weapon-rims-v8":
+            if inputs["topology"] == "weapon-rims-v10":
                 return
             for digest in ("14829244edcbca390838678b291552b98be58e1e3121cbbc3e0da40e418d4eea", "ff8485292fe25442c9da9bb1510e77bdc058e26aae156e44ea2e52bdee4fdb72", "bc781c6a12388c5ced87568d7e17d67d8cbffc5554d55f1e597f1a1795a44142",
                            "aa73895e04be0fe45b0b4e9bcb39b0c37adf428bb6c357e8cf765d3ee56f38b7",

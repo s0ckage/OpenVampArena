@@ -59,3 +59,21 @@ ova/blood/compact_drop_red
         alphaGen vertex
     }
 }
+
+openvamparena/marks/bulletOpacity
+{
+    nopicmip
+    polygonOffset
+    sort decal
+    {
+        map ova/source/images/marks/bullet/gfx/damage/bulletmult.tga
+        blendFunc GL_DST_COLOR GL_ONE_MINUS_SRC_ALPHA
+        rgbGen exactVertex
+        alphaGen vertex
+    }
+    {
+        map $whiteimage
+        blendFunc GL_DST_COLOR GL_ONE
+        rgbGen exactVertex
+    }
+}

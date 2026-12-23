@@ -60,6 +60,10 @@ static void Trace(trace_t *t,const vec3_t s,const vec3_t mi,const vec3_t ma,cons
     }
     if(world==3) for(i=0;i<5;i++) {lip[0][0]=1;lip[0][3]=64+i*48;lip[1][3]=-(i+1)*12;Brush(t,s,mi,ma,e,lip,2);}
     if(world==4) Brush(t,s,mi,ma,e,ramp,1);
+    if(world==5) {
+        float platform[2][4]={{-1,0,0,0},{0,0,-1,0}};
+        Brush(t,s,mi,ma,e,platform,2);
+    }
     if(ceiling) Brush(t,s,mi,ma,e,roof,1);
 }
 static int Contents(const vec3_t p,int who) {return 0;}

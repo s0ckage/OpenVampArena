@@ -1,4 +1,4 @@
-# OpenVampArena 0.9.9.9
+# OpenVampArena 1.0.0
 
 Standalone multiplayer FPS with Vamp Arena, Classic Arena and Race.
 

@@ -677,7 +677,7 @@ static void CL_Record_f( void ) {
 		// Don't nag if we're simply recording everything automatically.
 		!cl_autoRecordDemo->integer )
 	{
-		Com_Printf (S_COLOR_YELLOW "WARNING: You should set 'g_synchronousClients 1' for smoother demo recording\n");
+		Com_Printf ("Local demo tip: g_synchronousClients 1 can smooth playback but changes game timing.\n");
 	}
 
 	if ( Cmd_Argc() == 2 ) {
@@ -1033,6 +1033,11 @@ static void CL_PlayDemo_f( void ) {
 
 	cls.state = CA_CONNECTED;
 	clc.demoplaying = qtrue;
+	clc.demoRateQuarters = 4;
+	clc.demoCursorX = 320;
+	clc.demoCursorY = 48;
+	if ( !com_timedemo->integer )
+		Com_Printf( "Demo controls  M / F10 or /replay menu   F6 pause   Up/Down speed   F11 MP4\n" );
 	Q_strncpyz( cls.servername, shortname, sizeof( cls.servername ) );
 
 	if ( protocol <= OLD_PROTOCOL_VERSION )
@@ -1374,6 +1379,7 @@ qboolean CL_Disconnect( qboolean showMainMenu ) {
 	if ( clc.demorecording ) {
 		CL_StopRecord_f();
 	}
+	CL_CloseHighlightDialog();
 	if ( CL_ReplayActive() ) CL_ReplayClose();
 	if ( clc.demoplaying ) FS_SetQLLocalMapActive( qfalse );
 	if ( S_SetCaptureMixer( qfalse ) ) CL_StopSoundBackend();
@@ -4474,6 +4480,37 @@ static void CL_SetScaling( float factor, int captureWidth, int captureHeight ) {
 }
 
 
+// The 2019 pack 13 aggregate also defines core effects without their images.
+// Leave its map shaders in place and let the installed game provide these names.
+// Only the renderer's temporary buffer is changed, never the mounted package.
+static int CL_ReadRendererAsset( const char *path, void **out ) {
+	int length = FS_ReadFile( path, out );
+	const char *cursor;
+
+	if ( length != 2017004 || !out || !*out || Q_stricmp( path, "scripts/shaders_46f53261.shader" ) )
+		return length;
+
+	cursor = (char *)*out;
+	while ( cursor ) {
+		const char *start = cursor;
+		const char *name = COM_ParseExt( &cursor, qtrue );
+		qboolean core;
+		if ( !*name )
+			break;
+		core = !Q_stricmp( name, "sun" ) || !Q_stricmp( name, "console" ) || !Q_stricmp( name, "railCore" ) ||
+			   !Q_stricmp( name, "models/mapobjects/flag/banner02" ) ||
+			   !Q_stricmp( name, "railDisc" ) || !Q_stricmp( name, "viewBloodBlend" ) ||
+			   !Q_stricmp( name, "sprites/friend" ) || !Q_stricmp( name, "models/weapons2/grapple/grapple_j" ) ||
+			   !Q_stricmpn( name, "models/powerups/ammo/", sizeof( "models/powerups/ammo/" ) - 1 );
+		if ( strcmp( COM_ParseExt( &cursor, qtrue ), "{" ) || !SkipBracedSection( &cursor, 1 ) || !cursor )
+			break;
+		if ( core )
+			memset( (char *)start, ' ', cursor - start );
+	}
+	return length;
+}
+
+
 /*
 ============
 CL_InitRef
@@ -4527,7 +4564,7 @@ static void CL_InitRef( const char *override ) {
 	rimp.CM_ClusterPVS = CM_ClusterPVS;
 	rimp.CM_DrawDebugSurface = CM_DrawDebugSurface;
 
-	rimp.FS_ReadFile = FS_ReadFile;
+	rimp.FS_ReadFile = CL_ReadRendererAsset;
 	rimp.FS_FreeFile = FS_FreeFile;
 	rimp.FS_ReadRendererFile = FS_ReadRendererFile;
 	rimp.FS_ReadRendererCache = CL_ReadRendererCache;

@@ -27,7 +27,13 @@ static size_t read_clip(void *dst, size_t unit, size_t count, void *ctx) {
     return count;
 }
 
+/* One device per open editor. Stop is cheap, shutdown releases SDL.
+ * All calls, including the warm-up, run on one serial audio worker. */
 API void ova_stop_sound(void) {
+    if (output) SDL_ClearQueuedAudio(output);
+}
+
+API void ova_close_sound(void) {
     if (output) SDL_CloseAudioDevice(output);
     if (started) SDL_QuitSubSystem(SDL_INIT_AUDIO);
     output = 0;
@@ -38,21 +44,40 @@ API int ova_sound_busy(void) {
     return output && SDL_GetQueuedAudioSize(output) > 0;
 }
 
+API int ova_ready_sound(void) {
+    if (output) return 1;
+    if (!started && SDL_InitSubSystem(SDL_INIT_AUDIO)) return 0;
+    started = 1;
+    SDL_AudioSpec spec = {0};
+    spec.freq = 48000;
+    spec.format = AUDIO_S16SYS;
+    spec.channels = 2;
+    spec.samples = 512;
+    output = SDL_OpenAudioDevice(NULL, 0, &spec, NULL, 0);
+    return output != 0;
+}
+
 static int queue_pcm(SDL_AudioSpec *spec, const Uint8 *pcm, Uint32 size) {
     if (spec->freq < 8000 || spec->freq > 96000 ||
         spec->channels < 1 || spec->channels > 2 || !size) return 0;
     if (size > 5u * spec->freq * spec->channels * (SDL_AUDIO_BITSIZE(spec->format) / 8u)) return 0;
-    spec->samples = 512;
-    spec->callback = NULL;
-    output = SDL_OpenAudioDevice(NULL, 0, spec, NULL, 0);
-    if (!output) return 0;
-    Uint8 *quiet = SDL_malloc(size);
-    if (!quiet) return 0;
-    memset(quiet, spec->format == AUDIO_U8 ? 128 : 0, size);
-    SDL_MixAudioFormat(quiet, pcm, spec->format, size, SDL_MIX_MAXVOLUME / 3);
-    int ok = SDL_QueueAudio(output, quiet, size) == 0;
-    SDL_free(quiet);
-    if (ok) SDL_PauseAudioDevice(output, 0);
+    SDL_AudioStream *stream = SDL_NewAudioStream(spec->format, spec->channels, spec->freq,
+                                                  AUDIO_S16SYS, 2, 48000);
+    if (!stream) return 0;
+    int ok = 0;
+    if (!SDL_AudioStreamPut(stream, pcm, (int)size) && !SDL_AudioStreamFlush(stream)) {
+        int total = SDL_AudioStreamAvailable(stream);
+        if (total > 0 && total <= 6*48000*4) {
+            Sint16 *samples = SDL_malloc(total);
+            if (samples && SDL_AudioStreamGet(stream, samples, total) == total) {
+                for (int i = 0; i < total / 2; ++i) samples[i] /= 3;
+                ok = SDL_QueueAudio(output, samples, total) == 0;
+                if (ok) SDL_PauseAudioDevice(output, 0);
+            }
+            SDL_free(samples);
+        }
+    }
+    SDL_FreeAudioStream(stream);
     return ok;
 }
 
@@ -88,8 +113,7 @@ static int play_vorbis(const Uint8 *data, int length) {
 API int ova_play_sound(const Uint8 *data, int length) {
     ova_stop_sound();
     if (!data || length < 12 || length > 8 * 1024 * 1024) return 0;
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO)) return 0;
-    started = 1;
+    if (!ova_ready_sound()) return 0;
     int ok = 0;
     if (!memcmp(data, "OggS", 4)) {
         ok = play_vorbis(data, length);
@@ -103,6 +127,6 @@ API int ova_play_sound(const Uint8 *data, int length) {
             SDL_FreeWAV(pcm);
         }
     }
-    if (!ok) ova_stop_sound();
+    if (!ok) ova_close_sound();
     return ok;
 }

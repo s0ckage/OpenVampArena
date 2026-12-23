@@ -121,7 +121,7 @@ class Assets:
         with zipfile.ZipFile(pk) as z:
             for m in z.infolist():
                 key=m.filename.lower()
-                if key.startswith(('models/','sound/','ui/qz/','scripts/','textures/','gfx/overquake/two_tone_alpha.tga','gfx/openvamparena/models/two_tone_alpha.tga')) and m.file_size<=8*1024**2:
+                if key.startswith(('models/','sound/','ui/qz/','scripts/','textures/','gfx/openvamparena/fx/','gfx/openvamparena/weaphits/','gfx/misc/','ova/source/images/marks/','gfx/overquake/two_tone_alpha.tga','gfx/openvamparena/models/two_tone_alpha.tga')) and m.file_size<=8*1024**2:
                     self.index[prefix+key]=(pk,m.filename)
     def data(self,key):
         pk,item=self.index[key]
@@ -187,10 +187,82 @@ class Audition:
         self.lib=ct.CDLL(str(path.resolve()))
         self.lib.ova_play_sound.argtypes=(ct.c_char_p,ct.c_int)
         self.lib.ova_stop_sound.restype=None
+        from concurrent.futures import ThreadPoolExecutor
+        self.worker=ThreadPoolExecutor(max_workers=1,thread_name_prefix='weapon-audio')
+        self.pending=None
+        if hasattr(self.lib,'ova_ready_sound'):self.worker.submit(self.lib.ova_ready_sound)
     def play(self,data):
-        if not self.lib.ova_play_sound(data,len(data)):raise ValueError('Could not play this clip.')
-    def stop(self):self.lib.ova_stop_sound()
-    def busy(self):return bool(self.lib.ova_sound_busy())
+        def start():
+            raw=data.result() if hasattr(data,'result') else data
+            return self.lib.ova_play_sound(raw,len(raw))
+        self.pending=self.worker.submit(start)
+    def stop(self):
+        if self.pending:self.pending.cancel()
+        self.pending=None
+        self.worker.submit(self.lib.ova_stop_sound)
+    def busy(self):
+        if not self.pending:return False
+        if not self.pending.done():return True
+        return bool(self.pending.result() and self.lib.ova_sound_busy())
+    def close(self):
+        self.stop()
+        self.worker.submit(getattr(self.lib,'ova_close_sound',self.lib.ova_stop_sound))
+        self.worker.shutdown(wait=False)
+
+
+class WeaponPreviews:
+    """Per-window jobs. Workers never use Tk, GL or an archive owned by the UI."""
+    def __init__(self, assets):
+        import copy
+        from concurrent.futures import ThreadPoolExecutor
+        from collections import OrderedDict
+        self.source=copy.copy(assets)
+        self.source.archives={}
+        self.source.materials=None
+        self.pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='weapon-preview')
+        self.jobs=OrderedDict()
+        self.sounds={}
+        self.queue=[]
+
+    def prepare(self,path):
+        gun=weapon_parts(self.source,path)
+        images={}
+        for key,_,_ in gun:
+            if key in images:continue
+            tex=diffuse(self.source,key)
+            layers=None
+            if tex and not key.endswith(('/plasma_glo.tga','/plasma_glass.tga','/railgun2.tga','/railgun4.tga')):
+                layers=Turntable.detail_map(None,self.source,tex,with_finish=True)
+            images[key]=(tex,layers)
+        return gun,images
+
+    def request(self,path):
+        if path not in self.jobs:
+            while len(self.jobs)>=10:
+                self.jobs.popitem(last=False)[1].cancel()
+            self.jobs[path]=self.pool.submit(self.prepare,path)
+        self.jobs.move_to_end(path)
+        return self.jobs[path]
+
+    def warm(self):
+        # At most one speculative model ahead of the user's selection.
+        if not self.queue:return
+        if all(job.done() for job in self.jobs.values()):
+            path=self.queue.pop(0)
+            if path not in self.jobs:self.request(path)
+
+    def sound(self,key):
+        if key and key not in self.sounds:
+            self.sounds[key]=self.pool.submit(self.source.data,key)
+        return self.sounds.get(key)
+
+    def close(self):
+        for job in (*self.jobs.values(),*self.sounds.values()):job.cancel()
+        self.pool.submit(self.source.close)
+        self.pool.shutdown(wait=False)
+        self.jobs.clear()
+        self.sounds.clear()
+
 
 def sources(assets,i):
     name=MODELS[i]
@@ -263,6 +335,9 @@ def part(assets,path,skin='',pose='',parent=None):
                 and max(xyz+8*nv*(1+frame),st+8*nv,tri+nf*12)<=size and (not shaders or 108<=mat<=size-68)):
             raise ValueError('MD3 surface')
         tex=materials.get(name,data[off+mat:off+mat+64].split(b'\0')[0].decode('latin1') if shaders else '')
+        if tex.lower().rsplit('.',1)[0].endswith('/shotgun_laser'):
+            off+=size
+            continue
         if not nf or tex in ('*off','nodraw','*off*') or name.startswith(('tag_','flash','muzzle')):
             off+=size
             continue
@@ -272,8 +347,8 @@ def part(assets,path,skin='',pose='',parent=None):
             x,y,z,lon,lat=struct.unpack_from('<3hBB',data,off+xyz+8*(frame*nv+i))
             u,v=struct.unpack_from('<ff',data,off+st+8*i)
             if not (abs(u)<32768 and abs(v)<32768):raise ValueError('MD3 UV')
-            lon*=math.tau/255
-            lat*=math.tau/255
+            lon*=math.tau/256
+            lat*=math.tau/256
             normal=transform(math.cos(lat)*math.sin(lon),math.sin(lat)*math.sin(lon),math.cos(lon),True)
             points.append((u,v,*normal,*transform(x/64,y/64,z/64)))
         faces=struct.unpack_from('<%dI'%(3*nf),data,off+tri)
@@ -290,6 +365,13 @@ def weapon_parts(assets,path,parent=None):
             try:return part(assets,high,parent=transform)
             except (ValueError,OSError,KeyError,struct.error,zipfile.BadZipFile):pass
         return part(assets,name,parent=transform)
+    if parent is None and path == 'ql/models/weapons2/gauntlet/gauntlet.md3':
+        # Its exported blade axis is sideways. Apply the same mount as
+        # the first-person hand before composing the rotating barrel tag.
+        hand=path[:-4]+'_hand.md3'
+        if hand in assets.index:
+            try:parent=part(assets,hand)[1].get('tag_weapon')
+            except (ValueError,OSError,KeyError,struct.error,zipfile.BadZipFile):pass
     chunks,tags=geometry(path,parent)
     barrel=path[:-4]+'_barrel.md3'
     if 'tag_barrel' in tags and barrel in assets.index:
@@ -416,7 +498,7 @@ class Turntable:
             if not self.ctx:raise OSError('OpenGL preview unavailable')
             address=api('GL_GetProcAddress',P,S)
             for spec in ('Viewport iiii','Enable i','Disable i','Clear i','ClearColor ffff','Ortho dddddd',
-                         'MatrixMode i','LoadIdentity','Rotatef ffff','Translatef fff','Lightfv iip',
+                         'MatrixMode i','LoadIdentity','DepthMask i','Rotatef ffff','Translatef fff','Lightfv iip',
                          'GenTextures ip','BindTexture ii','TexParameteri iii','TexImage2D iiiiiiiip',
                          'InterleavedArrays iip','DrawElements iiip','ReadPixels iiiiiip','PixelStorei ii',
                          'DeleteTextures ip','Color3f fff','BlendFunc ii','TexGeni iii','Scalef fff','DepthFunc i','AlphaFunc if'):
@@ -471,7 +553,7 @@ void main(){
 }"""),(35632,b"""#version 120
 varying vec3 normalV, pos;
 varying vec2 uv;
-uniform sampler2D albedo, detail;
+uniform sampler2D albedo, detail, finish;
 void main(){
     vec3 n=normalize(normalV);
     vec3 px=dFdx(pos), py=dFdy(pos);
@@ -479,9 +561,10 @@ void main(){
     vec3 x=cross(py,n),y=cross(n,px);
     vec3 t=x*tx.x+y*ty.x,b=x*tx.y+y*ty.y;
     float inv=inversesqrt(max(1e-15,max(dot(t,t),dot(b,b))));
-    vec4 m=texture2D(detail,uv,-.35);
+    vec4 m=texture2D(detail,uv,0.);
+    vec2 surface=texture2D(finish,uv,0.).rg;
     vec2 slope=(m.rg-vec2(128./255.))*2.;
-    n=normalize(n+(slope.x*t+slope.y*b)*1.55*inv);
+    n=normalize(n+(slope.x*t+slope.y*b)*inv);
     vec3 c=texture2D(albedo,uv,-.35).rgb;
     vec3 r=reflect(vec3(0,0,-1),n);
     float variance=dot(dFdx(n),dFdx(n))+dot(dFdy(n),dFdy(n));
@@ -499,7 +582,9 @@ void main(){
     vec3 tint=mix(vec3(1.),.32+.9*c,m.a);
     float shine=(.22+.74*m.a+.36*grazing)*(1.-.76*rough);
     vec3 lit=c*(.57+.57*max(dot(n,key),0.)+.15*max(dot(n,side),0.));
-    vec3 result=lit+tint*shine*spec+.058*grazing;
+    float ao=surface.g;
+    float f0=clamp(surface.r*12.5,.32,1.2);
+    vec3 result=lit*mix(.43,1.,ao)+(tint*shine*spec*mix(f0,1.,m.a*.53)+.046*grazing)*ao;
     vec3 peak=max(result-.82,vec3(0.));
     gl_FragColor=vec4(result-peak+peak/(1.+peak/.18),1.);
 }""")]:
@@ -515,13 +600,13 @@ void main(){
             fn('GetProgramiv',None,I,I,P)(program,0x8B82,ct.byref(ok))
             if not ok.value:return
             self.UseProgram(program)
-            for i,name in enumerate((b'albedo',b'detail')):
+            for i,name in enumerate((b'albedo',b'detail',b'finish')):
                 fn('Uniform1i',None,I,I)(fn('GetUniformLocation',I,I,S)(program,name),i)
             self.UseProgram(0)
             self.material=program
         except OSError:pass
 
-    def detail_map(self,assets,tex):
+    def detail_map(self,assets,tex,*,with_finish=False):
         # Companion maps take precedence. For diffuse-only models use wrap-safe
         # finite differences, with no asset extraction or per-frame conversion.
         from PIL import Image,ImageFilter,ImageChops
@@ -544,8 +629,13 @@ void main(){
                     packed=channel('m')
                     ao,rough,metal,_=packed.split()
                 # Keep the original resolution even for a 32px base texture.
-                return Image.merge('RGBA',(normals.getchannel('R'),normals.getchannel('G'),
-                                          rough,ImageChops.multiply(metal,ao)))
+                detail=Image.merge('RGBA',(normals.getchannel('R'),normals.getchannel('G'),rough,metal))
+                if not with_finish:return detail
+                if assets.ova:
+                    f0=channel('s').getchannel('R').resize(detail.size,Image.Resampling.BILINEAR)
+                else:
+                    f0=normals.getchannel('A').point([max(0,round((v-129)*41/126)) for v in range(256)])
+                return detail,Image.merge('RGBA',(f0,ao,metal,rough))
             except (KeyError,OSError,ValueError,zipfile.BadZipFile):
                 pass
         def companion(*suffixes):
@@ -554,8 +644,7 @@ void main(){
                     key=stem+suffix+ext
                     if stem.endswith('/albedo') and key not in assets.index:
                         key=stem[:-6]+suffix[1:]+ext
-                    if stem.startswith('models/ova/weapons/') and key not in assets.index:
-                        key=key.replace('models/ova/weapons/','models/ova/hq/',1)
+                    # The legacy HQ atlas uses a different unwrap, even on identically named finishes.
                     if key not in assets.index:continue
                     with Image.open(BytesIO(assets.data(key))) as src:
                         if src.width*src.height<=16777216:return src.convert('RGB').resize(tex.size)
@@ -564,18 +653,24 @@ void main(){
         spec=companion('_specular','_spec','_s')
         rough=companion('_roughness','_rough','_r')
         packed=companion('_pbr')
+        f0=spec.convert('L') if spec else Image.new('L',tex.size,20)
+        ao=Image.new('L',tex.size,255)
         if packed:
             rough=ImageChops.invert(packed.getchannel('R'))
             spec=packed.getchannel('G')
+            ao=ImageChops.invert(packed.getchannel('B'))
         def slope(x,y):
             return ImageChops.subtract(ImageChops.offset(base,x,y),ImageChops.offset(base,-x,-y),1.25,128)
-        return Image.merge('RGBA',(
+        detail=Image.merge('RGBA',(
             normal.getchannel('R') if normal else slope(1,0),
             normal.getchannel('G') if normal else slope(0,1),
             rough.convert('L') if rough else base.point(lambda u:186-u*.37),
             spec.convert('L') if spec else base.point(lambda u:36+u*.82)))
 
-    def load(self,assets,body,gun,limits,style=None):
+        if not with_finish:return detail
+        return detail,Image.merge('RGBA',(f0,ao,detail.getchannel('A'),detail.getchannel('B')))
+
+    def load(self,assets,body,gun,limits,style=None,prepared=None):
         ct=self.ct
         if self.ids:self.DeleteTextures(len(self.ids),(ct.c_uint*len(self.ids))(*self.ids))
         self.ids=[]
@@ -583,6 +678,7 @@ void main(){
         self.boot_glows=[]
         self.details={}
         self.plasma={}
+        self.rail={}
         self.missing=set()
         mid,r,h=shape(body or gun)
         # Keep a consistent scale between players. Give a single rotating
@@ -592,7 +688,7 @@ void main(){
         span=max(rx, (rz+rx*.18)*self.w/self.h)*1.16
         self.MatrixMode(0x1701)
         self.LoadIdentity()
-        self.Ortho(-span,span,-span*self.h/self.w,span*self.h/self.w,0,2048)
+        self.Ortho(-span,span,-span*self.h/self.w,span*self.h/self.w,1024-max(span*2,64),1024+max(span*2,64))
         self.MatrixMode(0x1700)
         self.mid=mid
         self.style=style
@@ -622,7 +718,7 @@ void main(){
                 if kind==0 and not glow and style and style[0] in ('fb','dark','light','oqdual'):
                     textures[key]=0
                 if key not in textures:
-                    tex=diffuse(assets,key)
+                    tex,layers=prepared[key] if prepared and key in prepared else (diffuse(assets,key),None)
                     if tex and kind==0 and style and style[0]=='oqtex':
                         tex=tex.convert('L').point([88+i*167//255 for i in range(256)]).convert('RGB')
                     ident=ct.c_uint()
@@ -634,18 +730,22 @@ void main(){
                         self.TexImage2D(3553,0,6407,tex.width,tex.height,0,6407,5121,tex.tobytes())
                         if kind and key in ('ql/models/weapons2/plasma/plasma_glass.tga','ql/models/weapons2/plasma/plasma_glo.tga'):
                             self.plasma[ident.value]='glass' if '_glass.' in key else 'glow'
+                        elif kind and key in ('ql/models/weapons2/railgun/railgun2.tga','ql/models/weapons2/railgun/railgun4.tga'):
+                            self.rail[ident.value]=key.endswith('2.tga')
                         elif kind and self.material:
                             self.Mipmap(3553)
                             self.TexParameteri(3553,10241,9987)
-                            extra=ct.c_uint()
-                            self.GenTextures(1,ct.byref(extra))
-                            self.ids.append(extra.value)
-                            self.details[ident.value]=extra.value
-                            self.BindTexture(3553,extra.value)
-                            packed=self.detail_map(assets,tex)
-                            self.TexImage2D(3553,0,6408,packed.width,packed.height,0,6408,5121,packed.tobytes())
-                            self.Mipmap(3553)
-                            self.TexParameteri(3553,10241,9987)
+                            pair=[]
+                            for packed in layers or self.detail_map(assets,tex,with_finish=True):
+                                extra=ct.c_uint()
+                                self.GenTextures(1,ct.byref(extra))
+                                self.ids.append(extra.value)
+                                pair.append(extra.value)
+                                self.BindTexture(3553,extra.value)
+                                self.TexImage2D(3553,0,6408,packed.width,packed.height,0,6408,5121,packed.tobytes())
+                                self.Mipmap(3553)
+                                self.TexParameteri(3553,10241,9987)
+                            self.details[ident.value]=pair
                     else:self.missing.add(key)
                     textures[key]=ident.value
                 mesh=(textures[key],(ct.c_float*(8*len(verts)))(*sum_flat(verts)),(ct.c_uint*len(faces))(*faces))
@@ -656,6 +756,31 @@ void main(){
 
         # Add the glass only after the plasma core and all opaque parts.
         if self.plasma:self.surfaces.sort(key=lambda s:self.plasma.get(s[2])=='glass')
+
+        if self.rail:self.surfaces.sort(key=lambda s:self.rail.get(s[2],False))
+
+    def draw_rail(self,overlay,faces):
+        # The core scrolls in the stock UV frame. Its outer shell adds
+        # light and must never obscure the animated layer with black pixels.
+        self.Disable(0xB50)
+        self.Color3f(.32,.94,1.)
+        self.MatrixMode(0x1702)
+        self.LoadIdentity()
+        if overlay:
+            self.Enable(3042)
+            self.BlendFunc(1,1)
+            self.DepthMask(0)
+        else:
+            t=time.monotonic()%20
+            self.Translatef(t*.05,t,0)
+        self.DrawElements(4,len(faces),5125,faces)
+        if overlay:
+            self.DepthMask(1)
+            self.Disable(3042)
+        self.LoadIdentity()
+        self.MatrixMode(0x1700)
+        self.Color3f(1,1,1)
+        self.Enable(0xB50)
 
     def draw_plasma(self,stage,faces):
         self.Disable(0xB50)
@@ -755,13 +880,17 @@ void main(){
                 if effect:
                     rgb=effect[1][section]
                     self.Color3f(*rgb)
+                if kind and tex in self.rail:
+                    self.draw_rail(self.rail[tex],faces)
+                    continue
                 if kind and tex in self.plasma:
                     self.draw_plasma(self.plasma[tex],faces)
                     continue
                 material=kind and tex in self.details
                 if material:
-                    self.ActiveTexture(33985)
-                    self.BindTexture(3553,self.details[tex])
+                    for unit,channel in enumerate(self.details[tex],33985):
+                        self.ActiveTexture(unit)
+                        self.BindTexture(3553,channel)
                     self.ActiveTexture(33984)
                     self.UseProgram(self.material)
                 self.DrawElements(4,len(faces),5125,faces)
@@ -1349,6 +1478,234 @@ LOCAL_TEXT={
     "Visible": ["Sichtbar", "Visible", "Visibile", "Visible"],
     "Rendering local game scene...": ["Karte wird geladen …", "Chargement de la carte…", "Caricamento mappa…", "Cargando mapa…"],
 }
+LOCAL_TEXT.update({
+    "Saved loadout":["Gespeicherte Auswahl","Équipement enregistré","Selezione salvata","Selección guardada"],
+    "Preview":["Vorschau","Aperçu","Anteprima","Vista previa"],
+    "Effects":["Effekte","Effets","Effetti","Efectos"],
+    "Choose model":["Modell auswählen","Choisir un modèle","Scegli modello","Elegir modelo"],
+    "Pending":["Ungespeichert","Non enregistré","Non salvato","Sin guardar"],
+})
+
+def portrait(assets,name,skins,size):
+    from io import BytesIO
+    from PIL import Image, ImageOps
+    local=name.startswith('ql-') or not assets.ova
+    folder=('ql/' if local else '')+'models/players/'+name.removeprefix('ql-')+'/icon_'
+    for skin in dict.fromkeys(['default',*sorted(skins),'blue','red']):
+        for ext in ('.tga','.png','.jpg','.jpeg','.dds'):
+            path=folder+skin+ext
+            if path not in assets.index:continue
+            try:
+                with Image.open(BytesIO(assets.data(path))) as src:
+                    if max(src.size)>2048:continue
+                    return ImageOps.pad(src.convert('RGBA'),(size,size),method=Image.Resampling.LANCZOS)
+            except (ValueError,OSError):continue
+    return None
+
+def portrait_picker(win,assets,models,current,allow_auto,choose,tr,accent):
+    import tkinter as tk
+    from PIL import ImageTk
+    from tkinter import font
+    pop=editor_window(win,bg='#191b21')
+    pop.withdraw()
+    pop.transient(win)
+    pop.title(tr('Choose model'))
+    names=(['Auto'] if allow_auto else [])+sorted(models)
+    width,height=pop.winfo_screenwidth()-70,pop.winfo_screenheight()-115
+    def fit(cols):return min(132,width//cols-8,height//math.ceil(len(names)/cols)-32)
+    cols=max(range(1,len(names)+1),key=lambda n:(fit(n),-abs(n/math.ceil(len(names)/n)-width/height)))
+    size=max(12,fit(cols))
+    captions=font.Font(pop,family='Segoe UI',size=-min(15,max(9,size//6)))
+    while captions.measure(max(names,key=captions.measure))>size and abs(captions['size'])>8:
+        captions.configure(size=captions['size']+1)
+    def close():
+        pop.destroy()
+        if win.winfo_exists():win.grab_set()
+    def select(n):
+        close()
+        choose(n)
+    for i,name in enumerate(names):
+        tile=tk.Frame(pop,bg=accent if current==name else '#303640',cursor='hand2')
+        tile.grid(row=i//cols,column=i%cols,padx=3,pady=3)
+        icon=tk.Canvas(tile,width=size,height=size,bg='#414853',highlightthickness=0)
+        icon.pack(padx=1,pady=1)
+        pic=portrait(assets,name,models[name],size) if name in models else None
+        if pic:
+            icon.pic=ImageTk.PhotoImage(pic,master=pop)
+            icon.create_image(size//2,size//2,image=icon.pic)
+        else:icon.create_text(size//2,size//2,text='A' if name=='Auto' else name[:2].upper(),fill='white',font=('Segoe UI',-size//3))
+        caption=tk.Label(tile,text=name,font=captions,bg=tile['bg'],fg='white',pady=1)
+        caption.pack()
+        for widget in (tile,icon,caption):
+            widget.bind('<ButtonRelease-1>',lambda e,n=name:select(n))
+            widget.bind('<Enter>',lambda e,t=tile:t.configure(bg='#8f99ac'))
+            widget.bind('<Leave>',lambda e,t=tile,n=name:t.configure(bg=accent if current==n else '#303640'))
+    pop.update_idletasks()
+    pop.geometry('+%d+%d'%((pop.winfo_screenwidth()-pop.winfo_reqwidth())//2,max(0,(pop.winfo_screenheight()-pop.winfo_reqheight())//2-20)))
+    pop.protocol('WM_DELETE_WINDOW',close)
+    pop.bind('<Escape>',lambda e:close())
+    pop.deiconify()
+    pop.grab_set()
+    pop.focus_set()
+
+LOCAL_TEXT.update({
+    "Cvar Guide": ["Cvar-Hilfe", "Guide Cvar", "Guida Cvar", "Guía Cvar"],
+    "All groups": ["Alle Bereiche", "Tous les groupes", "Tutti i gruppi", "Todos los grupos"],
+    "Description": ["Funktion", "Description", "Descrizione", "Descripción"],
+    "Copied": ["Kopiert", "Copié", "Copiato", "Copiado"],
+    "Copy name": ["Cvar kopieren", "Copier le nom", "Copia nome", "Copiar nombre"],
+    "Search names or descriptions": ["Suche nach Name oder Funktion", "Rechercher par nom ou description", "Cerca per nome o descrizione", "Buscar por nombre o descripción"],
+    "Insert Cvar": ["Cvar einfügen", "Insérer une Cvar", "Inserisci Cvar", "Insertar Cvar"],
+    "Find a Cvar   /   Name or prefix": ["Cvar suchen   /   Name oder Anfangsbuchstaben", "Rechercher une Cvar par nom ou préfixe", "Cerca una Cvar per nome o prefisso", "Buscar una Cvar por nombre o prefijo"],
+    "Value": ["Wert", "Valeur", "Valore", "Valor"],
+    "No matches": ["Kein Treffer", "Aucun résultat", "Nessun risultato", "Sin resultados"],
+    "Scripts": ["Skripte", "Scripts", "Script", "Scripts"],
+    "Scripts and chat binds": ["Skripte und Chat-Binds", "Scripts et raccourcis de chat", "Script e tasti per la chat", "Scripts y atajos de chat"],
+    "Status": ["Status", "État", "Stato", "Estado"],
+    "Type": ["Typ", "Type", "Tipo", "Tipo"],
+    "Script": ["Skript", "Script", "Script", "Script"],
+    "Chat": ["Chat", "Chat", "Chat", "Chat"],
+    "Team chat": ["Teamchat", "Chat d’équipe", "Chat di squadra", "Chat de equipo"],
+    "Key": ["Taste", "Touche", "Tasto", "Tecla"],
+    "Replace binding": ["Belegung ersetzen", "Remplacer le raccourci", "Sostituisci assegnazione", "Sustituir asignación"],
+    "Discard changes to this entry?": ["Änderungen an diesem Eintrag verwerfen?", "Abandonner les modifications de cette entrée ?", "Scartare le modifiche a questa voce?", "¿Descartar los cambios de esta entrada?"],
+    "Enter a name and key above. Definitions first, then the key action on its own line.": ["Oben Name und Taste wählen. Zuerst Definitionen, dann die Tastenaktion in einer eigenen Zeile.", "Saisissez un nom et choisissez une touche. Après les définitions, ajoutez l’action sur une ligne séparée.", "Inserisci un nome e scegli un tasto. Scrivi prima le definizioni e poi l’azione su una riga separata.", "Escribe un nombre y elige una tecla. Añade las definiciones y luego la acción en una línea aparte."],
+    "Message only. No bind or say prefix.": ["Nur den Nachrichtentext eingeben.", "Saisissez seulement le message.", "Inserisci solo il messaggio.", "Escribe solo el mensaje."],
+    "Turn off": ["Ausschalten", "Désactiver", "Disattiva", "Desactivar"],
+    "Turn on": ["Einschalten", "Activer", "Attiva", "Activar"],
+    "Delete": ["Löschen", "Supprimer", "Elimina", "Eliminar"],
+    "Deleted": ["Gelöscht", "Supprimé", "Eliminato", "Eliminado"],
+    "Replace": ["Ersetzen", "Remplacer", "Sostituisci", "Sustituir"],
+    "Unverified commands. Keep?": ["Befehle nicht bestätigt. Trotzdem übernehmen?", "Commandes non vérifiées. Les conserver ?", "Comandi non verificati. Mantenerli?", "Comandos sin verificar. ¿Conservarlos?"],
+    "Temporarily replace binding?": ["Belegung vorübergehend ersetzen?", "Remplacer temporairement ce raccourci ?", "Sostituire temporaneamente il tasto assegnato?", "¿Sustituir la asignación temporalmente?"],
+    "Save changes in Input.": ["Unter Eingabe speichern.", "Enregistrer dans Touches.", "Salva in Comandi.", "Guardar en Controles."],
+    "Profile name": ["Profilname", "Nom du profil", "Nome del profilo", "Nombre del perfil"],
+    "Load": ["Laden", "Charger", "Carica", "Cargar"],
+    "Save as…": ["Speichern als…", "Enregistrer sous…", "Salva con nome…", "Guardar como…"],
+    "HUD profiles": ["HUD-Profile", "Profils du HUD", "Profili HUD", "Perfiles del HUD"],
+    "File": ["Datei", "Fichier", "File", "Archivo"],
+    "My graphics profiles": ["Meine Grafikprofile", "Mes profils graphiques", "I miei profili grafici", "Mis perfiles gráficos"],
+    "Apply to Custom. HUD, crosshair and controls stay unchanged.": ["Übernehmen setzt Custom. HUD, Fadenkreuz und Steuerung bleiben erhalten.", "Appliquer à Custom. Le HUD, le viseur et les commandes restent inchangés.", "Applica a Custom. HUD, mirino e comandi restano invariati.", "Aplicar a Custom. Se conservan el HUD, la mira y los controles."],
+    "Template saved. White is the fill. Red is the frame.": ["Vorlage gespeichert. Weiß ist die Füllung, Rot der Rand.", "Modèle enregistré. Le blanc représente le fond et le rouge le contour.", "Modello salvato. Il bianco indica il riempimento e il rosso il bordo.", "Plantilla guardada. El blanco indica el relleno y el rojo el borde."],
+    "Rotate the four statistics in the HUD.": ["Reihenfolge der vier HUD-Werte wechseln.", "Faire défiler les quatre statistiques du HUD.", "Cambia l’ordine delle quattro statistiche HUD.", "Rotar las cuatro estadísticas del HUD."],
+    "Profile": ["Profil", "Profil", "Profilo", "Perfil"],
+    "Forward": ["Vorwärts", "Avancer", "Avanti", "Avanzar"],
+    "Back": ["Rückwärts", "Reculer", "Indietro", "Retroceder"],
+    "Left": ["Links", "Gauche", "Sinistra", "Izquierda"],
+    "Right": ["Rechts", "Droite", "Destra", "Derecha"],
+    "Jump": ["Springen", "Sauter", "Salta", "Saltar"],
+    "Crouch": ["Ducken", "S’accroupir", "Accovacciati", "Agacharse"],
+    "Walk": ["Gehen", "Marcher", "Cammina", "Caminar"],
+    "Strafe": ["Seitwärts", "Pas de côté", "Passo laterale", "Paso lateral"],
+    "Turn left": ["Nach links drehen", "Tourner à gauche", "Gira a sinistra", "Girar a la izquierda"],
+    "Turn right": ["Nach rechts drehen", "Tourner à droite", "Gira a destra", "Girar a la derecha"],
+    "Fire": ["Feuern", "Tirer", "Spara", "Disparar"],
+    "Next weapon": ["Nächste Waffe", "Arme suivante", "Arma successiva", "Arma siguiente"],
+    "Previous weapon": ["Vorige Waffe", "Arme précédente", "Arma precedente", "Arma anterior"],
+    "Last weapon": ["Letzte Waffe", "Dernière arme", "Ultima arma", "Última arma"],
+    "Scores": ["Spielstand", "Scores", "Punteggio", "Marcador"],
+    "Accuracy": ["Genauigkeit", "Précision", "Precisione", "Precisión"],
+    "Ready": ["Bereit", "Prêt", "Pronto", "Listo"],
+    "Vote yes": ["Mit Ja stimmen", "Voter oui", "Vota sì", "Votar sí"],
+    "Vote no": ["Mit Nein stimmen", "Voter non", "Vota no", "Votar no"],
+    "Use item": ["Item benutzen", "Utiliser l’objet", "Usa oggetto", "Usar objeto"],
+    "Gesture": ["Geste", "Geste", "Gesto", "Gesto"],
+    "Respawn": ["Neu einsteigen", "Réapparaître", "Rientra", "Reaparecer"],
+    "Screenshot": ["Bildschirmfoto", "Capture d’écran", "Cattura schermo", "Captura de pantalla"],
+    "Drop item": ["Item ablegen", "Lâcher l’objet", "Lascia oggetto", "Soltar objeto"],
+    "Drop flag": ["Flagge ablegen", "Lâcher le drapeau", "Lascia bandiera", "Soltar bandera"],
+    "Drop weapon": ["Waffe ablegen", "Lâcher l’arme", "Lascia arma", "Soltar arma"],
+    "Drop powerup": ["Powerup ablegen", "Lâcher le bonus", "Lascia bonus", "Soltar potenciador"],
+    "Drop rune": ["Rune ablegen", "Lâcher la rune", "Lascia runa", "Soltar runa"],
+    "Chat mode": ["Chatmodus", "Mode de chat", "Modalità chat", "Modo de chat"],
+    "Voice": ["Sprachchat", "Chat vocal", "Chat vocale", "Chat de voz"],
+    "Replay": ["Wiederholung", "Rediffusion", "Replay", "Repetición"],
+    "Split view": ["Geteilte Ansicht", "Vue partagée", "Vista divisa", "Vista dividida"],
+    "Next player": ["Nächster Spieler", "Joueur suivant", "Giocatore seguente", "Jugador siguiente"],
+    "Health": ["Gesundheit", "Santé", "Salute", "Salud"],
+    "Armor": ["Rüstung", "Armure", "Armatura", "Armadura"],
+    "Ammo": ["Munition", "Munitions", "Munizioni", "Munición"],
+    "Portrait": ["Porträt", "Portrait", "Ritratto", "Retrato"],
+    "Round timer": ["Rundenzeit", "Temps du round", "Tempo del round", "Tiempo de ronda"],
+    "Team scores": ["Teampunkte", "Scores d’équipe", "Punti di squadra", "Puntos por equipo"],
+    "Race times": ["Rennzeiten", "Temps de course", "Tempi di gara", "Tiempos de carrera"],
+    "Speedometer": ["Tempoanzeige", "Vitesse", "Velocità", "Velocidad"],
+    "Netgraph": ["Netzgraph", "Réseau", "Grafico di rete", "Gráfico de red"],
+    "Flag carrier": ["Flaggenträger", "Porte-drapeau", "Portabandiera", "Portador de bandera"],
+    "Killfeed": ["Frag-Liste", "Éliminations", "Eliminazioni", "Bajas"],
+    "Spectator name": ["Zuschauername", "Spectateur", "Spettatore", "Espectador"],
+    "Voting": ["Abstimmung", "Vote", "Voto", "Votación"],
+    "Round notices": ["Rundenhinweise", "Infos du round", "Avvisi del round", "Avisos de ronda"],
+    "Reload and empty": ["Nachladen und leer", "Recharge et arme vide", "Ricarica e arma vuota", "Recarga y arma vacía"],
+    "Target name": ["Zielname", "Nom de la cible", "Nome bersaglio", "Nombre del objetivo"],
+    "Awards": ["Auszeichnungen", "Récompenses", "Premi", "Premios"],
+    "Accuracy window": ["Trefferstatistik", "Précision", "Precisione", "Precisión"],
+    "Incoming damage": ["Erhaltener Schaden", "Dégâts reçus", "Danni subiti", "Daño recibido"],
+    "Alive left": ["Lebend links", "En vie à gauche", "Vivi a sinistra", "Vivos a la izquierda"],
+    "Alive right": ["Lebend rechts", "En vie à droite", "Vivi a destra", "Vivos a la derecha"],
+    "Damage popup": ["Schadensanzeige", "Dégâts infligés", "Danni inflitti", "Daño infligido"],
+    "Heal popup": ["Heilungsanzeige", "Soins", "Cure", "Curación"],
+    "Race": ["Rennen", "Course", "Gara", "Carrera"],
+    "General": ["Allgemein", "Général", "Generale", "General"],
+    "Game": ["Spiel", "Jeu", "Gioco", "Juego"],
+    "Console": ["Konsole", "Console", "Console", "Consola"],
+    "Network": ["Netzwerk", "Réseau", "Rete", "Red"],
+    "Game rules": ["Spielregeln", "Règles du jeu", "Regole di gioco", "Reglas de juego"],
+    "Collision": ["Kollision", "Collisions", "Collisioni", "Colisiones"],
+    "Graphics": ["Grafik", "Graphismes", "Grafica", "Gráficos"],
+    "Files": ["Dateien", "Fichiers", "File", "Archivos"],
+    "Server": ["Server", "Serveur", "Server", "Servidor"],
+    "Modules": ["Module", "Modules", "Moduli", "Módulos"],
+    "Engine": ["Engine", "Moteur", "Motore", "Motor"],
+    "Menus": ["Menüs", "Menus", "Menu", "Menús"],
+    "Elimination": ["Eliminierung", "Élimination", "Eliminazione", "Eliminación"],
+    "Entry name": ["Name", "Nom", "Nome", "Nombre"],
+    "Key conflict": ["Tastenkonflikt", "Conflit de touches", "Conflitto di tasti", "Conflicto de teclas"],
+    "Check text and length": ["Text und Länge prüfen", "Vérifiez le texte et sa longueur", "Verifica il testo e la lunghezza", "Revisa el texto y su longitud"],
+    "Invalid chat message": ["Ungültiger Chattext", "Message de chat non valide", "Messaggio non valido", "Mensaje de chat no válido"],
+    "Reserved or duplicate name": ["Reservierter oder doppelter Name", "Nom réservé ou en double", "Nome riservato o duplicato", "Nombre reservado o duplicado"],
+    "Definition too long": ["Definition zu lang", "Définition trop longue", "Definizione troppo lunga", "Definición demasiado larga"],
+    "Use one definition per line and a final action without bind.": ["Pro Zeile eine Definition. Zum Schluss die Aktion ohne bind.", "Une définition par ligne, puis l’action sans bind.", "Una definizione per riga, poi l’azione senza bind.", "Una definición por línea y al final la acción sin bind."],
+    "Check key action (1–240 bytes)": ["Tastenaktion prüfen (1–240 Bytes)", "Vérifiez l’action (1 à 240 octets)", "Controlla l’azione (1–240 byte)", "Revisa la acción (1–240 bytes)"],
+    "Too many nested commands": ["Zu viele verschachtelte Befehle", "Trop de commandes imbriquées", "Troppi comandi annidati", "Demasiados comandos anidados"],
+    "Loop": ["Schleife", "Boucle", "Ciclo", "Bucle"],
+    "Check alias / vstr": ["Alias und vstr prüfen", "Vérifiez alias et vstr", "Controlla alias e vstr", "Revisa alias y vstr"],
+    "Invalid exec": ["Ungültiger exec-Aufruf", "Appel exec incorrect", "Comando exec non valido", "Comando exec no válido"],
+    "Unsupported command": ["Unbekannter Befehl", "Commande non prise en charge", "Comando non supportato", "Comando no compatible"],
+    "Name already in use": ["Name bereits vergeben", "Nom déjà utilisé", "Nome già in uso", "Nombre ya utilizado"],
+    "Invalid bind library": ["Ungültige Belegungsdatei", "Fichier de raccourcis non valide", "File assegnazioni non valido", "Archivo de teclas no válido"],
+    "Check name": ["Namen prüfen", "Vérifiez le nom", "Controlla il nome", "Revisa el nombre"],
+    "Conflict": ["Konflikt", "Conflit", "Conflitto", "Conflicto"],
+    "Reopen Input": ["Eingabe erneut öffnen", "Rouvrez Touches", "Riapri Comandi", "Abre Controles de nuevo"],
+    "Definition changed or already exists": ["Definition geändert oder bereits vorhanden", "Définition modifiée ou existante", "Definizione cambiata o già presente", "Definición modificada o existente"],
+    "Wrong renderer or invalid profile": ["Falscher Renderer oder ungültiges Profil", "Moteur incompatible ou profil non valide", "Renderer errato o profilo non valido", "Motor incorrecto o perfil no válido"],
+    "Wrong renderer": ["Falscher Renderer", "Moteur incompatible", "Renderer errato", "Motor incorrecto"],
+    "Invalid": ["Ungültig", "Non valide", "Non valido", "No válido"],
+    "Name   A-Z, 0-9, _ or -   (1-43)": ["Name mit 1–43 Zeichen aus A–Z, 0–9, _ oder -", "Nom de 1 à 43 caractères parmi A–Z, 0–9, _ et -", "Nome di 1–43 caratteri tra A–Z, 0–9, _ e -", "Nombre de 1 a 43 caracteres con A–Z, 0–9, _ o -"],
+    "Select and save a different HUD first.": ["Zuerst ein anderes HUD auswählen und speichern.", "Choisissez et enregistrez un autre HUD avant de continuer.", "Prima seleziona e salva un altro HUD.", "Elige y guarda antes otro HUD."],
+    "Only launcher profiles can be removed.": ["Nur Launcher-Profile können gelöscht werden.", "Seuls les profils du lanceur peuvent être supprimés.", "Puoi eliminare solo i profili del launcher.", "Solo se pueden eliminar perfiles del lanzador."],
+    "Linked file": ["Verknüpfte Datei", "Fichier lié", "File collegato", "Archivo vinculado"],
+    "Linked profile folder": ["Verknüpfter Profilordner", "Dossier de profils lié", "Cartella profili collegata", "Carpeta de perfiles vinculada"],
+    "Unsupported HUD layout": ["Nicht unterstütztes HUD-Layout", "Disposition du HUD non prise en charge", "Layout HUD non supportato", "Diseño del HUD no compatible"],
+    "HUD changed on disk": ["HUD-Datei wurde geändert", "Fichier HUD modifié", "File HUD modificato", "Archivo del HUD modificado"],
+    "HP / opacity": ["LP / Deckkraft", "PV / opacité", "PS / opacità", "PV / opacidad"],
+    "HUD size / opacity": ["HUD-Größe / Deckkraft", "Taille du HUD / opacité", "Dimensioni HUD / opacità", "Tamaño del HUD / opacidad"],
+    "Input": ["Eingabe", "Touches", "Comandi", "Controles"],
+    "Hud": ["HUD", "HUD", "HUD", "HUD"],
+})
+
+def editor_error(exc,language):
+    text=str(exc)
+    key,sep,details=text.partition('   ')
+    if key in LOCAL_TEXT:return local_text(key,language)+sep+details
+    if text.startswith('Invalid '):return local_text('Invalid',language)+text[7:]
+    return text
+
+def guide_description(description,language):
+    lines=description.splitlines()
+    prefix=language.upper()+'  '
+    return next((line[len(prefix):] for line in lines[1:] if line.startswith(prefix)),lines[0] if lines else '')
+
 def local_text(text,language):
     options=LOCAL_TEXT.get(text)
     if not options or language not in ('de','fr','it','es'):return text
@@ -1362,7 +1719,7 @@ def tip(widget,text):
         if state.get('window'):state.pop('window').destroy()
     def show_hint():
         state.pop('delay',None)
-        box=state['window']=tk.Toplevel(widget)
+        box=state['window']=editor_window(widget)
         box.overrideredirect(True)
         tk.Label(box,text=local_text(text,getattr(widget.winfo_toplevel(),'help_language','en')),bg='#303640',fg='#f8f9fc',padx=11,pady=7,
                  wraplength=328,justify='left').pack()
@@ -1606,7 +1963,7 @@ def aim_editor(body,cfg,assets,ova,win,width,height):
         try:
             if Path(path).suffix.lower()!='.png':raise ValueError('Select a PNG file.')
             aim_template().save(path,format='PNG')
-            note.configure(text='Template saved. White is the fill. Red is the frame.')
+            note.configure(text=local_text('Template saved. White is the fill. Red is the frame.',win.help_language))
         except (ValueError,OSError) as err:messagebox.showerror('PNG',str(err),parent=win)
     def load():
         path=filedialog.askopenfilename(parent=win,filetypes=[('PNG','*.png')])
@@ -2068,12 +2425,13 @@ def keymap(cfg):
             elif key:result[key]=(m[4] or m[5] or b'').decode('utf8','replace')
     return result
 
-def save_bindings(cfg,before,after):
+def save_bindings(cfg,before,after,script_actions=None):
     changed={key for key in set(before)|set(after) if before.get(key)!=after.get(key)}
     if not changed:return
     for key in changed:
         if not re.fullmatch(r'[A-Z0-9_.,/=\[\]\-+]+',key):raise ValueError('Unsupported key '+key)
-        if re.search(r'["\\;\r\n]',after.get(key,'')):raise ValueError('Invalid bind')
+        if ';' in after.get(key,'') and (not script_actions or script_actions.get(key)!=after[key]):raise ValueError('Invalid bind')
+        if re.search(r'["\\\r\n]',after.get(key,'')) or len(after.get(key,'').encode())>900:raise ValueError('Invalid bind')
     # Remove only assignments for changed keys. An imported CFG may run last.
     first=next(iter(cfg.files))
     pending={}
@@ -2094,7 +2452,7 @@ def save_bindings(cfg,before,after):
 def capture_key(win,name,put,tr):
     import tkinter as tk
     bg,fg="#191b21","#ecedf2"
-    popup=tk.Toplevel(win,bg=bg);popup.title(tr(name));popup.transient(win)
+    popup=editor_window(win,bg=bg);popup.title(tr(name));popup.transient(win)
     tk.Label(popup,text=tr('Press a key or mouse button. Esc cancels.'),bg=bg,fg=fg,font=('Segoe UI',12),padx=24,pady=36).pack()
     def capture(e):
         if e.type==tk.EventType.KeyPress:
@@ -2174,7 +2532,7 @@ def symbol_picker(parent,root,ql,ova,language):
     tr=lambda key:local_text(key,language)
     chars=symbol_codes(root,ql,ova)
     bg='#191b21'
-    win=tk.Toplevel(parent,bg=bg)
+    win=editor_window(parent,bg=bg)
     win.title('Unicode')
     win.help_language=language
     search=tk.StringVar()
@@ -2297,7 +2655,7 @@ def say_editor(parent,root,ql,ova,language,binds):
     from tkinter import messagebox
     tr=lambda key:local_text(key,language)
     bg='#191b21'
-    win=tk.Toplevel(parent,bg=bg)
+    win=editor_window(parent,bg=bg)
     win.title(tr('Chat binds'))
     win.help_language=language
     win.transient(parent)
@@ -2367,11 +2725,379 @@ def say_editor(parent,root,ql,ova,language,binds):
     parent.grab_set()
 
 
+
+def guide_entries():
+    import json
+    return json.loads(Path(__file__).with_name('cvars.json').read_text('utf8'))
+
+def guide_hover(widget,getkey,language,entries=None):
+    import tkinter as tk
+    catalog={k.lower():(k,*v) for k,v in (entries or guide_entries()).items()}
+    state={}
+    def close(event=None):
+        if state.get('job'):widget.after_cancel(state.pop('job'))
+        if state.get('tip'):state.pop('tip').destroy()
+        state.clear()
+    def show(key):
+        state.pop('job',None)
+        if not widget.winfo_exists() or key not in catalog:return
+        name,group,desc,default=catalog[key]
+        desc=guide_description(desc,language)
+        box=state['tip']=editor_window(widget,bg='#343e4b')
+        box.overrideredirect(True)
+        tk.Label(box,text=name+'    /    '+group,bg='#242933',fg='#92e2d0',anchor='w',padx=12,pady=6).pack(fill='x',padx=1,pady=(1,0))
+        tk.Label(box,text=desc+('\n'+local_text('Default',language)+'   '+default if default else ''),
+            justify='left',bg='#1d2129',fg='#eff1f6',wraplength=390,padx=12,pady=9,anchor='w').pack(fill='x',padx=1,pady=(0,1))
+        box.update_idletasks()
+        x,y=widget.winfo_pointerxy()
+        box.geometry('+%d+%d'%(max(0,min(x+16,widget.winfo_screenwidth()-box.winfo_reqwidth()-8)),
+            y+19 if y+box.winfo_reqheight()+40<widget.winfo_screenheight() else max(0,y-box.winfo_reqheight()-10)))
+        box.deiconify()
+    def move(e):
+        i=widget.identify_row(e.y) if hasattr(widget,'identify_row') else widget.nearest(e.y)
+        if i=='' or (isinstance(i,int) and not widget.size()):close();return
+        key=getkey(i).lower()
+        if key==state.get('key'):return
+        close()
+        state.update(key=key,job=widget.after(460,show,key))
+    widget.bind('<Motion>',move,add='+')
+    for ev in ('<Leave>','<ButtonPress>','<MouseWheel>','<KeyPress>','<Destroy>'):widget.bind(ev,close,add='+')
+    return close
+
+SCOPED_KEYS={True: ('sensitivity', 'cl_mouseaccel', 'cl_mouseacceloffset', 'cl_mouseaccelpower', 'cl_mousesenscap', 'cl_mouseaccelstyle', 'm_cpi', 'm_yaw', 'm_pitch', 'm_filter', 'm_forward', 'm_side', 'cg_fov', 'cg_zoomfov', 'cg_zoomanim', 'cg_zoomanimscale', 'cg_zoomscopesize', 'cg_zoomsensitivity', 'cg_zoomtoggle', 'cg_drawgun', 'cg_gunx', 'cg_guny', 'cg_gunz', 'cg_truelightning', 'cg_autoswitch', 'cg_viewsize', 'cg_drawcrosshair', 'cg_drawcrosshairnames', 'cg_bobup', 'cg_bobpitch', 'cg_bobroll', 'cg_runpitch', 'cg_runroll', 'cg_bobgun', 'cg_lightningstyle', 'cg_drawammowarning', 'cg_drawrewards', 'cg_drawattacker', 'cg_drawspeed', 'cg_speedometer', 'cg_hitbeep', 'cg_killbeep', 'cg_railtrailtime', 'cg_brasstime', 'cg_simpleitems', 'cg_damageplumsize', 'cg_drawplayerawards', 'cg_draw3dicons', 'cg_drawfps', 'cg_lagometer', 'cg_drawtimer', 'cg_drawteamoverlay', 'cg_drawfriend', 'cg_weaponbarstyle'), False: ('sensitivity', 'cl_mouseaccel', 'cl_mouseacceloffset', 'cl_mouseaccelpower', 'cl_mousesenscap', 'm_cpi', 'm_yaw', 'm_pitch', 'm_filter', 'm_forward', 'm_side', 'cg_fov', 'cg_zoomfov', 'cg_zoomsensitivity', 'cg_zoomtoggle', 'cg_zoomscaling', 'cg_zoomanimationtime', 'cg_drawgun', 'cg_gunx', 'cg_guny', 'cg_gunz', 'cg_truelightning', 'cg_autoswitch', 'cg_bob', 'cg_viewsize', 'cg_gunskin', 'cg_drawcrosshair', 'cg_lightningstyle', 'cg_drawammowarning', 'cg_drawrewards', 'cg_drawattacker', 'cg_speedometer', 'cg_drawitempickups', 'cg_hitbeep', 'cg_killbeep', 'cg_railtrailtime', 'cg_brasstime', 'cg_simpleitems', 'cg_draw3dicons', 'cg_drawfps', 'cg_lagometer', 'cg_drawteamoverlay', 'cg_kickscale')}
+
+def cvar_picker(parent,language,cfg,insert,scope=None):
+    import tkinter as tk
+    from tkinter import ttk
+    tr=lambda key:local_text(key,language)
+    entries=guide_entries()
+    names=sorted((k for k in entries if (k.lower() in scope if scope is not None else
+        re.fullmatch('(?i)(?:cg_|m_|s_|cl_|in_|con_|r_)\\w+|sensitivity|color[12]|model|name',k)
+        and not re.search('(?i)password|guid|auth|private|token|active$|_path|debug|_rcon|serveraddress|weaponconfig',k))),key=str.casefold)
+    win=editor_window(parent,bg='#191b21')
+    win.title(tr('Insert Cvar'))
+    win.transient(parent)
+    box=tk.Frame(win,bg='#191b21');box.pack(padx=16,pady=14,expand=True,fill='both')
+    tk.Label(box,text=tr('Find a Cvar   /   Name or prefix'),
+             bg='#191b21',fg='#b9c1d0').pack(anchor='w')
+    query=tk.StringVar()
+    field=tk.Entry(box,textvariable=query,bg='#343b46',fg='white',insertbackground='white',bd=0,font=('Segoe UI',12))
+    field.pack(fill='x',ipady=6,pady=6)
+    tree=ttk.Treeview(box,columns=('key','value'),show='headings',height=12,selectmode='browse')
+    tree.heading('key',text='Cvar',anchor='w')
+    tree.heading('value',text=tr('Value'),anchor='w')
+    tree.column('key',width=320);tree.column('value',width=150)
+    tree.pack(fill='both',expand=True)
+    cancel=guide_hover(tree,lambda i:i,language,entries)
+    info=tk.StringVar()
+    tk.Label(box,textvariable=info,wraplength=445,height=5,bg='#191b21',fg='#b8c7d8',justify='left',anchor='w').pack(fill='x')
+    def choose(e=None):
+        key=tree.focus()
+        if key:
+            value=cfg.get(key) or entries[key][2]
+            win.destroy()
+            insert(key,value)
+        return 'break'
+    def update(*a):
+        cancel()
+        q=query.get().strip().lower()
+        tree.delete(*tree.get_children())
+        matches=[k for k in names if q in k.lower()]
+        matches.sort(key=lambda k:0 if k.lower().startswith(q) else 1 if k.lower().split('_',1)[-1].startswith(q) else 2)
+        for k in matches:tree.insert('','end',iid=k,values=(k,(cfg.get(k) or entries[k][2])[:22]))
+        if matches:
+            tree.selection_set(matches[0]);tree.focus(matches[0]);tree.see(matches[0])
+        else:info.set(tr('No matches'))
+    def describe(e):
+        if tree.focus() in entries:
+            info.set(guide_description(entries[tree.focus()][1],language))
+    def keys(e):
+        if e.char and e.char.isprintable():
+            field.focus_set();field.insert('end',e.char);return 'break'
+    tree.bind('<<TreeviewSelect>>',describe)
+    tree.bind('<Double-1>',choose)
+    tree.bind('<KeyPress>',keys)
+    field.bind('<Down>',lambda e:tree.focus_set())
+    win.bind('<Return>',choose)
+    win.bind('<Escape>',lambda e:win.destroy())
+    query.trace_add('write',update)
+    update()
+    tk.Button(box,text=tr('Insert'),bg='#be2348',fg='white',command=choose,pady=6,bd=0).pack(fill='x')
+    win.grab_set();field.focus_set();win.wait_window()
+    if parent.winfo_exists():parent.grab_set()
+
+def script_parts(entry):
+    """Build inert definitions plus a single key action. No evaluation by Tk."""
+    kind,text=entry['kind'],entry['body'].strip()
+    if not text or len(text.encode())>3000 or re.search(r'[\x00-\x08\x0b-\x1f\\]|//',text):raise ValueError('Check text and length')
+    if kind in ('say','say_team'):
+        if len(text.encode())>140 or re.search('[;"\n]',text):raise ValueError('Invalid chat message')
+        return {},kind+' '+text
+    defs={}
+    commands=[]
+    for line in text.splitlines():
+        if not line.strip():continue
+        m=re.fullmatch(r'\s*(alias|seta?)\s+([+\-]?[A-Za-z_][\w.-]{0,28})\s+"([^"]+)"\s*',line,re.ASCII|re.I)
+        if m:
+            verb,key,body=m.groups()
+            if key.lower() in defs or re.match(r'(?i)[+-]?(?:cg|r|cl|s|com|fs|sv|net|ui|in|m|g|vm|oq|ova)_',key) or key.lower() in ('name','model','password','sensitivity','bind','exec','quit','connect','vstr','alias','set','seta','+attack','-attack'):
+                raise ValueError('Reserved or duplicate name   '+key)
+            if len(body.encode())>240:raise ValueError('Definition too long')
+            defs[key.lower()]=('alias' if verb.lower()=='alias' else 'seta',key,body)
+        elif '"' in line or re.match(r'(?i)\s*(alias|bind|unbindall|unbind)\b',line):
+            raise ValueError('Use one definition per line and a final action without bind.')
+        else:commands.append(line.strip().strip(';'))
+    action='; '.join(commands)
+    if not action and defs:
+        verb,key,_=next(iter(defs.values()))
+        action=key if verb=='alias' else 'vstr '+key
+    if not action or len(action.encode())>240:raise ValueError('Check key action (1–240 bytes)')
+    return defs,action
+
+def check_script(entry,cfg,catalog):
+    defs,action=script_parts(entry)
+    if entry['kind']!='script':return []
+    catalog={k.lower() for k in catalog}
+    notes=[]
+    def walk(line,path):
+        if len(path)>16:raise ValueError('Too many nested commands')
+        for piece in line.split(';'):
+            bits=piece.strip().split()
+            if not bits:continue
+            verb=bits[0].lower()
+            if verb in ('vstr','set','seta','toggle','exec') and len(bits)<2:raise ValueError(piece)
+            target=bits[1].lower() if verb=='vstr' else verb
+            if target in defs:
+                if target in path:raise ValueError('Loop   '+' > '.join(path+[target]))
+                if (verb=='vstr')!=(defs[target][0]=='seta'):raise ValueError('Check alias / vstr   '+piece)
+                walk(defs[target][2],path+[target])
+            elif verb=='vstr':
+                if not cfg.get(target):notes.append(piece)
+            elif verb=='exec':
+                arg=bits[1]
+                if not re.fullmatch(r'[\w-]+(?:/[\w-]+)*(?:\.cfg)?',arg):raise ValueError('Invalid exec')
+                if not (next(iter(cfg.files)).parent/Path(arg).with_suffix('.cfg')).is_file():notes.append(arg)
+            elif verb=='weapon':
+                if len(bits)<2 or not re.fullmatch(r'(?i)toggle|[1-9]|1[0-4]',bits[1]):notes.append(piece)
+            elif verb=='wait':
+                if len(bits)>1 and not bits[1].isdigit():notes.append(piece)
+            elif verb in ('quit','connect','unbindall','bind','unbind','setu','sets','writeconfig','disconnect','cvar_restart','vid_restart','alias','unaliasall','execq'):raise ValueError('Unsupported command   '+verb)
+            elif verb in ('set','seta','toggle'):
+                if bits[1].lower() not in catalog|defs.keys():notes.append(bits[1])
+            elif verb not in catalog and not re.fullmatch(r'[+-](attack|forward|back|moveleft|moveright|moveup|movedown|speed|zoom|button\d+|scores|acc)|say|say_team|echo|weapnext|weapprev|ready|kill|team|messagemode2?',verb):notes.append(verb)
+    walk(action,[])
+    for key,(verb,_,body) in defs.items():
+        if key in catalog:raise ValueError('Name already in use   '+key)
+        if key.startswith('+') and '-'+key[1:] not in defs:notes.append('-'+key[1:])
+        walk(body,[key])
+    return list(dict.fromkeys(notes))
+
+class BindBook:
+    def __init__(self,cfg,binds):
+        import json
+        self.cfg,self.binds=cfg,binds
+        self.path=next(iter(cfg.files)).parent/'launcher-binds.json'
+        self.source=read_local(self.path) or b''
+        self.entries=json.loads(self.source) if self.source else {}
+        if not isinstance(self.entries,dict):raise ValueError('Invalid bind library')
+        self.original=self.entries.copy()
+    def update(self,old,name,entry):
+        trial=self.entries.copy()
+        binds=self.binds.copy()
+        prev=trial.pop(old,None)
+        if prev and prev['enabled']:
+            k=prev['key']
+            if binds.get(k)==script_parts(prev)[1]:
+                if prev.get('previous'):binds[k]=prev['previous']
+                else:binds.pop(k,None)
+        if entry:
+            if not name or len(name)>40 or name.casefold() in (k.casefold() for k in trial):raise ValueError('Check name')
+            k=entry['key']
+            if not k or not re.fullmatch(r'[A-Z0-9_.,/=\[\]\-+]+',k):raise ValueError('Choose key')
+            defs,action=script_parts(entry)
+            if entry['enabled']:
+                for label,x in trial.items():
+                    if x['enabled'] and (x['key']==k or defs.keys() & script_parts(x)[0].keys()):raise ValueError('Conflict   '+label)
+                entry=dict(entry,previous=binds.get(k,''))
+                binds[k]=action
+            trial[name]=entry
+        self.entries=trial
+        self.binds.clear();self.binds.update(binds)
+    def save(self,before):
+        import json
+        for name,row in list(self.entries.items()):
+            if row['enabled'] and self.binds.get(row['key'])!=script_parts(row)[1]:
+                self.entries[name]=dict(row,enabled=False)
+        if self.entries==self.original:
+            save_bindings(self.cfg,before,self.binds)
+            return
+        if (read_local(self.path) or b'')!=self.source:raise ValueError('Reopen Input')
+        def active(entries):
+            return {k:v for row in entries.values() if row['enabled'] for k,v in script_parts(row)[0].items()}
+        old,new=active(self.original),active(self.entries)
+        first=next(iter(self.cfg.files))
+        pattern=re.compile(rb'(?im)^[ \t]*(alias|seta?)\s+"?([+\w.-]+)"?\s+"([^"\r\n]*)"[ \t]*\r?$')
+        def strip(src):
+            def repl(m):
+                key=m[2].decode().lower()
+                if key not in new and key not in old:return m[0]
+                if key not in old or old[key][2]!=m[3].decode('utf8','replace'):
+                    if key in new:raise ValueError('Definition changed or already exists   '+key)
+                    return m[0]
+                return b''
+            return pattern.sub(repl,src)
+        for src in self.cfg.files.values():strip(src)
+        original=dict(self.cfg.files)
+        try:
+            allowed={row['key']:script_parts(row)[1] for row in self.entries.values() if row['enabled'] and row['kind']=='script'}
+            for row in self.original.values():
+                if row.get('enabled') and row.get('previous') and row['key'] not in allowed:
+                    allowed[row['key']]=row['previous']
+            save_bindings(self.cfg,before,self.binds,allowed)
+            for f,src in list(self.cfg.files.items()):
+                data=strip(src)
+                if f==first and new:
+                    data=data.rstrip(b'\r\n')+b'\n'+''.join(f'{verb} {k} "{value}"\n' for verb,k,value in new.values()).encode()
+                if data!=src:atomic(f,data);self.cfg.files[f]=data
+            atomic(self.path,(json.dumps(self.entries,indent=2)+'\n').encode())
+        except Exception:
+            for f,data in original.items():
+                if self.cfg.files[f]!=data and read_local(f)==self.cfg.files[f]:atomic(f,data)
+            self.cfg.files.update(original)
+            raise
+
+def script_editor(parent,book,language,ova):
+    import tkinter as tk
+    from tkinter import ttk,messagebox
+    tr=lambda key:local_text(key,language)
+    bg='#191b21';accent='#be2348' if ova else '#df4734'
+    win=editor_window(parent,bg=bg)
+    win.title(tr('Scripts and chat binds'))
+    win.transient(parent)
+    box=tk.Frame(win,bg=bg);box.pack(padx=16,pady=16)
+    tree=ttk.Treeview(box,columns=('name','key','mode'),show='headings',height=14,selectmode='browse')
+    for key,label,width in [('name',tr('Entry name'),155),('key',tr('Key'),80),('mode',tr('Status'),78)]:
+        tree.heading(key,text=label,anchor='w');tree.column(key,width=width)
+    tree.grid(row=0,column=0,sticky='ns')
+    scroll=ttk.Scrollbar(box,orient='vertical',command=tree.yview)
+    tree.configure(yscrollcommand=scroll.set)
+    scroll.grid(row=0,column=1,sticky='ns')
+    panel=tk.Frame(box,bg=bg);panel.grid(row=0,column=2,padx=(16,0),sticky='ns')
+    for col,caption in enumerate((tr('Type'),tr('Entry name'),tr('Key'))):
+        tk.Label(panel,text=caption,bg=bg,fg='#aeb9cb',anchor='w').grid(row=0,column=col,sticky='ew',padx=(6 if col==1 else 0,0),pady=(0,4))
+    name=tk.StringVar();key=tk.StringVar()
+    kinds=('script','say','say_team')
+    mode=ttk.Combobox(panel,values=(tr('Script'),tr('Chat'),tr('Team chat')),state='readonly',width=12)
+    mode.grid(row=1,column=0,sticky='ew')
+    title=tk.Entry(panel,textvariable=name,bg='#303640',fg='white',insertbackground='white',bd=0,width=23)
+    title.grid(row=1,column=1,ipady=6,padx=6,sticky='ew')
+    tk.Button(panel,textvariable=key,command=lambda:capture_key(win,tr('Key'),key.set,lambda t:local_text(t,language)),bg='#343b46',fg='white',bd=0,pady=4,width=13).grid(row=1,column=2,sticky='ew')
+    note=tk.StringVar()
+    tk.Label(panel,textvariable=note,bg=bg,fg='#aeb9cb',justify='left',anchor='w',wraplength=450,height=3).grid(row=2,column=0,columnspan=3,sticky='ew')
+    body=tk.Text(panel,width=52,height=9,bg='#101216',fg='white',insertbackground='white',font=('Consolas',11),padx=8,pady=8,bd=0,undo=True)
+    body.grid(row=3,column=0,columnspan=3,sticky='nsew')
+    row=tk.Frame(panel,bg=bg);row.grid(row=4,column=0,columnspan=3,sticky='ew',pady=(9,0))
+    def button(container,text,cmd,color='#343b46'):
+        b=tk.Button(container,text=text,command=cmd,bg=color,fg='white',bd=0,padx=9,pady=6)
+        b.pack(side='left',padx=(0,5))
+        return b
+    current=None;labels=[];baseline=None
+    def draft():
+        return (name.get(),key.get(),mode.current(),body.get('1.0','end-1c'))
+    def discard():
+        return baseline is None or draft()==baseline or messagebox.askyesno(win.title(),
+            tr('Discard changes to this entry?'),parent=win,default='no')
+    def close():
+        if discard():win.destroy()
+    def new():
+        if discard():
+            tree.selection_remove(*tree.selection())
+            load();title.focus_set()
+    def select(label):
+        if label in labels:
+            item=str(labels.index(label))
+            tree.selection_set(item);tree.focus(item);tree.see(item)
+        else:tree.selection_remove(*tree.selection())
+    def reload():
+        tree.delete(*tree.get_children())
+        labels[:]=sorted(book.entries,key=str.casefold)
+        for i,label in enumerate(labels):
+            rec=book.entries[label]
+            tree.insert('','end',iid=str(i),values=(label,rec['key'],tr('On') if rec['enabled'] else tr('Off')))
+    def modechange(e=None):
+        is_script=mode.current()==0
+        for b in row.winfo_children():b.configure(state='normal' if is_script else 'disabled')
+        note.set(tr('Enter a name and key above. Definitions first, then the key action on its own line.') if is_script else tr('Message only. No bind or say prefix.'))
+    def load(e=None):
+        nonlocal current,baseline
+        if e:
+            if not tree.selection():return
+            selected=labels[int(tree.selection()[0])]
+            if selected==current:return
+            if not discard():select(current);return
+            current=selected
+        else:current=None
+        item=book.entries.get(current,{})
+        name.set(current or '');key.set(item.get('key',tr('Choose key')))
+        mode.current(kinds.index(item.get('kind','script')))
+        body.delete('1.0','end');body.insert('1.0',item.get('body',''))
+        modechange()
+        baseline=draft()
+        body.edit_reset()
+        toggle.configure(text=tr('Turn off') if item.get('enabled') else tr('Turn on'),state='normal' if current else 'disabled')
+    def template(alias):
+        token='usr_'+re.sub('[^A-Za-z0-9_]','_',name.get() or 'zoom')[:24]
+        value=('alias +'+token+' "weapon 7; +attack"\nalias -'+token+' "-attack"\n+'+token if alias else 'set '+token+' "weapon 7; cg_fov 100"\nvstr '+token)
+        body.insert('insert',('\n' if body.get('1.0','end-1c') else '')+value)
+        body.focus_set()
+    def add(k,v):body.insert('insert',k+' '+(v or '0'));body.focus_set()
+    def apply(op):
+        nonlocal current,baseline
+        try:
+            label=name.get().strip()
+            if op=='del':
+                if not current or not messagebox.askyesno(win.title(),tr('Delete')+' '+current+'?',parent=win):return
+                book.update(current,'',None);label=''
+            else:
+                enabled=book.entries.get(current,{}).get('enabled',True)
+                entry=dict(kind=kinds[mode.current()],key=key.get(),body=body.get('1.0','end-1c').strip(),enabled=not enabled if op=='toggle' else enabled)
+                notes=check_script(entry,book.cfg,guide_entries())
+                if notes and not messagebox.askyesno(win.title(),tr('Unverified commands. Keep?')+'\n'+'\n'.join(notes[:6]),parent=win):return
+                prior=book.binds.get(entry['key'])
+                old=book.entries.get(current,{})
+                if entry['enabled'] and prior and not (old.get('enabled') and old.get('key')==entry['key'] and script_parts(old)[1]==prior):
+                    if not messagebox.askyesno(win.title(),entry['key']+'   '+prior+'\n'+tr('Temporarily replace binding?'),parent=win):return
+                book.update(current,label,entry)
+            baseline=None
+            current=None
+            reload()
+            if label:select(label);load(True)
+            else:load()
+        except (ValueError,KeyError) as exc:messagebox.showerror(win.title(),editor_error(exc,language),parent=win)
+    button(row,'Alias +',lambda:template(True))
+    button(row,'vstr +',lambda:template(False))
+    button(row,'Cvar +',lambda:cvar_picker(win,language,book.cfg,add))
+    footer=tk.Frame(box,bg=bg);footer.grid(row=1,column=0,columnspan=3,sticky='ew',pady=(14,0))
+    button(footer,tr('New'),new)
+    toggle=button(footer,'On / Off',lambda:apply('toggle'))
+    button(footer,tr('Delete'),lambda:apply('del'))
+    button(footer,tr('Apply'),lambda:apply('edit'),accent)
+    button(footer,tr('Close'),close)
+    win.protocol('WM_DELETE_WINDOW',close)
+    win.bind('<Escape>',lambda e:close())
+    win.bind('<Control-Return>',lambda e:apply('edit'))
+    tk.Label(footer,text=tr('Save changes in Input.'),bg=bg,fg='#9ce2ce').pack(side='right')
+    mode.bind('<<ComboboxSelected>>',modechange)
+    tree.bind('<<TreeviewSelect>>',load)
+    reload();load()
+    win.grab_set();title.focus_set();win.wait_window()
+    parent.grab_set()
+
 def weapon_config(parent,cfg,ova,current,language):
     import tkinter as tk
     from tkinter import messagebox
     tr=lambda key:local_text(key,language)
-    win=tk.Toplevel(parent,bg='#191b21')
+    win=editor_window(parent,bg='#191b21')
     win.help_language=language
     win.title(tr('Weapon CFG'))
     win.transient(parent)
@@ -2459,6 +3185,8 @@ def weapon_config(parent,cfg,ova,current,language):
             menu.add_command(label=command,command=lambda k=command,v=default:insert(k,v))
         b.pack(side='left',padx=2)
         tip(b,'Select a row, insert a command and type its value.')
+    tk.Button(bar,text='Cvars  +',command=lambda:cvar_picker(win,language,cfg,insert,SCOPED_KEYS[ova]),
+        bg='#be2348' if ova else '#df4734',fg='white',bd=0,padx=12,pady=5).pack(side='left',padx=3)
     actions=tk.Frame(win,bg='#191b21')
     actions.grid(row=len(keys)+4,column=0,columnspan=2,sticky='ew',pady=10,padx=10)
     def save():
@@ -2471,7 +3199,7 @@ def weapon_config(parent,cfg,ova,current,language):
             edits[key]=value
         try:cfg.save(edits,refresh=True)
         except (OSError,ValueError) as exc:
-            messagebox.showerror(tr('Weapon CFG'),str(exc),parent=win)
+            messagebox.showerror(tr('Weapon CFG'),editor_error(exc,language),parent=win)
             return
         cfg.values.update({k.lower():v for k,v in edits.items()})
         win.destroy()
@@ -2534,7 +3262,14 @@ def input_menu(body,cfg,ova,win,language,root=None,ql=None):
         say_editor(win,root,ql,ova,language,binds)
         display(tab.get())
         if binds!=before:text.set(tr('Unsaved changes'))
-    button(left,'Chat binds',chat).pack(fill='x',pady=2)
+    book=BindBook(cfg,binds)
+    def scripts():
+        script_editor(win,book,language,ova)
+        display(tab.get())
+        if book.entries!=book.original or binds!=before:text.set(tr('Unsaved changes'))
+    helpers=tk.Frame(left,bg=bg);helpers.pack(fill='x',pady=2)
+    button(helpers,'Chat binds',chat).pack(side='left',expand=True,fill='x')
+    button(helpers,'Scripts',scripts).pack(side='left',padx=(4,0),expand=True,fill='x')
     fields={}
     limits={}
     mouse=tk.Frame(left,bg=bg)
@@ -2582,7 +3317,7 @@ def input_menu(body,cfg,ova,win,language,root=None,ql=None):
             for index in (1,3):curve[index].configure(state='disabled')
     if ova:legacy.trace_add('write',refresh)
     refresh()
-    tk.Label(right,textvariable=text,bg=bg,fg=fg).pack(side='top',anchor='w',pady=8)
+    tk.Label(right,textvariable=text,bg=bg,fg='#ff6565',anchor='w',justify='left').pack(side='top',anchor='w',pady=8)
     bar=tk.Frame(right,bg=bg);bar.pack(side='bottom',fill='x',pady=8)
     for j in (0,1):
         for clear in (False,True):button(bar,tr('Clear' if clear else 'Bind')+' '+str(j+1),lambda j=j,c=clear:assign(j,c)).pack(side='left',padx=3)
@@ -2604,7 +3339,7 @@ def input_menu(body,cfg,ova,win,language,root=None,ql=None):
             if k=='cl_mouseAccel' and active.get() and not float(value):raise ValueError('cl_mouseAccel = 0')
             if ova and legacy.get() and k in ('cl_mouseAccel','cl_mouseAccelOffset') and float(value)<0:raise ValueError(k)
             edits[k]=value
-        save_bindings(cfg,before,binds)
+        book.save(before)
         return edits
     return values
 
@@ -2651,7 +3386,7 @@ def show_demos(parent,game,language):
     import subprocess
     def tr(key):return local_text(key,language)
     bg='#191b21'
-    win=tk.Toplevel(parent,bg=bg)
+    win=editor_window(parent,bg=bg)
     win.help_language=language
     win.title('OpenVampArena   /   '+tr('Demos'))
     win.geometry('%dx%d'%(min(1060,win.winfo_screenwidth()-16),min(696,win.winfo_screenheight()-70)))
@@ -2715,7 +3450,7 @@ def show_demos(parent,game,language):
             name=prepare_demo(path,game)
             atomic(request,name.encode('ascii'))
         except (OSError,ValueError) as exc:
-            messagebox.showerror(tr('Demos'),tr('Cannot open recording')+'\n'+str(exc),parent=win)
+            messagebox.showerror(tr('Demos'),tr('Cannot open recording')+'\n'+editor_error(exc,language),parent=win)
             return
         result=4
         win.destroy()
@@ -2742,10 +3477,777 @@ def show_demos(parent,game,language):
     return result
 
 
+
+EFFECTS=(('plasma','Plasma ball',7),('explosion','Rocket / grenade',4),('lightning','Lightning beam',5),
+         ('rail','Rail beam',6),('decal','Wall decals',1))
+
+LOCAL_TEXT.update({
+    "Plasma ball":["Plasmaball","Boule de plasma","Sfera di plasma","Bola de plasma"],
+    "Rocket / grenade":["Rakete / Granate","Roquette / grenade","Razzo / granata","Cohete / granada"],
+    "Lightning beam":["Blitzstrahl","Éclair","Fulmine","Rayo"],
+    "Rail beam":["Rail-Strahl","Rayon rail","Raggio rail","Haz de rail"],
+    "Wall decals":["Einschläge","Impacts","Impatti","Impactos"],
+    "Blood decals":["Blutspuren","Traces de sang","Macchie di sangue","Manchas de sangre"],
+    "Gibs":["Gibs","Fragments","Frammenti","Fragmentos"],
+    "Dynamic lights":["Dynamisches Licht","Éclairage dynamique","Luci dinamiche","Luces dinámicas"],
+    "Projectile / flash":["Projektil / Mündungsfeuer","Projectile / flash","Proiettile / lampo","Proyectil / fogonazo"],
+    "Size":["Größe","Taille","Dimensione","Tamaño"],
+    "Opacity":["Deckkraft","Opacité","Opacità","Opacidad"],
+    "Hidden":["Ausgeblendet","Masqué","Nascosto","Oculto"],
+    "50% is normal size. Zero size or opacity hides the effect.":[
+        "50 % ist die normale Größe. Größe oder Deckkraft auf 0 blendet den Effekt aus.",
+        "50 % correspond à la taille normale. À zéro, l’effet disparaît.",
+        "50% è la dimensione normale. A zero l’effetto scompare.",
+        "50 % es el tamaño normal. A cero, el efecto desaparece."],
+    "Arena marks and gibs last until the round ends. Warmup and Race use a timer. Energy hits fade quickly.":[
+        "Spuren und Gibs bleiben bis zum Rundenende. In Warmup und Race gilt ein Zeitlimit. Energietreffer verblassen schnell.",
+        "Impacts et fragments persistent jusqu’à la fin du round, sauf en échauffement et en course. Les impacts d’énergie s’effacent vite.",
+        "Tracce e frammenti restano fino a fine round, tranne in riscaldamento e Race. Gli impatti di energia svaniscono presto.",
+        "Marcas y fragmentos duran hasta el fin de la ronda, salvo en calentamiento y Race. Los impactos de energía se desvanecen rápido."],
+})
+
+def effect_sprite(assets,index,size,opacity,color,style,frame):
+    """Return the visible project sprite and its blend mode. No old PG/LG impact paths."""
+    from PIL import Image,ImageChops
+    import io
+    if min(size,opacity)<=0:return None
+    scale=size/50
+    alpha=opacity/100
+    thin='gfx/openvamparena/fx/beamthin.tga'
+    tint=None
+    mode='add'
+    if index==7:
+        key='gfx/openvamparena/fx/soft_contact.jpg'
+        w=h=round(118*scale)
+        tint=color
+        alpha*=.75
+    elif index in (3,4):
+        kind='glboom' if index==3 else 'rlboom'
+        key=f'gfx/openvamparena/weaphits/{kind}/{kind}_{1+frame%3}.jpg'
+        w=h=round((120 if index==3 else 160)*scale)
+    elif index in (5,6):
+        styles=['textures/oafx/lbeam3.tga','textures/oafx/lightningscroll.tga','gfx/misc/lightning3.jpg',
+                'gfx/misc/ratlg.tga','gfx/misc/ratlgsimple.tga',thin]
+        key=thin if index==6 else styles[style]
+        w=350
+        h=round((28 if key==thin else 46)*scale)
+        if key==thin:
+            tint=color
+            alpha*=(128 if index==6 else 96)/255
+    else:
+        key='ova/source/images/marks/bullet/gfx/damage/bulletmult.tga'
+        w=h=round(76*scale)
+        mode='multiply'
+    if key not in assets.index:
+        base=key.rsplit('.',1)[0]
+        key=next((base+ext for ext in ('.jpg','.tga','.png') if base+ext in assets.index),key)
+    with Image.open(io.BytesIO(assets.data(key))) as src:
+        image=src.convert('RGBA').resize((max(1,w),max(1,h)),Image.Resampling.LANCZOS)
+    if mode=='multiply':
+        return Image.blend(Image.new('RGB',image.size,'#808080'),image.convert('RGB'),alpha),mode
+    rgb=image.convert('RGB')
+    if tint:rgb=ImageChops.multiply(rgb,Image.new('RGB',image.size,tint))
+    mask=image.getchannel('A').point(lambda i:round(i*alpha))
+    return Image.composite(rgb,Image.new('RGB',image.size),mask),mode
+
+def effects_editor(parent,win,cfg,assets,gl,language):
+    import tkinter as tk
+    from tkinter import ttk
+    from PIL import Image,ImageTk,ImageChops
+    tr=lambda s:local_text(s,language)
+    bg='#191b21'
+    accent='#bf2448'
+    fg='#f2f3f5'
+    muted='#afb8c9'
+    face=('Segoe UI',-14)
+    left=tk.Frame(parent,bg=bg)
+    left.pack(side='left',anchor='n',padx=(0,26))
+    right=tk.Frame(parent,bg=bg)
+    right.pack(side='left',anchor='n')
+    def title(p,text,colour=fg):
+        return tk.Label(p,text=tr(text),bg=bg,fg=colour,font=face,anchor='w',justify='left',wraplength=472)
+    options=[7,4,3,5,6,1]
+    pick=ttk.Combobox(right,values=[NAMES[i] for i in options],state='readonly',font=face)
+    pick.current(0)
+    pick.pack(fill='x',pady=(0,10))
+    picture=tk.Label(right,bg='#414853',bd=0)
+    picture.pack()
+    status=title(right,'',muted)
+    status.pack(fill='x',pady=8)
+    note=title(right,'Arena marks and gibs last until the round ends. Warmup and Race use a timer. Energy hits fade quickly.',muted)
+    note.configure(wraplength=392)
+    note.pack(fill='x')
+    state={}
+    old={}
+    cache={}
+    anim=[0,None]
+    def var(key,default):
+        old[key]=number(cfg.get(key,str(default)),100)
+        state[key]=tk.IntVar(win,value=old[key])
+        return state[key]
+    def value(key):return state[key].get()
+    def refresh(i=None):
+        if anim[1]:win.after_cancel(anim[1])
+        anim[1]=None
+        if i is not None and not (i==4 and pick.current()==2):pick.current(options.index(i))
+        idx=options[pick.current()]
+        key='cg_'+next(k for k,_,n in EFFECTS if n==(4 if idx==3 else idx))
+        size=value(key+'Size')
+        opacity=value(key+'Opacity')
+        if key=='cg_decal' and not value('cg_marks'):opacity=0
+        canvas=Image.new('RGB',(396,358),'#414853')
+        if idx not in cache:
+            models=sources(assets,idx)[0]
+            path=models.get(number(cfg.get('cg_weaponModel_'+IDS[idx]),3),models[0])[1]
+            name='Quake Live' if path.startswith('ql/') else 'OpenVampArena' if '/ova/weapons/' in path else 'OpenArena'
+            gl.load(assets,[],weapon_parts(assets,path),[0,0])
+            cache[idx]=(gl.frame(-16,[(0,0,0)]*2,(196,159)),name)
+        gun,name=cache[idx]
+        canvas.paste(gun,(100,197))
+        try:
+            sprite=effect_sprite(assets,idx,size,opacity,palette_rgb(cfg.get('color1','white')),
+                                 number(cfg.get('cg_lightningStyle','5'),5),anim[0])
+            if sprite:
+                tile,blend=sprite
+                rect=((396-tile.width)//2,(202-tile.height)//2)
+                area=canvas.crop((*rect,rect[0]+tile.width,rect[1]+tile.height))
+                tile=ImageChops.add(area,tile) if blend=='add' else ImageChops.multiply(area,tile).point(lambda v:min(255,v*2))
+                canvas.paste(tile,rect)
+            message=f'{size}%  /  {opacity}%' if sprite else tr('Hidden')
+        except (KeyError,OSError,ValueError):
+            message=tr('Preview unavailable')
+        status.configure(text=f'{name}    ·    {tr("Preview")}    ·    {message}')
+        picture.photo=ImageTk.PhotoImage(canvas,master=win)
+        picture.configure(image=picture.photo)
+        if idx in (3,4) and size and opacity:
+            anim[0]+=1
+            anim[1]=win.after(160,refresh)
+    def scale(key,initial,target,row,col):
+        widget=tk.Scale(left,variable=var(key,initial),from_=0,to=100,resolution=1,orient='horizontal',
+                        length=150,width=10,bg=bg,fg=fg,bd=0,highlightthickness=0,troughcolor='#424953',
+                        activebackground=accent,font=('Segoe UI',-13),sliderlength=16)
+        widget.grid(row=row,column=col,padx=5,pady=6,sticky='ew')
+        state[key].trace_add('write',lambda *_:refresh(target))
+        return widget
+    for col,heading in enumerate(('Effects','Size','Opacity')):
+        title(left,heading,muted).grid(row=0,column=col,sticky='w' if not col else '')
+    for row,(kind,name,i) in enumerate(EFFECTS,1):
+        field=title(left,name)
+        field.configure(cursor='hand2',width=18)
+        field.grid(row=row,column=0,sticky='w')
+        field.bind('<Button-1>',lambda e,n=i:refresh(n))
+        scale('cg_'+kind+'Size',50,i,row,1)
+        scale('cg_'+kind+'Opacity',100 if kind=='decal' else 50,i,row,2)
+    title(left,'50% is normal size. Zero size or opacity hides the effect.',muted).grid(row=6,columnspan=3,pady=12,sticky='w')
+    def toggle(key,text,row,col):
+        box=tk.Checkbutton(left,text=tr(text),variable=var(key,1),font=face,fg=fg,bg=bg,selectcolor=accent,
+                           activeforeground=fg,activebackground=bg,command=update)
+        box.grid(row=row,column=col,pady=5,sticky='w')
+    def update():
+        lamp.configure(state='normal' if value('r_dynamicLight') else 'disabled')
+        refresh()
+    for col,(key,text) in enumerate((('cg_marks','Wall decals'),('cg_bloodDecals','Blood decals'),('cg_gibs','Gibs'))):
+        toggle(key,text,7,col)
+    toggle('r_dynamicLight','Dynamic lights',8,0)
+    title(left,'Projectile / flash').grid(row=8,column=1,sticky='w')
+    lamp=scale('cg_weaponLight',70,None,8,2)
+    pick.bind('<<ComboboxSelected>>',lambda e:refresh())
+    def stop(event):
+        if event.widget==win and anim[1]:win.after_cancel(anim[1])
+    win.bind('<Destroy>',stop,add='+')
+    update()
+    return lambda:{key:str(v.get()) for key,v in state.items() if old[key]!=v.get()}
+
+
+def pin_windows_icon(root, path):
+    """Set both native title-bar and task-switcher icons on every new wrapper."""
+    if os.name != 'nt' or not path.is_file():
+        return
+    import ctypes
+    import tkinter as tk
+    from ctypes import wintypes as wt
+    user=ctypes.WinDLL('user32')
+    user.GetParent.argtypes=[wt.HWND]
+    user.GetParent.restype=wt.HWND
+    user.SendMessageW.argtypes=[wt.HWND,wt.UINT,wt.WPARAM,wt.LPARAM]
+    user.SendMessageW.restype=ctypes.c_ssize_t
+    user.DestroyIcon.argtypes=[wt.HICON]
+    big,small=wt.HICON(),wt.HICON()
+    extract=ctypes.WinDLL('shell32').ExtractIconExW
+    extract.argtypes=[wt.LPCWSTR,ctypes.c_int,ctypes.POINTER(wt.HICON),ctypes.POINTER(wt.HICON),wt.UINT]
+    if extract(str(path),0,ctypes.byref(big),ctypes.byref(small),1)!=1:
+        return
+    icons=(small.value or big.value,big.value or small.value)
+    if not icons[0]:
+        return
+    def paint(win):
+        if not win.winfo_exists():
+            return
+        # Tk may rebuild this HWND when a transient changes owner.
+        wrapper=user.GetParent(win.winfo_id())
+        if wrapper:
+            for slot,icon in enumerate(icons):
+                user.SendMessageW(wrapper,0x0080,slot,icon)  # WM_SETICON
+    def apply(event):
+        win=event.widget
+        if win is root or isinstance(win,tk.Toplevel):
+            paint(win)
+            win.after_idle(paint,win)
+    root.apply_editor_icon=paint
+    def release(event):
+        if event.widget is root:
+            for icon in set(icons):
+                user.DestroyIcon(icon)
+    root.bind_all('<Map>',apply,add='+')
+    root.bind('<Destroy>',release,add='+')
+
+
+def install_editor_icon(root, base):
+    """Install the application icon before mapping any editor or transient."""
+    import tkinter as tk
+    for path in (base/'runtime/editor.ico',base/'OpenVampArena.exe'):
+        if not path.is_file():
+            continue
+        try:
+            root.iconbitmap(default=str(path))
+            root.iconbitmap(str(path))
+            root.editor_icon=str(path)
+            pin_windows_icon(root,path)
+            return
+        except tk.TclError:
+            continue
+
+
+def editor_window(parent, **options):
+    import tkinter as tk
+    window=tk.Toplevel(parent,**options)
+    icon=getattr(parent.winfo_toplevel(),'editor_icon',None)
+    if icon:
+        window.editor_icon=icon
+        if isinstance(icon,str):
+            window.iconbitmap(icon)
+        else:
+            window.iconphoto(False,icon)
+        native=getattr(window._root(),'apply_editor_icon',None)
+        if native:
+            window.after_idle(native,window)
+    return window
+
+
+def cvar_guide(parent,ova,language):
+    """An offline index. Copying a variable never runs a console command."""
+    import json
+    import tkinter as tk
+    from tkinter import ttk
+    entries=json.loads(Path(__file__).with_name('cvars.json').read_text('utf8'))
+    tr=lambda key:local_text(key,language)
+    searchable={}
+    for name,(category,description,default) in entries.items():
+        category=tr(category)
+        searchable[name]=(name+' '+category+' '+description).lower()
+        entries[name]=(category,guide_description(description,language),default)
+    win=editor_window(parent,bg='#191b21')
+    win.title(('OpenVampArena' if ova else 'OverQuake')+'   /   '+tr('Cvar Guide'))
+    win.geometry('%dx%d'%(min(990,win.winfo_screenwidth()-64),min(660,win.winfo_screenheight()-96)))
+    win.minsize(630,370)
+    win.bind('<Escape>',lambda e:win.destroy())
+    text='#f2f3f5'
+    muted='#acbacd'
+    bg='#191b21'
+    accent='#bf2448' if ova else '#df4734'
+    bar=tk.Frame(win,bg=bg)
+    bar.pack(fill='x',padx=20,pady=17)
+    tk.Label(bar,text=tr('Cvar Guide').upper(),bg=bg,fg=text,font=('Segoe UI',-18,'bold')).pack(side='left',padx=(0,18))
+    search=tk.StringVar(win)
+    field=tk.Entry(bar,textvariable=search,bg='#303640',fg=text,insertbackground=text,relief='flat',font=('Segoe UI',-15))
+    field.pack(side='left',fill='x',expand=True,ipady=6)
+    everything=tr('All groups')
+    group=ttk.Combobox(bar,values=[everything,*sorted({row[0] for row in entries.values()})],width=20,state='readonly')
+    group.current(0)
+    group.pack(side='left',padx=(10,0),ipady=3)
+    foot=tk.Frame(win,bg=bg)
+    foot.pack(side='bottom',fill='x',padx=20,pady=14)
+    hint=tk.Label(foot,bg=bg,fg=muted,anchor='w')
+    hint.pack(side='left')
+    details=tk.Text(win,height=6,bg='#252932',fg=text,font=('Segoe UI',-15),relief='flat',
+                    wrap='word',padx=12,pady=8,state='disabled')
+    details.pack(side='bottom',fill='x',padx=20,pady=(8,0))
+    area=tk.Frame(win,bg=bg)
+    area.pack(expand=True,fill='both',padx=20)
+    style=ttk.Style(win)
+    style.configure('Guide.Treeview',font=('Segoe UI',-14),rowheight=28,fieldbackground='#22262d',background='#22262d',foreground=text)
+    style.map('Guide.Treeview',background=[('selected',accent)],foreground=[('selected','white')])
+    tree=ttk.Treeview(area,columns=('name','help'),show='headings',selectmode='browse',style='Guide.Treeview')
+    guide_hover(tree,lambda i:i,language,entries)
+    tree.heading('name',text='Cvar')
+    tree.heading('help',text=tr('Description'))
+    tree.column('name',width=284,minwidth=155,stretch=False)
+    tree.column('help',width=480,minwidth=180)
+    scroll=ttk.Scrollbar(area,command=tree.yview)
+    tree.configure(yscrollcommand=scroll.set)
+    scroll.pack(side='right',fill='y')
+    tree.pack(side='left',expand=True,fill='both')
+    def copy(event=None):
+        name=tree.focus()
+        if not name or name not in entries:return
+        win.clipboard_clear()
+        win.clipboard_append(name)
+        hint.configure(text=(tr('Copied')+'  ')+name)
+    tk.Button(foot,text=tr('Copy name'),command=copy,relief='flat',
+              bg=accent,fg='white',padx=16,pady=5).pack(side='right')
+    def show_details(event=None):
+        name=tree.focus()
+        details.configure(state='normal')
+        details.delete('1.0','end')
+        if name in entries:
+            category,desc,default=entries[name]
+            line='   ·   '.join([name,category]+([(tr('Default')+' ')+default] if default else []))
+            details.insert('end',line+'\n'+desc)
+        details.configure(state='disabled')
+    def find(*args):
+        words=search.get().lower().split()
+        tree.delete(*tree.get_children())
+        cat=group.get()
+        first=None
+        for name,(category,desc,_) in entries.items():
+            if cat!=everything and cat!=category:continue
+            source=searchable[name]
+            if not all(word in source for word in words):continue
+            tree.insert('','end',iid=name,values=(name,desc.splitlines()[0]))
+            if not first or name.lower()==search.get().strip().lower():first=name
+        if first:
+            tree.focus(first)
+            tree.selection_set(first)
+            tree.see(first)
+        hint.configure(text=f'{len(tree.get_children())} / {len(entries)}     '+(tr('Search names or descriptions')))
+        show_details()
+    search.trace_add('write',find)
+    group.bind('<<ComboboxSelected>>',find)
+    tree.bind('<<TreeviewSelect>>',show_details)
+    tree.bind('<Double-1>',copy)
+    win.bind('<Return>',copy)
+    win.bind('<Control-f>',lambda e:field.focus_set())
+    find()
+    win.grab_set()
+    field.focus_set()
+    win.wait_window()
+
+
+# Per-renderer slots mirror gfxOptions/Gfx_Value, in signature order.
+# Values in columns Competitive, Balanced, Visibility, Normal, Cinema.
+GRAPHICS_TABLES = {'OVA': {'VK': {'r_neatWeapons': ['0', '1', '1', '1', '1'],
+    'r_intensity': ['1', '1', '1', '1', '1'],
+    'r_nomip': ['0', '0', '0', '0', '0'],
+    'r_picmip': ['16', '16', '16', '0', '0'],
+    'r_lodbias': ['0', '-3', '-3', '-3', '-3'],
+    'r_ignorehwgamma': ['1', '1', '1', '1', '1'],
+    'r_gamma': ['1.75', '1.75', '1.5', '1.38', '1.32'],
+    'r_mapOverBrightBits': ['2', '2', '3', '2', '2'],
+    'r_overBrightBits': ['0', '0', '3', '1', '1'],
+    'r_vertexLight': ['0', '0', '0', '0', '0'],
+    'r_fastsky': ['1', '0', '0', '0', '0'],
+    'r_ext_texture_filter_anisotropic': ['0', '1', '1', '1', '1'],
+    'r_ext_max_anisotropy': ['1', '8', '8', '8', '16'],
+    'r_ext_multisample': ['0', '0', '0', '0', '4'],
+    'r_fbo': ['0', '1', '1', '1', '1'],
+    'r_dynamicLight': ['0', '1', '1', '1', '1'],
+    'cg_muzzleFlash': ['0', '0', '1', '1', '1'],
+    'cg_marks': ['0', '0', '1', '1', '1'],
+    'r_hdr': ['0', '0', '1', '1', '1'],
+    'r_bloom': ['0', '0', '1', '1', '1'],
+    'r_bloom_threshold': ['1', '1', '1', '1', '0.99'],
+    'r_bloom_intensity': ['0', '0.2', '0.18', '0.18', '0.16'],
+    'r_flares': ['0', '0', '0', '1', '1'],
+    'r_normalMapping': ['0', '0', '1', '1', '1'],
+    'r_specularMapping': ['0', '0', '1', '1', '1'],
+    'r_deluxeMapping': ['0', '0', '1', '1', '1'],
+    'r_parallaxMapping': ['0', '0', '1', '1', '1'],
+    'r_vkDepthOfField': ['0', '0', '0', '0', '1'],
+    'r_vkScreenSpaceReflections': ['0', '0', '0', '1', '1'],
+    'r_vkSSAO': ['0', '0', '0', '1', '1'],
+    'r_vkSunRays': ['0', '0', '0', '1', '1'],
+    'r_depthOfFieldStrength': ['0', '12', '19', '19', '32'],
+    'r_dofFocusDistance': ['960', '960', '660', '660', '704'],
+    'r_dofTransitionDistance': ['1150', '1150', '920', '920', '960'],
+    'r_screenSpaceReflectionStrength': ['0', '32', '42', '42', '76'],
+    'r_ssaoStrength': ['0', '25', '25', '25', '42'],
+    'r_sunRayStrength': ['0', '38', '38', '38', '62'],
+    'r_flareStrength': ['0', '30', '30', '30', '46'],
+    'r_cinemaStrength': ['0', '72', '76', '84', '100'],
+    'r_colorGrade': ['0', '0', '3', '3', '3'],
+    'r_pbr': ['0', '0', '1', '1', '1'],
+    'r_vkToneMap': ['0', '0', '1', '1', '1'],
+    'r_vkMotionBlur': ['0', '0', '0', '0', '1'],
+    'r_vkSSRMaterialData': ['0', '0', '1', '1', '1'],
+    'r_vkSSRMaterialRoughness': ['0', '0', '1', '1', '1'],
+    'r_materialAO': ['0', '0', '1', '1', '1'],
+    'r_vkContactShadows': ['0', '0', '0', '1', '1'],
+    'r_vkContactShadowStrength': ['0', '0', '18', '18', '33'],
+    'r_motionBlurStrength': ['0', '0', '0', '0', '20'],
+    'r_adaptiveSharpening': ['0', '0', '0', '0', '1'],
+    'r_vkDepthHaze': ['0', '0', '0', '0', '0'],
+    'r_mapGreyScale': ['', '', '', '', ''],
+    'r_enablePostProcess': ['0', '0', '1', '1', '1'],
+    'r_enableColorCorrect': ['0', '0', '1', '1', '1'],
+    'r_contrast': ['1', '1', '0.9', '1', '1'],
+    'r_bloomSceneIntensity': ['1', '1', '0.2', '1', '1'],
+    'r_vkHalfDof': ['0', '1', '1', '1', '0'],
+    'r_baseParallax': ['0', '0', '0.003', '0.003', '0.004'],
+    'r_depthHazeStrength': ['0', '0', '14', '14', '24'],
+    'r_cubeMapping': ['0', '0', '1', '1', '1'],
+    'r_weaponEnhancement': ['0', '1', '1', '1', '1'],
+    'r_dlightMode': ['0', '0', '1', '1', '2'],
+    'r_ext_supersample': ['0', '0', '0', '0', '0'],
+    'r_dofFocalLength': ['50', '50', '50', '50', '50'],
+    'r_dofFStop': ['4', '4', '4', '4', '4']}, 'GL2': {'r_neatWeapons': ['0', '1', '1', '1', '1'],
+    'r_intensity': ['1', '1', '1', '1', '1'],
+    'r_picmip': ['16', '16', '16', '0', '0'],
+    'r_lodbias': ['0', '-3', '-3', '-3', '-3'],
+    'r_ignorehwgamma': ['1', '1', '1', '1', '1'],
+    'r_gamma': ['1.75', '1.75', '1.5', '1.38', '1.32'],
+    'r_mapOverBrightBits': ['2', '2', '3', '2', '2'],
+    'r_overBrightBits': ['0', '0', '3', '1', '1'],
+    'r_vertexLight': ['0', '0', '0', '0', '0'],
+    'r_fastsky': ['1', '0', '0', '0', '0'],
+    'r_ext_texture_filter_anisotropic': ['0', '1', '1', '1', '1'],
+    'r_ext_max_anisotropy': ['1', '8', '8', '8', '16'],
+    'r_ext_framebuffer_multisample': ['0', '0', '0', '0', '4'],
+    'r_ext_framebuffer_object': ['0', '1', '1', '1', '1'],
+    'r_dynamicLight': ['0', '1', '1', '1', '1'],
+    'cg_muzzleFlash': ['0', '0', '1', '1', '1'],
+    'cg_marks': ['0', '0', '1', '1', '1'],
+    'r_hdr': ['0', '0', '1', '1', '1'],
+    'r_flares': ['0', '0', '0', '1', '1'],
+    'r_postProcess': ['0', '0', '1', '1', '1'],
+    'r_depthPrepass': ['0', '0', '1', '1', '1'],
+    'r_toneMap': ['0', '0', '1', '1', '1'],
+    'r_autoExposure': ['0', '0', '0', '0', '0'],
+    'r_cameraExposure': ['0', '0', '0', '0', '0'],
+    'r_ssao': ['0', '0', '0', '1', '1'],
+    'r_drawSunRays': ['0', '0', '0', '1', '1'],
+    'r_normalMapping': ['0', '0', '1', '1', '1'],
+    'r_specularMapping': ['0', '0', '1', '1', '1'],
+    'r_deluxeMapping': ['0', '0', '1', '1', '1'],
+    'r_parallaxMapping': ['0', '0', '1', '1', '1'],
+    'r_depthOfFieldStrength': ['0', '12', '19', '19', '32'],
+    'r_dofFocusDistance': ['960', '960', '660', '660', '704'],
+    'r_dofTransitionDistance': ['1150', '1150', '920', '920', '960'],
+    'r_screenSpaceReflectionStrength': ['0', '32', '42', '42', '76'],
+    'r_ssaoStrength': ['0', '25', '25', '25', '42'],
+    'r_sunRayStrength': ['0', '38', '38', '38', '62'],
+    'r_flareStrength': ['0', '30', '30', '30', '46'],
+    'r_cinemaStrength': ['0', '72', '76', '84', '100'],
+    'r_colorGrade': ['0', '0', '3', '3', '3'],
+    'r_motionBlurStrength': ['0', '0', '0', '0', '20'],
+    'r_adaptiveSharpening': ['0', '0', '0', '0', '1'],
+    'r_motionBlur': ['0', '0', '0', '0', '1'],
+    'r_screenSpaceReflections': ['0', '0', '0', '1', '1'],
+    'r_depthOfField': ['0', '0', '0', '0', '1'],
+    'r_depthHaze': ['0', '0', '0', '0', '0'],
+    'r_mapGreyScale': ['', '', '', '', ''],
+    'r_dofFocalLength': ['50', '50', '50', '50', '50'],
+    'r_dofFStop': ['4', '4', '4', '4', '4']}, 'GL1': {'r_neatWeapons': ['0', '1', '1', '1', '1'],
+    'r_intensity': ['1', '1', '1', '1', '1'],
+    'r_nomip': ['0', '0', '0', '0', '0'],
+    'r_picmip': ['16', '16', '16', '0', '0'],
+    'r_lodbias': ['0', '-3', '-3', '-3', '-3'],
+    'r_ignorehwgamma': ['1', '1', '1', '1', '1'],
+    'r_gamma': ['1.75', '1.75', '1.5', '1.38', '1.32'],
+    'r_mapOverBrightBits': ['2', '2', '3', '2', '2'],
+    'r_overBrightBits': ['0', '0', '3', '1', '1'],
+    'r_vertexLight': ['0', '0', '0', '0', '0'],
+    'r_fastsky': ['1', '0', '0', '0', '0'],
+    'r_ext_texture_filter_anisotropic': ['0', '1', '1', '1', '1'],
+    'r_ext_max_anisotropy': ['1', '8', '8', '8', '16'],
+    'r_ext_multisample': ['0', '0', '0', '0', '4'],
+    'r_fbo': ['0', '1', '1', '1', '1'],
+    'r_dynamicLight': ['0', '1', '1', '1', '1'],
+    'cg_muzzleFlash': ['0', '0', '1', '1', '1'],
+    'cg_marks': ['0', '0', '1', '1', '1'],
+    'r_bloom': ['0', '0', '1', '1', '1'],
+    'r_bloom_threshold': ['1', '1', '1', '1', '0.99'],
+    'r_bloom_intensity': ['0', '0.2', '0.18', '0.18', '0.16'],
+    'r_flares': ['0', '0', '0', '1', '1'],
+    'r_mapGreyScale': ['', '', '', '', '']}}, 'OQ': {'VK': {'cg_wallSparks': ['0', '0', '1', '1', '1'],
+    'r_neatWeapons': ['0', '1', '1', '1', '1'],
+    'r_intensity': ['1', '1', '1', '1', '1'],
+    'r_nomip': ['0', '0', '0', '0', '0'],
+    'r_picmip': ['16', '16', '16', '0', '0'],
+    'r_lodbias': ['0', '-1', '-2', '-2', '-2'],
+    'r_ignorehwgamma': ['1', '1', '1', '1', '1'],
+    'r_gamma': ['1.45', '1.25', '1.25', '1.38', '1.32'],
+    'r_mapOverBrightBits': ['2', '3', '3', '2', '2'],
+    'r_overBrightBits': ['1', '3', '3', '1', '1'],
+    'r_vertexLight': ['0', '0', '0', '0', '0'],
+    'r_fastsky': ['1', '0', '0', '0', '0'],
+    'r_ext_texture_filter_anisotropic': ['0', '1', '1', '1', '1'],
+    'r_ext_max_anisotropy': ['1', '8', '8', '8', '16'],
+    'r_ext_multisample': ['0', '0', '0', '0', '0'],
+    'r_fbo': ['0', '1', '1', '1', '1'],
+    'r_dynamicLight': ['0', '1', '1', '1', '1'],
+    'cg_muzzleFlash': ['0', '0', '1', '1', '1'],
+    'cg_marks': ['0', '0', '1', '1', '1'],
+    'r_hdr': ['0', '1', '1', '2', '2'],
+    'r_bloom': ['0', '0', '0', '0', '0'],
+    'r_bloom_threshold': ['', '', '', '', ''],
+    'r_bloom_intensity': ['', '', '', '', ''],
+    'r_flares': ['0', '0', '0', '1', '1'],
+    'r_vkDepthOfField': ['0', '0', '0', '0', '1'],
+    'r_vkScreenSpaceReflections': ['0', '0', '0', '1', '1'],
+    'r_vkSSAO': ['0', '0', '0', '1', '1'],
+    'r_vkSunRays': ['0', '0', '0', '1', '1'],
+    'r_depthOfFieldStrength': ['0', '12', '19', '19', '32'],
+    'r_dofFocusDistance': ['960', '960', '660', '660', '704'],
+    'r_dofTransitionDistance': ['1150', '1150', '920', '920', '960'],
+    'r_screenSpaceReflectionStrength': ['0', '32', '42', '42', '76'],
+    'r_ssaoStrength': ['0', '25', '25', '25', '42'],
+    'r_sunRayStrength': ['0', '38', '38', '38', '62'],
+    'r_flareStrength': ['0', '30', '30', '30', '46'],
+    'r_cinemaStrength': ['0', '72', '76', '84', '100'],
+    'r_colorGrade': ['0', '0', '3', '3', '3'],
+    'r_oqScene': ['0', '0', '1', '1', '1'],
+    'r_oqMaterials': ['0', '0', '1', '1', '1'],
+    'r_enablePostProcess': ['0', '1', '1', '1', '1'],
+    'r_enableBloom': ['0', '1', '1', '1', '1'],
+    'r_oqDirectRaw': ['0', '0', '0', '0', '0'],
+    'r_enableColorCorrect': ['0', '1', '1', '1', '1'],
+    'r_contrast': ['1', '0.9', '0.9', '0.92', '0.92'],
+    'r_bloomBrightThreshold': ['1', '1', '1', '1', '0.99'],
+    'r_bloomIntensity': ['0', '0.2', '0.18', '0.18', '0.16'],
+    'r_bloomSceneIntensity': ['1', '0.4', '0.4', '1', '1'],
+    'r_bloomSceneSaturation': ['1', '1', '1', '1', '1'],
+    'r_bloomSaturation': ['0.8', '0.8', '0.8', '0.8', '0.8'],
+    'r_oqFXAA': ['0', '0', '0', '0', '1'],
+    'r_oqContactShadows': ['0', '0', '0', '18', '34'],
+    'r_dlightMode': ['0', '2', '2', '2', '2'],
+    'r_mapGreyScale': ['', '', '', '', ''],
+    'r_ext_supersample': ['0', '0', '0', '0', '0'],
+    'r_oqWeaponLight': ['0', '0', '0.46', '0.46', '0.58'],
+    'r_oqNatural': ['0', '0', '1', '1', '1'],
+    'r_oqSoftLightmaps': ['-1', '-1', '0', '0', '0'],
+    'r_adaptiveSharpening': ['0', '0', '0', '0', '1'],
+    'r_normalMapping': ['0', '0', '1', '1', '1'],
+    'r_specularMapping': ['0', '0', '1', '1', '1']}, 'GL2': {'cg_wallSparks': ['0', '0', '1', '1', '1'],
+    'r_neatWeapons': ['0', '1', '1', '1', '1'],
+    'r_intensity': ['1', '1', '1', '1', '1'],
+    'r_picmip': ['16', '16', '16', '0', '0'],
+    'r_lodbias': ['0', '-1', '-2', '-2', '-2'],
+    'r_ignorehwgamma': ['1', '1', '1', '1', '1'],
+    'r_gamma': ['1.45', '1.25', '1.25', '1.38', '1.32'],
+    'r_mapOverBrightBits': ['2', '3', '3', '2', '2'],
+    'r_overBrightBits': ['1', '3', '3', '1', '1'],
+    'r_vertexLight': ['0', '0', '0', '0', '0'],
+    'r_fastsky': ['1', '0', '0', '0', '0'],
+    'r_ext_texture_filter_anisotropic': ['0', '1', '1', '1', '1'],
+    'r_ext_max_anisotropy': ['1', '8', '8', '8', '16'],
+    'r_ext_framebuffer_multisample': ['0', '0', '0', '0', '4'],
+    'r_ext_framebuffer_object': ['0', '1', '1', '1', '1'],
+    'r_dynamicLight': ['0', '1', '1', '1', '1'],
+    'cg_muzzleFlash': ['0', '0', '1', '1', '1'],
+    'cg_marks': ['0', '0', '1', '1', '1'],
+    'r_hdr': ['0', '0', '1', '1', '1'],
+    'r_flares': ['0', '0', '0', '1', '1'],
+    'r_postProcess': ['0', '0', '1', '1', '1'],
+    'r_depthPrepass': ['0', '0', '1', '1', '1'],
+    'r_toneMap': ['0', '0', '1', '1', '1'],
+    'r_autoExposure': ['0', '0', '0', '0', '0'],
+    'r_cameraExposure': ['0', '0', '0', '0', '0'],
+    'r_ssao': ['0', '0', '0', '1', '1'],
+    'r_drawSunRays': ['0', '0', '0', '1', '1'],
+    'r_normalMapping': ['0', '0', '1', '1', '1'],
+    'r_specularMapping': ['0', '0', '1', '1', '1'],
+    'r_deluxeMapping': ['0', '0', '1', '1', '1'],
+    'r_parallaxMapping': ['0', '0', '0', '0', '1'],
+    'r_mapGreyScale': ['', '', '', '', ''],
+    'r_enablePostProcess': ['0', '1', '1', '1', '1'],
+    'r_enableBloom': ['0', '1', '1', '1', '1'],
+    'r_enableColorCorrect': ['0', '1', '1', '1', '1'],
+    'r_contrast': ['1', '0.9', '0.9', '1', '1'],
+    'r_bloomBrightThreshold': ['1', '1', '1', '0.25', '0.25'],
+    'r_bloomSceneIntensity': ['0.2', '0.4', '0.4', '1', '1']}, 'GL1': {'cg_wallSparks': ['0', '0', '1', '1', '1'],
+    'r_neatWeapons': ['0', '1', '1', '1', '1'],
+    'r_intensity': ['1', '1', '1', '1', '1'],
+    'r_nomip': ['0', '0', '0', '0', '0'],
+    'r_picmip': ['16', '16', '16', '0', '0'],
+    'r_lodbias': ['0', '-1', '-2', '-2', '-2'],
+    'r_ignorehwgamma': ['1', '1', '1', '1', '1'],
+    'r_gamma': ['1.45', '1.25', '1.25', '1.38', '1.32'],
+    'r_mapOverBrightBits': ['2', '3', '3', '2', '2'],
+    'r_overBrightBits': ['1', '3', '3', '1', '1'],
+    'r_vertexLight': ['0', '0', '0', '0', '0'],
+    'r_fastsky': ['1', '0', '0', '0', '0'],
+    'r_ext_texture_filter_anisotropic': ['0', '1', '1', '1', '1'],
+    'r_ext_max_anisotropy': ['1', '8', '8', '8', '16'],
+    'r_ext_multisample': ['0', '0', '0', '0', '4'],
+    'r_fbo': ['0', '1', '1', '1', '1'],
+    'r_dynamicLight': ['0', '1', '1', '1', '1'],
+    'cg_muzzleFlash': ['0', '0', '1', '1', '1'],
+    'cg_marks': ['0', '0', '1', '1', '1'],
+    'r_bloom': ['0', '0', '0', '0', '0'],
+    'r_bloom_threshold': ['', '', '', '', ''],
+    'r_bloom_intensity': ['', '', '', '', ''],
+    'r_flares': ['0', '0', '0', '1', '1'],
+    'r_mapGreyScale': ['', '', '', '', ''],
+    'r_ext_supersample': ['0', '0', '0', '0', '0'],
+    'r_enablePostProcess': ['0', '1', '1', '1', '1'],
+    'r_enableBloom': ['0', '1', '1', '1', '1'],
+    'r_enableColorCorrect': ['0', '1', '1', '1', '1'],
+    'r_contrast': ['1', '0.9', '0.9', '1', '1'],
+    'r_bloomBrightThreshold': ['1', '1', '1', '0.25', '0.25'],
+    'r_bloomSceneIntensity': ['0.2', '0.4', '0.4', '1', '1']}}}
+PRESET_COLUMNS=('Competitive','Balanced','Visibility','Normal','Cinema')
+def profile_dir(game,kind):
+    folder=game/kind
+    if folder.resolve()!=folder.absolute():raise ValueError('Linked profile folder')
+    folder.mkdir(parents=True,exist_ok=True)
+    return folder
+
+def named_path(folder,name,suffix):
+    if not re.fullmatch('[a-zA-Z0-9_-]{1,43}',name) or re.fullmatch('(?i)con|prn|nul|aux|com[0-9]|lpt[0-9]',name):
+        raise ValueError('Name   A-Z, 0-9, _ or -   (1-43)')
+    path=folder/(name+suffix)
+    if path.resolve()!=path.absolute() or path.is_symlink():raise ValueError('Linked file')
+    return path
+
+def graphics_slot(ova,backend):
+    table=GRAPHICS_TABLES['OVA' if ova else 'OQ'][backend]
+    prefix='ova_graphicsPreset' if ova else 'oq_graphicsProfile'
+    h=1
+    for k in table:
+        for ch in (k+'\0').encode():h=(33*h+ch)&0xffffffff
+    return table,prefix+'_custom'+backend,str(h)
+
+def graphics_values(cfg,ova,backend,preset):
+    table,key,signature=graphics_slot(ova,backend)
+    slot=cfg.get(key).split(',')
+    existing=dict(zip(table,slot[1:])) if slot[0]==signature and len(slot)==len(table)+1 else {}
+    out={}
+    for k,options in table.items():
+        v=options[PRESET_COLUMNS.index(preset)] if preset in PRESET_COLUMNS else existing.get(k)
+        if not v:v=cfg.get(k) or options[3]
+        if v:out[k]=v
+    return out
+
+def graphics_edits(ova,backend,values):
+    import math
+    table,slot,sig=graphics_slot(ova,backend)
+    if not isinstance(values,dict) or not values or not set(values)<=set(table):raise ValueError('Wrong renderer or invalid profile')
+    for k,v in values.items():
+        if not isinstance(v,str) or not re.fullmatch(r'[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?',v) or len(v)>20 or not math.isfinite(float(v)) or abs(float(v))>1000000:
+            raise ValueError('Invalid '+k)
+    return {**values,slot:','.join([sig]+[values.get(k,'') for k in table]),
+            slot.split('_custom')[0]:'0',('ova' if ova else 'oq')+'_graphicsSchema':'3' if ova else '5',
+            ('ova' if ova else 'oq')+'_lastBackend':{'VK':'1','GL2':'2','GL1':'4'}[backend]}
+
+def profile_bar(parent,folder,ext,save,load,remove,language,title):
+    import tkinter as tk
+    from tkinter import ttk,simpledialog,messagebox
+    tr=lambda key:local_text(key,language)
+    box=tk.Frame(parent,bg='#191b21')
+    box.pack(fill='x',pady=(0,9))
+    tk.Label(box,text=title,bg='#191b21',fg='#c1c9d6',anchor='w').pack(side='left',padx=(0,10))
+    pick=ttk.Combobox(box,state='readonly',width=26)
+    pick.pack(side='left',fill='x',expand=True,padx=(0,8))
+    file_actions=[]
+    def selected(event=None):
+        for button in file_actions:
+            button.configure(state='normal' if pick.get() else 'disabled')
+    def refresh(name=''):
+        files=[p.stem for p in folder.glob('*'+ext) if p.is_file() and not p.is_symlink() and re.fullmatch('[A-Za-z0-9_-]{1,43}',p.stem) and not p.stem.startswith('desktop_')]
+        pick['values']=sorted(files,key=str.casefold)
+        pick.set(name if name in files else '')
+        selected()
+    def action(fn):
+        try:
+            name=pick.get()
+            if fn==save:
+                name=simpledialog.askstring(title,tr('Profile name'),initialvalue=name,parent=box)
+                if not name:return
+            if not name:
+                pick.focus_set()
+                return
+            path=named_path(folder,name,ext)
+            if fn==remove and not messagebox.askyesno(title,tr('Delete')+' '+path.name+'?',parent=box):return
+            if fn==save and path.exists() and not messagebox.askyesno(title,tr('Replace')+' '+path.name+'?',parent=box):return
+            fn(path)
+            if box.winfo_exists():refresh('' if fn==remove else name)
+        except (OSError,ValueError,KeyError,TypeError,OverflowError,RecursionError) as exc:
+            messagebox.showerror(title,editor_error(exc,language)[:240],parent=box)
+    for label,fn in ((tr('Load'),load),(tr('Save as…'),save),(tr('Delete'),remove)):
+        button=tk.Button(box,text=label,command=lambda f=fn:action(f),bg='#343b46',fg='white',disabledforeground='#98a1ad',bd=0,padx=10,pady=6)
+        button.pack(side='left',padx=2)
+        if fn!=save:file_actions.append(button)
+    refresh()
+    pick.bind('<<ComboboxSelected>>',selected)
+    pick.bind('<Return>',lambda e:action(load))
+    return refresh
+
+def graphics_editor(parent,game,cfg,ova,preset,renderer,language):
+    import json, tkinter as tk
+    from tkinter import messagebox
+    tr=lambda key:local_text(key,language)
+    backend={'vulkan':'VK','opengl':'GL1','opengl1':'GL1','opengl2':'GL2'}[renderer]
+    folder=profile_dir(game,'graphics/'+backend)
+    fmt=('OVA' if ova else 'OQ')+'-GFX-1'
+    win=editor_window(parent,bg='#191b21')
+    title=tr('My graphics profiles')
+    win.title(title)
+    win.transient(parent)
+    body=tk.Frame(win,bg='#191b21')
+    body.pack(padx=20,pady=18)
+    status=tk.StringVar(value=preset+'   /   '+renderer)
+    tk.Label(body,textvariable=status,bg='#191b21',fg='#9ce2ce',font=('Segoe UI',12,'bold')).pack(anchor='w',pady=(0,12))
+    data=graphics_values(cfg,ova,backend,preset)
+    current=None
+    def save(path):
+        graphics_edits(ova,backend,data)
+        atomic(path,(json.dumps(dict(format=fmt,renderer=backend,values=data),indent=2)+'\n').encode())
+        status.set(tr('Saved')+'   '+path.stem+'   /   '+renderer)
+    def load(path):
+        nonlocal current,data
+        obj=json.loads(read_hud(path,32768))
+        if not isinstance(obj,dict) or obj.get('format')!=fmt or obj.get('renderer')!=backend:raise ValueError('Wrong renderer')
+        graphics_edits(ova,backend,obj.get('values'))
+        current=path.stem
+        data=obj['values']
+        display()
+        status.set(tr('Preview')+'   '+current+'   /   '+renderer)
+    def remove(path):
+        nonlocal current,data
+        path.unlink()
+        current=None
+        data=graphics_values(cfg,ova,backend,preset)
+        display()
+        status.set(preset+'   /   '+renderer)
+    profile_bar(body,folder,'.gfx',save,load,remove,language,title)
+    view=tk.Listbox(body,width=70,height=13,bg='#101216',fg='#f2f3f5',font=('Consolas',11),bd=0,highlightthickness=0)
+    view.pack(fill='x',ipadx=9,ipady=6)
+    def display():
+        view.delete(0,'end')
+        for key,val in sorted(data.items()):view.insert('end',f'  {key:37} {val}')
+    display()
+    guide_hover(view,lambda i:view.get(i).split()[0],language)
+    tk.Label(body,text=tr('Apply to Custom. HUD, crosshair and controls stay unchanged.'),bg='#191b21',fg='#aeb9cb').pack(anchor='w',pady=12)
+    ok=[]
+    def apply():
+        try:cfg.save(graphics_edits(ova,backend,data))
+        except (ValueError,OSError) as exc:
+            messagebox.showerror(title,editor_error(exc,language),parent=win)
+            return
+        ok.append(True)
+        win.destroy()
+    for title,fn,bg in [(tr('Apply'),apply,'#be2348' if ova else '#df4734'),(tr('Close'),win.destroy,'#303640')]:
+        tk.Button(body,text=title,command=fn,bg=bg,fg='white',bd=0,padx=15,pady=7).pack(side='right',padx=3)
+    win.deiconify()
+    win.grab_set()
+    win.wait_window()
+    return 4 if ok else None
+
 def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg',
          preset='Normal',renderer='vulkan',extent=None,receipt=None,language='en',steam_name=''):
     import tkinter as tk
     from tkinter import ttk, messagebox
+    if page=='guide':return cvar_guide(parent,ova,language)
     if ova and page=='symbols':
         symbols=symbol_picker(parent,root,ql,True,language)
         if symbols:
@@ -2757,6 +4259,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
     paths=[game/profile] if ova else [game/'qzconfig.cfg',game/'repconfig.cfg']
     if use and not ova: paths.append(game/'oq-import.cfg')
     cfg=Config(paths)
+    if page=='graphics':return graphics_editor(parent,game,cfg,ova,preset,renderer,language)
     if page in ('config','autoexec','export','restore'):
         return profile_action(parent,page,game,ova,profile,language)
     assets=None
@@ -2766,7 +4269,8 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
     accent='#bf2448' if ova else '#df4734'
     def tr(text):return local_text(text,language)
     audition=None
-    win=tk.Toplevel(parent,bg=bg)
+    previews=None
+    win=editor_window(parent,bg=bg)
     win.help_language=language
     win.title(('OpenVampArena' if ova else 'OverQuake')+'   /   '+tr(page.title()))
     win.resizable(False,False)
@@ -2779,11 +4283,11 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
     view_h=min(530,height-156,int((width-348)*832/1024))
     view_size=(round(view_h*1024/832),view_h)
     if page!='hud':win.geometry('%dx%d'%(width,height))
-    if page in ('player','weapons') or (page=='hud' and not ova):
+    if page in ('player','weapons','effects') or (page=='hud' and not ova):
         win.update_idletasks()
         try:
             assets=Assets(root,ql,ova)
-            if ql and page in ('weapons','player'):assets.weapon_materials(game)
+            if ql and page in ('weapons','player','effects'):assets.weapon_materials(game)
         except Exception:
             win.destroy()
             raise
@@ -2797,12 +4301,16 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
         return el
     try:
         footer=frame(win)
-        saved=label(footer,'','#9ce2ce')
+        saved=label(footer,'','#ff6565')
+        saved.configure(anchor='w',justify='left')
         saved.pack(side='left')
         body=frame(win)
         body.pack(padx=22,pady=(21,12),expand=True)
         if page=='input':
             values=input_menu(body,cfg,ova,win,language,root,ql)
+        elif page=='effects' and ova:
+            gl=Turntable(root,True)
+            values=effects_editor(body,win,cfg,assets,gl,language)
         elif page=='crosshair':
             values=aim_editor(body,cfg,assets,ova,win,width,height)
         elif page=='preview':
@@ -2882,7 +4390,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
             def refresh_picture():
                 image=gl.frame(timer['angle'],outlines,view_size,timer.get('tint'))
                 if page=='player' and timer.pop('card_dirty',False):
-                    card=cards[group.current()]
+                    card=cards[active_role]
                     image_small=image.copy()
                     image_small.thumbnail((172,91))
                     card.photo=ImageTk.PhotoImage(image_small,master=win)
@@ -2897,6 +4405,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 timer['last']=now
                 if timer['ready'] and (spinning.get() or timer.pop('dirty',False)):
                     refresh_picture()
+                if previews:previews.warm()
                 timer['job']=win.after(55,tick)
             def drag(e):
                 timer['angle']+=(e.x-timer['start'])*.5
@@ -2904,12 +4413,12 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 spinning.set(False)
             preview.bind('<ButtonPress-1>',lambda e:timer.update(start=e.x))
             preview.bind('<B1-Motion>',drag)
-            def load(parts):
+            def load(parts,prepared=None):
                 timer['ready']=False
                 try:
                     if not gl:raise ValueError('OpenGL preview unavailable')
                     body_parts,gun=parts()
-                    gl.load(assets,body_parts,gun,limits,timer.get('style'))
+                    gl.load(assets,body_parts,gun,limits,timer.get('style'),prepared)
                     timer.update(ready=True)
                     refresh_picture()
                     caption.configure(text=tr('Drag to turn')+'    /    '+tr('Model preview')+
@@ -2919,8 +4428,26 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     caption.configure(text=str(exc)[:66])
             try:
                 gl=Turntable(root,ova)
-                limits=preview_limits(assets,page=='player')
+                limits=preview_limits(assets,True) if page=='player' else (0,0)
             except (OSError,AttributeError):gl=None
+            if page=='weapons':
+                previews=WeaponPreviews(assets)
+                def show_weapon(path):
+                    if timer.get('mesh_job'):win.after_cancel(timer.pop('mesh_job'))
+                    job=previews.request(path)
+                    timer['ready']=False
+                    def complete():
+                        timer.pop('mesh_job',None)
+                        if not job.done():
+                            timer['mesh_job']=win.after(15,complete)
+                            return
+                        try:gun,images=job.result()
+                        except Exception:
+                            preview.configure(image='',text=tr('Preview unavailable'))
+                            return
+                        load(lambda:([],gun),images)
+                    if not job.done():preview.configure(image='',text=tr('Model preview'))
+                    complete()
             def field(title,values,start,hint):
                 label(controls,title,dim).pack(anchor='w',pady=(4,1))
                 widget=combo(controls,values,start)
@@ -2928,14 +4455,15 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 widget.pack(fill='x',ipady=2)
                 tip(widget,hint)
                 return widget
-            label(controls,'PLAYER' if page=='player' else 'WEAPONS').pack(anchor='w',pady=(0,5))
+            label(controls,'PLAYER' if page=='player' else 'Saved loadout' if ova else 'WEAPONS').pack(anchor='w',pady=(0,5))
             if page=='player':
                 models=assets.players()
                 if not models:raise ValueError('No complete player models installed.')
                 roles=[('My player','model','cg_own','cg_ownWeapon'),('Teammates','cg_forceTeamModel','cg_team','cg_teamWeapon'),('Enemies','cg_forceEnemyModel','cg_enemy','cg_brightWeapons')]
-                group=field('Apply to',[tr(r[0]) for r in roles],tr(roles[0][0]),'Each group keeps its own model, skin and two outlines.')
+                active_role=0
                 def change_group(index):
-                    group.current(index)
+                    nonlocal active_role
+                    active_role=index
                     select_model()
                 for index,role in enumerate(roles):
                     strip.columnconfigure(index,weight=1,uniform='roles')
@@ -2945,11 +4473,22 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     card.grid(row=0,column=index,padx=2,sticky='nsew')
                     tip(card,'Select this group to change its model, colours and outlines.')
                     cards.append(card)
-                pick=field('Model',['Auto']+sorted(models),'Auto','Only complete models in the active asset set are listed.')
+                label(controls,'Model',dim).pack(anchor='w',pady=(4,1))
+                pick=tk.StringVar(win)
+                def picked(name):
+                    from types import SimpleNamespace
+                    pick.set(name)
+                    select_model(SimpleNamespace(widget=pick))
+                chooser=tk.Button(controls,textvariable=pick,command=lambda:portrait_picker(
+                    win,assets,models,pick.get(),active_role!=0,picked,tr,accent),
+                    anchor='w',padx=10,pady=4,font=face,relief='flat',bd=0,bg='#414853',fg=fg,
+                    activebackground=accent,activeforeground='white',cursor='hand2')
+                chooser.pack(fill='x')
+                tip(chooser,'Choose model')
                 style=field('Skin',[],'','Select the installed skin used by this model.')
                 def current(k,d=''):return edits.get(k,cfg.get(k,d))
                 def selected():
-                    _,key,body_key,gun_key=roles[group.current()]
+                    _,key,body_key,gun_key=roles[active_role]
                     actual='cg_teamModel' if key=='cg_forceTeamModel' else 'cg_enemyModel' if key=='cg_forceEnemyModel' else key
                     return key,actual if ova else key,body_key+'Outline',gun_key+'Outline'
                 oq_skins={'Original':'','Bright':'bright','Textured bright':'oqtex','Two-tone':'oqdual','Fullbright':'fb',
@@ -2958,27 +4497,27 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 style_codes={'fb':2,'dark':4,'light':5}
                 def skin_key():
                     return (('cg_playerVisualMode','cg_teamVisualMode','cg_enemyVisualMode') if ova else
-                            ('cg_ownSkin','cg_forceTeamSkin','cg_forceEnemySkin'))[group.current()]
+                            ('cg_ownSkin','cg_forceTeamSkin','cg_forceEnemySkin'))[active_role]
                 def base_skin(model):
                     skins=models.get(model,[])
                     return 'default' if 'default' in skins else skins[0] if skins else ''
                 def selected_skin():
                     return skin_choices[style.current()][1]
                 def body_colors():
-                    i=group.current()
+                    i=active_role
                     if ova:
                         key=('color2','cg_teamColor','cg_enemyColor')[i]
                         return [palette_rgb(current(key) or ('7','white','green')[i])]*3
                     return [read_rgb(current(k),('#ffffff','#808080','#2a8000')[i]) for k in body_keys()]
                 def body_keys():
-                    if ova:return [('color2','cg_teamColor','cg_enemyColor')[group.current()]]
-                    return ['cg_'+('own','team','enemy')[group.current()]+part+'Color' for part in ('Head','Upper','Lower')]
+                    if ova:return [('color2','cg_teamColor','cg_enemyColor')[active_role]]
+                    return ['cg_'+('own','team','enemy')[active_role]+part+'Color' for part in ('Head','Upper','Lower')]
                 def set_body(idx):
                     value=colorchooser.askcolor(color=body_colors()[idx],parent=win)[1]
                     if not value:return
                     edits[body_keys()[idx]]=value if ova else '0x'+value[1:].upper()+'FF'
                     if ova:
-                        i=group.current()
+                        i=active_role
                         for part in (('Head','Torso','Legs') if i==0 else ('Head','Upper','Lower')):
                             edits['cg_'+('player','team','enemy')[i]+part+'Color']=''
                     update_lines()
@@ -2987,7 +4526,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 colours=frame(controls);colours.pack(fill='x',pady=(5,0))
                 body_buttons=[]
                 for idx,part_name in enumerate(('Player color',) if ova else ('Head','Torso','Legs')):
-                    chip=tk.Button(colours,font=(face[0],-12),text=tr(part_name),bd=0,relief='flat',command=lambda n=idx:set_body(n))
+                    chip=tk.Button(colours,font=(face[0],-12),text=tr(part_name),anchor='w',padx=7,bd=0,relief='flat',command=lambda n=idx:set_body(n))
                     chip.pack(side='left',fill='x',expand=True,padx=1)
                     tip(chip,'Pick any RGB color.')
                     body_buttons.append(chip)
@@ -3002,9 +4541,9 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     rgb=[tuple(v/255 for v in bytes.fromhex(clr[1:])) for clr in colors]
                     timer['style']=(code,rgb) if code in ('fb','oqtex','oqdual','dark','light','bright') else None
                     for idx,card in enumerate(cards):
-                        card.configure(bg=accent if idx==group.current() else '#272c35')
-                    card=cards[group.current()]
-                    card.configure(text=tr(roles[group.current()][0])+'\n'+n+(' / '+skin if skin else ''),image='')
+                        card.configure(bg=accent if idx==active_role else '#272c35')
+                    card=cards[active_role]
+                    card.configure(text=tr(roles[active_role][0])+'\n'+n+(' / '+skin if skin else ''),image='')
                     timer.update(card_dirty=True,angle=-65)
                     example=n=='Auto'
                     if example:
@@ -3013,7 +4552,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                         sample=('ql-doom' if ql else 'sarge') if ova else 'sarge'
                         n=sample if sample in models else sorted(models)[0]
 
-                        card.configure(text=tr(roles[group.current()][0])+'\nAuto / '+tr('Example'))
+                        card.configure(text=tr(roles[active_role][0])+'\nAuto / '+tr('Example'))
 
                     def parts():
                         actual_skin='bright' if code in ('fb','oqtex','oqdual','dark','light') else code
@@ -3031,7 +4570,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                         caption.configure(text=tr('Auto    /    Model chosen by the game')+'   /   '+tr('Example')+'  '+n)
                 def select_model(e=None):
                     key,actual,*_=selected()
-                    role=group.current()
+                    role=active_role
                     defaults=(('ql-doom/bright','ql-doom/bright','ql-keel/bright') if ql else
                               ('sarge/bright','sarge/bright','smarine/bright')) if ova else ('sarge/default','','')
                     name,_,raw=current(actual,current(key,defaults[role])).lower().partition('/')
@@ -3053,7 +4592,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                         if code not in options:code=base_skin(name) if ova else ''
                         style.configure(values=[tr(label) for label,_ in skin_choices],state='readonly')
                         style.current(options.index(code) if code in options else 0)
-                    if e and e.widget!=group:
+                    if e:
                         code=selected_skin()
                         if ova:
                             edits[skin_key()]=str(style_codes.get(code,1))
@@ -3072,7 +4611,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     update_lines()
                     preview_player()
                 def tint_keys():
-                    i=group.current()
+                    i=active_role
                     part=('own','team','enemy')[i]
                     return ('color1' if ova and i==0 else 'cg_'+part+'WeaponColor','cg_force'+part.title()+'WeaponColor')
                 def change_tint(pick_colour):
@@ -3093,11 +4632,11 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                         edge=number(current(key+'Edge'),1)
                         border.set(edge if level else 0)
                         dark.configure(state='normal' if level else 'disabled',disabledforeground='#747988')
-                        fallback='#ffffff' if slot else '#000000' if ova else ['#ffffff','#30bfff','#ff3030'][group.current()]
+                        fallback='#ffffff' if slot else '#000000' if ova else ['#ffffff','#30bfff','#ff3030'][active_role]
                         colour=read_rgb(current(key+'Color'),fallback)
                         swatch.configure(bg=colour,activebackground=colour)
                         outlines[slot]=(level,colour,edge)
-                    i=group.current()
+                    i=active_role
                     key,force=tint_keys()
                     raw=current(key,('7','white','green')[i] if ova else '')
                     if ova:
@@ -3111,7 +4650,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                         colour=read_rgb(raw or inherited,default)
                         tint_enabled.set(number(current(force),1))
                     tint.configure(bg=colour,activebackground=colour)
-                    saved.configure(text=tr('Unsaved changes') if edits else '')
+                    saved.configure(text=tr('Unsaved changes') if edits else '',fg='#ff6565')
                     timer.update(dirty=True,card_dirty=True,tint=colour if ova or tint_enabled.get() else None)
                 def edit_line(slot,what):
                     key=selected()[slot+2]
@@ -3152,7 +4691,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     reset=tk.Checkbutton(tone,text=tr('Override'),variable=tint_enabled,bg=bg,fg=fg,selectcolor='#22272e',font=face,command=lambda:change_tint(False))
                     tip(reset,'Switch the weapon tint on or off without losing the selected colour.')
                 reset.pack(side='right')
-                for widget in (group,pick,style):widget.bind('<<ComboboxSelected>>',select_model)
+                style.bind('<<ComboboxSelected>>',select_model)
                 for idx in (2,1,0):change_group(idx)
             elif not ova:
                 available=[(name,sources(assets,i)[0][0][1]) for i,name in enumerate(NAMES)]
@@ -3161,14 +4700,20 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 select=field('Weapon',[n for n,k in available],available[0][0],'Rotate a local weapon. This preview does not change your loadout.')
                 def choose_weapon(event=None):
                     path=available[select.current()][1]
-                    load(lambda:([],weapon_parts(assets,path)))
+                    show_weapon(path)
                 select.bind('<<ComboboxSelected>>',choose_weapon)
                 choose_weapon()
+                previews.queue=[k for n,k in available]
             else:
-                select=field('Weapon',NAMES,NAMES[0],'Select a weapon. Settings are saved separately for every weapon.')
+                names=NAMES[:8]
+                select=combo(controls,names,names[0])
+                area=frame(controls)
+                area.pack(fill='x')
+                draft=label(controls,'',dim)
+                draft.pack(fill='x',pady=(10,0))
                 model=field('Model',[],'','Automatic uses the active provider. Quake Live requires locally prepared assets.')
                 sound=field('Sound',[],'','Set the firing sound independently from the visual model.')
-                catalog=[sources(assets,i) for i in range(len(IDS))]
+                catalog=[sources(assets,i) for i in range(len(names))]
                 def key(i,slot):return 'cg_weapon'+('Model','Sound')[slot]+'_'+IDS[i]
                 def choice(i,slot):
                     k=key(i,slot)
@@ -3178,7 +4723,8 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     entry=catalog[i][slot][code]
                     return entry if slot else entry[0]
                 def short(i,slot):
-                    code=choice(i,slot)
+                    code=number(cfg.get(key(i,slot)),3)
+                    if code not in catalog[i][slot]:code=0
                     if code:return {'OpenArena':'OA','OpenVampArena':'OVA','Quake Live':'QL'}[source_name(i,slot,code)]
                     if slot:
                         path=sound_key(assets,i,0) or ''
@@ -3188,18 +4734,24 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                         actual='QL' if path.startswith('ql/') else 'OVA' if '/ova/weapons/' in path else 'OA'
                     return 'Auto/'+actual if path in assets.index else 'Auto'
                 def refresh_rows():
-                    for i,title in enumerate(NAMES):
+                    for i,title in enumerate(names):
                         dirty=any(key(i,j) in edits for j in range(2))
-                        table.item(str(i),values=(('* ' if dirty else '')+title,short(i,0),short(i,1)))
-                    saved.configure(text=tr('Unsaved changes') if edits else '')
+                        table.item(str(i),values=(('• ' if dirty else '')+title,short(i,0),short(i,1)),tags=('pending',) if dirty else ())
+                    changed=any(key(select.current(),j) in edits for j in range(2))
+                    draft.configure(text=tr('Pending' if changed else 'Preview')+'   /   '+select.get(),fg='#ffaf82' if changed else '#9ce2ce')
+                    saved.configure(text=tr('Unsaved changes') if edits else '',fg='#ff6565')
                 def stop_sound():
                     if timer.get('sound_job'):win.after_cancel(timer.pop('sound_job'))
                     if audition:audition.stop()
                     play_sound.configure(text=tr('Play sound'))
                 def monitor():
                     timer.pop('sound_job',None)
-                    if audition.busy():timer['sound_job']=win.after(100,monitor)
-                    else:stop_sound()
+                    try:
+                        if audition.busy():timer['sound_job']=win.after(100,monitor)
+                        else:stop_sound()
+                    except (OSError,ValueError,KeyError,zipfile.BadZipFile):
+                        stop_sound()
+                        saved.configure(text=tr('Sound unavailable'))
                 def play():
                     nonlocal audition
                     if audition and audition.busy():stop_sound();return
@@ -3207,7 +4759,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     i=select.current()
                     try:
                         if not audition:audition=Audition(root)
-                        audition.play(assets.data(sound_key(assets,i,choice(i,1))))
+                        audition.play(previews.sound(sound_key(assets,i,choice(i,1))))
                         play_sound.configure(text=tr('Stop'))
                         monitor()
                     except (ValueError,KeyError,AttributeError,OSError,zipfile.BadZipFile):
@@ -3236,17 +4788,16 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                          'Apply this sound source to every compatible weapon. Models stay unchanged.')[slot])
                     item.pack(side='left',fill='x',expand=True,padx=1)
                     bulk.append(item)
-                area=frame(controls);area.pack(fill='both',expand=True,pady=(6,0))
-                table=ttk.Treeview(area,columns=('Weapon','Model','Sound'),show='headings',selectmode='browse',height=max(4,min(9,(height-470)//21)))
-                for title,col_width in zip(('Weapon','Model','Sound'),(129,69,69)):
+                skin=ttk.Style(win)
+                skin.configure('Loadout.Treeview',rowheight=max(17,min(26,(height-413)//8)),font=(face[0],-13))
+                table=ttk.Treeview(area,columns=('Weapon','Model','Sound'),show='headings',selectmode='browse',height=len(names),style='Loadout.Treeview')
+                table.tag_configure('pending',background='#ffddbb',foreground='#381c10')
+                for title,col_width in zip(('Weapon','Model','Sound'),(135,78,78)):
                     table.heading(title,text=tr(title))
                     table.column(title,width=col_width,minwidth=42,stretch=True)
-                scroll=ttk.Scrollbar(area,orient='vertical',command=table.yview)
-                table.configure(yscrollcommand=scroll.set)
-                scroll.pack(side='right',fill='y')
-                table.pack(fill='both',expand=True)
-                for i in range(len(IDS)):table.insert('','end',iid=str(i))
-                tip(table,'Click a weapon to edit it. Auto shows the source used now. A star marks unsaved edits.')
+                table.pack(fill='x')
+                for i in range(len(names)):table.insert('','end',iid=str(i))
+                tip(table,'Saved loadout')
                 def choose(event=None):
                     i=select.current()
                     if i<0:return
@@ -3269,7 +4820,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     table.see(str(i))
                     if origin==sound:return
                     path=catalog[i][0][choice(i,0)][1]
-                    load(lambda:([],weapon_parts(assets,path)))
+                    show_weapon(path)
                 def from_row(event):
                     picked=table.selection()
                     if picked and int(picked[0])!=select.current():
@@ -3278,6 +4829,11 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 table.bind('<<TreeviewSelect>>',from_row)
                 for widget in (select,model,sound):widget.bind('<<ComboboxSelected>>',choose)
                 choose()
+                previews.queue=list(dict.fromkeys(row[0][choice(i,0)][1] for i,row in enumerate(catalog)))
+                for i,(_,options) in enumerate(catalog):
+                    for code in options:previews.sound(sound_key(assets,i,code))
+                try:audition=Audition(root)
+                except (AttributeError,OSError):pass
             if page=='weapons':
                 scripts=tk.Button(footer,text=tr('Weapon CFG'),font=face,command=lambda:weapon_config(win,cfg,ova,select.get(),language),
                                   bg='#303640',fg='white',relief='flat',pady=4,bd=0,padx=14)
@@ -3304,11 +4860,15 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     layouts={'HUD':oq_layout(Config([]),assets,game)}
                     replacement={'cg_hudFiles':'ui/hud.txt'}
                     saved.configure(text=tr('HUD unavailable. Showing the default.'))
+            top=frame(body)
+            top.pack(side='top',fill='x')
             canvas=tk.Canvas(body,width=640,height=480,bg='#11141a',bd=0,highlightthickness=0)
             canvas.pack(side='left')
             controls=frame(body)
             controls.pack(side='right',padx=(18,0),anchor='n')
-            mode=combo(controls,layouts,next(iter(layouts)))
+            mode_keys=tuple(layouts)
+            mode=combo(controls,[tr(k) for k in mode_keys],tr(mode_keys[0]))
+            def mode_key():return mode_keys[mode.current()]
             if ova:mode.pack(pady=(0,9))
             item=combo(controls,[],'')
             item.pack(pady=(0,10))
@@ -3321,7 +4881,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 canvas.delete('all')
                 for x in range(0,641,40):canvas.create_line(x,0,x,480,fill='#1d222b')
                 for y in range(0,481,40):canvas.create_line(0,y,640,y,fill='#1d222b')
-                for i,r in enumerate(layouts[mode.get()][0]):
+                for i,r in enumerate(layouts[mode_key()][0]):
                     active=i==item.current()
                     if ova and r['name']=='Crosshair':continue
                     if not active and not r['visible']:continue
@@ -3332,18 +4892,18 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     if not ova and 'color' in r and not active:
                         color='#'+bytes(max(0,min(255,round(float(v)*255))) for v in r['color'].split()[:3]).hex()
                     canvas.create_rectangle(x-a,y-b,x+a,y+b,outline=color,width=2,tags=str(i+1)+'a')
-                    canvas.create_text(x,y,text=r['name'],fill=fg if active else dim,font=(face[0],-11),tags=str(i+1)+'a')
+                    canvas.create_text(x,y,text=tr(r['name']),fill=fg if active else dim,font=(face[0],-11),tags=str(i+1)+'a')
                     if active:coords.configure(text='X  %d     Y  %d'%(x,y))
                 canvas.tag_raise(str(item.current()+1)+'a')
                 # The reticle is a separate game setting in both engines.
                 for x,y,u,v in ((309,240,316,240),(324,240,331,240),(320,229,320,236),(320,244,320,251)):
                     canvas.create_line(x,y,u,v,width=2,fill='#f4f6fa',tags='reticle')
             def current():
-                return layouts[mode.get()][0][item.current()]
+                return layouts[mode_key()][0][item.current()]
             def update(*args):
                 r=current()
                 r.update(visible=visible.get(),scale=size.get())
-                if r.get('loaded')!=(visible.get(),size.get(),r['x'],r['y']):dirty.add(mode.get())
+                if r.get('loaded')!=(visible.get(),size.get(),r['x'],r['y']):dirty.add(mode_key())
                 draw()
             def pick(event=None):
                 r=current()
@@ -3353,7 +4913,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 r['loaded']=(r['visible'],r['scale'],r['x'],r['y'])
                 draw()
             def group(event=None):
-                item['values']=[v['name'] for v in layouts[mode.get()][0]]
+                item['values']=[tr(v['name']) for v in layouts[mode_key()][0]]
                 item.current(0)
                 pick()
             def open_reticle():
@@ -3407,12 +4967,12 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
             initial={key:deepcopy(pair[0]) for key,pair in layouts.items()}
             history=[]
             def remember():
-                history.append((mode.get(),deepcopy(layouts[mode.get()][0]),adjustments.copy()))
+                history.append((mode_key(),deepcopy(layouts[mode_key()][0]),adjustments.copy()))
                 if len(history)>32:history.pop(0)
             def undo(event=None):
                 if not history:return
                 key,rows,changes=history.pop()
-                mode.set(key);layouts[key][0][:]=rows
+                mode.current(mode_keys.index(key));layouts[key][0][:]=rows
                 adjustments.clear();adjustments.update(changes)
                 dirty.add(key)
                 group()
@@ -3428,11 +4988,11 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     if abs(y-240)<6:y=240
                 batch=[r]
                 if ova and lock.get() and r['name'] in statnames:
-                    batch=[a for a in layouts[mode.get()][0] if a['name'] in statnames]
+                    batch=[a for a in layouts[mode_key()][0] if a['name'] in statnames]
                 for key,target,bound in (('x',x,640),('y',y,480)):
                     delta=max(-min(a[key] for a in batch),min(target-r[key],bound-max(a[key] for a in batch)))
                     for a in batch:a[key]+=delta
-                dirty.add(mode.get())
+                dirty.add(mode_key())
                 update()
             for arrow,dx,dy in [('Left',-1,0),('Right',1,0),('Up',0,-1),('Down',0,1)]:
                 canvas.bind('<'+arrow+'>',lambda e,x=dx,y=dy:move(current()['x']+x,current()['y']+y))
@@ -3441,9 +5001,9 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 from tkinter import colorchooser
                 r=current()
                 if ova and r['name']=='Crosshair':open_reticle();return
-                popup=tk.Toplevel(win,bg=bg)
+                popup=editor_window(win,bg=bg)
                 popup.transient(win)
-                popup.title('HUD  /  '+r['name'])
+                popup.title('HUD  /  '+tr(r['name']))
                 popup.help_language=language
                 left=frame(popup);left.pack(side='left',anchor='n',padx=16,pady=14)
                 right=frame(popup);right.pack(side='right',anchor='n',padx=16,pady=14)
@@ -3487,7 +5047,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     orderbutton=button(left,'',swap_slot)
                     orderbutton.configure(text=' / '.join(tr(statnames[int(i)]) for i in ordered))
                     tip(orderbutton,'Rotate the four statistics in the HUD.')
-                    health='cg_hud'+mode.get()+'Health'
+                    health='cg_hud'+mode_key()+'Health'
                     old=adjustments.get(health,cfg.get(health))
                     if not re.fullmatch('[01][A-Fa-f0-9]{22}',old):old='01432ff3434ffdf4271ed76'
                     enabled=tk.BooleanVar(value=old[0]=='1')
@@ -3548,15 +5108,15 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                             rgb=bytes.fromhex(tint['bg'][1:])
                             rgba=r['color'] if list(rgb)==col[:3] and opacity==round(col[3]/2.55) else ' '.join('%g'%a for a in [*(u/255 for u in rgb),opacity/100])
                             r.update(w=w,h=h,font=font/100,style=sty,anchor=anchor.current(),color=rgba)
-                            dirty.add(mode.get())
+                            dirty.add(mode_key())
                             draw()
                         adjustments.update(changes)
                         if (x,y)!=(r['x'],r['y']):move(x,y)
                         elif ova:
-                            dirty.add(mode.get())
+                            dirty.add(mode_key())
                             draw()
                         finish()
-                    except ValueError as exc:messagebox.showerror('HUD',str(exc),parent=popup)
+                    except ValueError as exc:messagebox.showerror('HUD',editor_error(exc,language),parent=popup)
                 button(left,'Apply',apply)
                 button(left,'Cancel',finish)
                 popup.protocol('WM_DELETE_WINDOW',finish)
@@ -3565,23 +5125,23 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 class Defaults:
                     def get(self,key,default=''):return default
                 remember()
-                rows=layouts[mode.get()][0]
-                for row,default in zip(rows,ova_layout(Defaults(),mode.get())[0]):
+                rows=layouts[mode_key()][0]
+                for row,default in zip(rows,ova_layout(Defaults(),mode_key())[0]):
                     row.update(default)
                     if k==1:row['scale']=80
                     if k==2 and row['name'] in ('Portrait','FPS','Netgraph','Radar','Killfeed'):row['visible']=False
-                dirty.add(mode.get())
+                dirty.add(mode_key())
                 pick()
             def reset_item():
                 remember()
-                key=mode.get()
+                key=mode_key()
                 rows=ova_layout(Config([]),key)[0] if ova else initial[key]
                 current().update(deepcopy(rows[item.current()]))
                 dirty.add(key)
                 pick()
             def restore_all():
                 remember()
-                key=mode.get()
+                key=mode_key()
                 layouts[key][0][:]=deepcopy(initial[key])
                 dirty.add(key)
                 pick()
@@ -3595,18 +5155,20 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 tk.Checkbutton(controls,text=tr(title),variable=var,bg=bg,fg=fg,selectcolor='#262933').pack(anchor='w')
             for title,action in [('HUD options',options)]+([('Default',lambda:preset(0)),('Compact',lambda:preset(1)),('Minimal',lambda:preset(2))] if ova else [('Reset all',restore_all)]):
                 tk.Button(controls,text=tr(title),font=face,command=action,fg=fg,bg='#303640',bd=0,pady=4).pack(fill='x',pady=2)
-            def hud_file(load):
+            def hud_file(load,path=None):
                 nonlocal layouts,initial
                 ext='.ovahud' if ova else '.txt'
                 types=[('OVA HUD','*.ovahud')] if ova else [('Quake Live HUD','*.txt *.menu' if load else '*.txt')]
                 prompt=filedialog.askopenfilename if load else filedialog.asksaveasfilename
-                path=prompt(parent=win,initialdir=folder,defaultextension=ext,filetypes=types)
+                if not path:path=prompt(parent=win,initialdir=folder,defaultextension=ext,filetypes=types)
                 if not path:return
                 path=Path(path)
                 try:
                     if load:
                         if ova:
                             new,changes=load_ova_hud(path)
+                            for pagekey in new:
+                                new[pagekey][0][16].update(layouts[pagekey][0][16])
                         else:
                             pair=oq_layout(cfg,assets,game,path)
                             new,changes={'HUD':pair},pair[1].options
@@ -3633,14 +5195,34 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                                 dirty.add('HUD')
                                 group()
                         saved.configure(text=tr('Saved')+'   /   '+path.name[:36])
+                        if path.parent==folder:refresh_huds(path.stem)
                 except (OSError,ValueError,OverflowError,KeyError,TypeError,RecursionError,IndexError) as exc:
-                    messagebox.showerror('HUD',str(exc)[:180],parent=win)
-            for caption,loading,helptext in [('Save HUD as...',False,'Write a named HUD without changing the game.'),
-                                             ('Load HUD...',True,'Preview a saved HUD. Save applies it in the game.')]:
-                button=tk.Button(footer,text=tr(caption),command=lambda b=loading:hud_file(b),bg='#303640',
-                                 activebackground='#414957',fg='white',relief='flat',font=face,pady=4,padx=8,bd=0)
-                button.pack(side='left',padx=3)
-                tip(button,helptext)
+                    messagebox.showerror('HUD',editor_error(exc,language)[:180],parent=win)
+            def delete_hud(path):
+                if not ova:
+                    if cfg.get('cg_hudFiles').lower()=='hud/'+path.name.lower() or path in layouts['HUD'][1].files:
+                        raise ValueError('Select and save a different HUD first.')
+                    text=read_hud(path)
+                    if '// OQ-HUD-1 ' not in text:raise ValueError('Only launcher profiles can be removed.')
+                    # Only delete generated, unshared menu documents.
+                    refs=set(oq_references(text))
+                    for other in folder.glob('*.txt'):
+                        if other!=path:refs.difference_update(oq_references(read_hud(other)))
+                    for ref in refs:
+                        if re.fullmatch('hud/'+re.escape(path.stem)+r'(?:_\d+)?\.menu',ref):
+                            child=folder/Path(ref).name
+                            if child.resolve()==child.absolute():child.unlink(missing_ok=True)
+                path.unlink()
+                saved.configure(text=tr('Deleted')+'   /   '+path.stem)
+            refresh_huds=profile_bar(top,folder,'.ovahud' if ova else '.txt',lambda p:hud_file(False,p),
+                lambda p:hud_file(True,p),delete_hud,language,tr('HUD profiles'))
+            files=tk.Menubutton(footer,text=tr('File')+'  ▾',bg='#303640',
+                               fg='white',activebackground='#414957',activeforeground='white',font=face,pady=4,padx=9,bd=0)
+            menu=tk.Menu(files,tearoff=False)
+            menu.add_command(label=tr('Load HUD...'),command=lambda:hud_file(True))
+            menu.add_command(label=tr('Save HUD as...'),command=lambda:hud_file(False))
+            files.configure(menu=menu)
+            files.pack(side='left',padx=3)
             group()
             def values():
                 if not ova:return dict(adjustments,**(layouts['HUD'][1](settings=adjustments) if dirty else {}))
@@ -3655,10 +5237,10 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                     cfg=Config(paths)
                     edits.clear()
                     if page=='weapons':refresh_rows()
-                    saved.configure(text=tr('Saved'))
+                    saved.configure(text=tr('Saved'),fg='#9ce2ce')
                     return
             except Exception as error:
-                messagebox.showerror('Profile',str(error),parent=win)
+                messagebox.showerror(tr('Profile'),editor_error(error,language),parent=win)
                 return
             win.destroy()
         def request_close():
@@ -3689,8 +5271,9 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
         win.grab_set()
         win.wait_window()
     finally:
-        if audition:audition.stop()
-        for job in ('job','poll','sound_job'):
+        if audition:audition.close()
+        if previews:previews.close()
+        for job in ('job','poll','sound_job','mesh_job'):
             if not timer.get(job):continue
             try:win.after_cancel(timer[job])
             except (tk.TclError,ValueError):pass
@@ -3710,22 +5293,11 @@ if __name__=='__main__':
     app=tk.Tk()
     app.withdraw()
     if os.name=='nt':
-        # A default on a withdrawn Tk root can leave the stock icon on a
-        # child HWND. Set it explicitly once each editor window is mapped.
-        icon=str(Path(base)/'OpenVampArena.exe')
-        def set_window_icon(event):
-            window=event.widget
-            if isinstance(window,tk.Toplevel) and not getattr(window,'ova_icon_set',False):
-                try:
-                    window.iconbitmap(icon)
-                    window.ova_icon_set=True
-                except tk.TclError:
-                    pass
-        app.bind_class('Toplevel','<Map>',set_window_icon,add='+')
+        install_editor_icon(app, Path(base))
     try:result=show(app,page,Path(base),Path(folder),Path(provider[0]) if provider else None,True,profile=profile,preset=preset,renderer=renderer,
              receipt=provider[1] if len(provider)==2 else None,language=language)
     except Exception as error:
-        messagebox.showerror('OpenVampArena',str(error),parent=app)
+        messagebox.showerror('OpenVampArena',editor_error(error,language),parent=app)
         raise SystemExit(2)
     finally:app.destroy()
     if result==4:raise SystemExit(4)

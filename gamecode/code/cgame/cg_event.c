@@ -935,6 +935,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 		break;
 	case EV_FIRE_WEAPON:
 		DEBUGNAME("EV_FIRE_WEAPON");
+		CG_ArenaBoardFire(es);
 		CG_FireWeapon( cent );
 		break;
 
@@ -1034,6 +1035,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_GRENADE_BOUNCE:
 		DEBUGNAME("EV_GRENADE_BOUNCE");
+		CG_ArenaBoardHit(es->otherEntityNum, position, qfalse);
 		if ( rand() & 1 ) {
 			CG_StartActorSound(NULL, es->number, CHAN_AUTO, cgs.media.hgrenb1aSound, CG_MissileOwner(cent));
 		} else {
@@ -1126,6 +1128,8 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_MISSILE_MISS:
 		DEBUGNAME("EV_MISSILE_MISS");
+		if (es->weapon == WP_ROCKET_LAUNCHER || es->weapon == WP_PLASMAGUN || es->weapon == WP_BFG)
+                CG_ArenaBoardHit(es->eType == ET_MISSILE ? CG_MissileOwner(cent) : es->otherEntityNum, position, qfalse);
         if (es->weapon == WP_PLASMAGUN && es->time2 > 0)
             OVA_PlasmaFlightGibs(cent, position, qtrue, qfalse);
 		if (CG_ExplosionPredicted(cent, MF_HITWALL, position, ENTITYNUM_WORLD)) {
@@ -1153,6 +1157,8 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_MISSILE_MISS_METAL:
 		DEBUGNAME("EV_MISSILE_MISS_METAL");
+		if (es->weapon == WP_ROCKET_LAUNCHER || es->weapon == WP_PLASMAGUN || es->weapon == WP_BFG)
+                CG_ArenaBoardHit(es->eType == ET_MISSILE ? CG_MissileOwner(cent) : es->otherEntityNum, position, qfalse);
         if (es->weapon == WP_PLASMAGUN && es->time2 > 0)
             OVA_PlasmaFlightGibs(cent, position, qtrue, qfalse);
 		if (CG_ExplosionPredicted(cent, MF_HITWALLMETAL, position, ENTITYNUM_WORLD)) {
@@ -1178,6 +1184,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
     case EV_RAILTRAIL: {
         qboolean hadPredictedTrail;
         DEBUGNAME("EV_RAILTRAIL");
+        if (es->eventParm != 255) CG_ArenaBoardHit(es->clientNum, es->pos.trBase, qtrue);
         es->weapon = WP_RAILGUN;
         hadPredictedTrail = CG_ConfirmRailTrail( es->clientNum, es->pos.trBase );
         if ( !hadPredictedTrail ) {
@@ -1198,6 +1205,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
 
 	case EV_BULLET_HIT_WALL:
 		DEBUGNAME("EV_BULLET_HIT_WALL");
+		CG_ArenaBoardHit(es->otherEntityNum, es->pos.trBase, qtrue);
 //unlagged - attack prediction #2
 		// if the client is us, unlagged is on server-side, and we've got it client-side
 		if ( es->clientNum == cg.predictedPlayerState.clientNum && 

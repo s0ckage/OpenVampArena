@@ -110,7 +110,7 @@ static void OVA_BuildViewHand(playerState_t *ps,refEntity_t *hand) {
     if (weapon->ovaWeaponModel && ps->weapon >= WP_GAUNTLET && ps->weapon <= WP_PLASMAGUN) {
         static const vec3_t grip[] = {
             /* forward, lateral, vertical */
-            { 0.00f,  2.00f, -7.50f }, /* gauntlet */
+            { 6.00f,  2.00f, -5.25f }, /* gauntlet, keep the head visible at zero offsets */
             {-6.25f,  1.50f, -7.75f }, /* machinegun */
             {-5.00f,  1.75f, -4.90f }, /* shotgun */
             {-2.75f,  0.10f, -6.00f }, /* grenade */
@@ -123,6 +123,11 @@ static void OVA_BuildViewHand(playerState_t *ps,refEntity_t *hand) {
         forward += offset[0];
         lateral += offset[1];
         vertical += offset[2];
+    } else if (weapon->qlWeaponModel && ps->weapon == WP_GAUNTLET) {
+        /* The QL hand tag is lower in this view. Keep the teeth in frame
+         * without moving the world model or the melee contact trace. */
+        forward += 3.50f;
+        vertical += .50f;
     }
 
 	memset(hand,0,sizeof(*hand));

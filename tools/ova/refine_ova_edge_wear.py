@@ -62,16 +62,12 @@ def refine(original, owners, edges, finishes, weapon):
         fold = edges[mask]
         typical = np.median(colors[fold < .05], axis=0) if (fold < .05).any() else np.median(colors, axis=0)
         excess = luminance - typical @ LUMA
-        shroud = weapon == "rocketl" and finish == "red_armor"
-        # Retain grain and softer chips. Reduce the brighter shoulders of the
-        # wear band, with an extra pass over strong projected paint wear.
-        onset, extent = (3, 13) if shroud else (7, 33)
-        bright = np.clip((excess - onset) / extent, 0, 1)
-        bright = bright * bright * (3 - 2 * bright)
-        band = (1 - .55 * fold) if shroud else (.35 + .65 * fold)
-        reduction = bright * band * (.85 if shroud else .54)
-        target = typical + np.minimum(excess, 0)[:, None]
-        pixels = np.rint(colors + (target - colors) * reduction[:, None]).clip(0, 255).astype(np.uint8)
+        # Suppress baked glints that would otherwise double the dynamic
+        # specular response. Preserve hues, shadows and small wear detail.
+        peak = 6.0 if finish in ("brushed_alloy","gunmetal") else 4.0
+        positive = np.maximum(excess, 0)
+        reduction = positive - peak * np.tanh(positive / peak)
+        pixels = np.rint(colors - reduction[:,None]).clip(0,255).astype(np.uint8)
         edited[mask] = pixels
         report[finish] = {
             "changedTexels": int(np.count_nonzero(np.any(pixels != colors, axis=1))),
@@ -79,20 +75,18 @@ def refine(original, owners, edges, finishes, weapon):
             "peakLumaAfter": round(float((pixels @ LUMA).max()), 2),
         }
 
-    # Mirror the correction into mip gutters without sampling a neighbouring
-    # chart, changing unlit paint or disturbing the existing gutter colour.
-    occupied = owners > 0
-    tested = occupied.copy()
-    correction = edited.astype(np.int16) - original
+    # Fill unoccupied gutters with the actual edge texel, including
+    # emissive boundaries. Filtering must never pick a previous bright rim.
+    tested = owners > 0
     for _ in range(5):
         previous = tested.copy()
         for dst, src in ((np.s_[1:, :], np.s_[:-1, :]), (np.s_[:-1, :], np.s_[1:, :]),
                          (np.s_[:, 1:], np.s_[:, :-1]), (np.s_[:, :-1], np.s_[:, 1:])):
             add = previous[src] & ~tested[dst]
-            correction[dst][add] = correction[src][add]
+            edited[dst][add] = edited[src][add]
             tested[dst][add] = True
-    assert not correction[owners == 255].any(), weapon
-    return (original + correction).clip(0, 255).astype(np.uint8), report
+    assert np.array_equal(edited[owners == 255], original[owners == 255]), weapon
+    return edited, report
 
 
 def main(models, output):

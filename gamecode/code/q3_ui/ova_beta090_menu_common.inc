@@ -185,7 +185,7 @@ static float OVA_SliderUnits(const menuslider_s *s,float *offset,const char **su
         return s->maxvalue>s->minvalue?100.0f/(s->maxvalue-s->minvalue):1;
     }
     if (strstr(name,"Volume") || strstr(name,"volume")) {*suffix="%";return s->maxvalue==20?5:10;}
-    if (strstr(name,"Opacity") || strstr(name,"opacity") || strstr(name,"Console Height"))*suffix="%";
+    if (strstr(name,"(%)") || strstr(name,"Opacity") || strstr(name,"opacity") || strstr(name,"Console Height"))*suffix="%";
     if (strstr(name,"Screen Size") || strstr(name,"Screen size")) {*suffix="%";return 10;}
     if (!Q_stricmp(name,"Console Scale:"))return .125f;
     if (strstr(name,"Brightness") || strstr(name,"brightness"))return .1f;

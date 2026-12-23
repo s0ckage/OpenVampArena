@@ -281,7 +281,9 @@ void PM_StepSlideMove( qboolean gravity ) {
     if (gravity) approach[2] -= pm->ps->gravity * edgeTime;
     edgeIncomingZ = start_v[2] <= 0.0f ? start_v[2] : approach[2];
     PM_ConsumeEdgeAfterFallingClip(edgeIncomingZ);
-    officialEdgeReady = officialEdgeReady && approach[2] > 0.0f;
+    /* An arena step is an obstructed upward detour onto a real top.
+     * A small downward velocity before contact does not exclude it. */
+    if (!pm->ovaArenaSteps) officialEdgeReady = officialEdgeReady && approach[2] > 0.0f;
     edgeStep=PM_OpenVampArenaEdgeAfterSlide(approach,&edgeContact);
     if(edgeStep)return; /* Custom legacy sensor already committed its action. */
 
@@ -358,7 +360,7 @@ void PM_StepSlideMove( qboolean gravity ) {
 	}
 
     if(pm->ovaQlPhysics && (pm->pmove_ratflags&RAT_EDGEASSIST) &&
-       !pml.walking && start_v[2]>0.0f && pm->ps->origin[2]>start_o[2]){
+       !pml.walking && (pm->ovaArenaSteps || start_v[2]>0.0f) && pm->ps->origin[2]>start_o[2]){
         trace_t direct;
         /* QL also damps a real upward detour whose final footprint narrowly
          * misses support. Test the obstructed straight path, not the final
@@ -367,7 +369,10 @@ void PM_StepSlideMove( qboolean gravity ) {
             pm->ps->clientNum,pm->tracemask);
         if(!direct.allsolid && !direct.startsolid && direct.fraction<1.0f){
             detour=qtrue;
-            pm->ps->velocity[0]*=0.97f;pm->ps->velocity[1]*=0.97f;
+            if (!pm->ovaArenaSteps || (!pml.groundPlane && start_v[2]>0.0f)) {
+                pm->ps->velocity[0]*=0.97f;
+                pm->ps->velocity[1]*=0.97f;
+            }
         }
     }
     PM_ConsumeEdgeAfterFallingClip(edgeIncomingZ);

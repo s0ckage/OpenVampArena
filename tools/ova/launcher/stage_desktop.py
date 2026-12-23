@@ -26,7 +26,11 @@ def stage(root, art, runtime, notices):
                     shutil.copyfile(file, path)
         for notice in ("Pillow.txt", "tk-license.txt", "tcl-license.txt"):
             shutil.copyfile(notices / notice, root / "LICENSES" / notice)
+    if (dest / "python").exists():
+        shutil.copyfile(Path(__file__).resolve().parents[3] / "code/win32/openvamparena.ico", dest / "editor.ico")
     shutil.copyfile(Path(__file__).with_name("desktop_editor.py"), dest / "desktop_editor.py")
+    shutil.copyfile(Path(__file__).with_name("highlight_export.py"), dest / "highlight_export.py")
+    shutil.copyfile(Path(__file__).with_name("cvars.json"), dest / "cvars.json")
     with Image.open(art) as image:
         image.convert("RGB").save(dest / "launcher/assets/rocket.bmp")
     shutil.copyfile(Path(__file__).with_name("Desktop.txt"), root / "LICENSES/Desktop.txt")

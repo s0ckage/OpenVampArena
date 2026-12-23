@@ -45,7 +45,7 @@ static struct {
 	int raceEnd, raceServerId;
 	int retries;
 	unsigned nextAttempt;
-	qboolean eligible, highlight;
+	qboolean eligible, highlight, podium;
 } replayOffer;
 
 static void ReplayDownload_Request( const char *server, int match );
@@ -57,6 +57,7 @@ static char deferredReplayTicket[128];
 static struct {
 	char ticket[128];
 	int match, serverId, count, next, expires;
+	qboolean podium;
 } arenaOffers;
 static void ReplayDownload_FromTicket(const char *record,qboolean manual,qboolean highlight);
 static struct {
@@ -99,7 +100,9 @@ static void ReplayDownload_End( const char *message, int state ) {
 	} else if ( replayOffer.round && state == 2 ) {
 		if ( !CL_LiveRoundStart( replayDownload.relative, replayOffer.liveMatch, replayOffer.round ) )
 			FS_Remove( replayDownload.target );
-	} else if ( replayOffer.arena )
+	} else if ( replayOffer.podium )
+		CL_PodiumReady( replayOffer.liveMatch, replayOffer.arena, state == 2 ? replayDownload.relative : NULL );
+	else if ( replayOffer.arena )
 		CL_LiveArenaReady( replayOffer.liveMatch, replayOffer.arena, state == 2 ? replayDownload.relative : NULL );
 	else if ( ticketHost[0] && !replayOffer.highlight && state == 2 )
 		CL_ReplayArenaArchive( replayOffer.match, replayDownload.relative );
@@ -386,7 +389,7 @@ static void ReplayDownload_Existing( void ) {
 			ReplayDownload_ReplaceBadCache();
 			return;
 		}
-		if ( replayOffer.liveMatch && !replayOffer.arena && !replayOffer.round )
+		if ( replayOffer.liveMatch && !replayOffer.arena && !replayOffer.round && !replayOffer.podium )
 			CL_LiveReplayStart( replayDownload.relative, replayOffer.liveMatch, replayOffer.startAt );
 		ReplayDownload_End( "Replay is already available", 2 );
 	}
@@ -477,15 +480,17 @@ void CL_ReplayDownloadFrame( void ) {
 		 cl.serverTime >= arenaOffers.expires || (arenaOffers.next && !CL_MatchIntermission())) )
 		arenaOffers.ticket[0] = '\0';
 	if ( arenaOffers.ticket[0] && !replayOffer.match && replayDownload.phase == RDL_IDLE && CL_MatchIntermission() ) {
-		if ( !Cvar_VariableIntegerValue( "cg_ovaArenaHighlights" ) ||
-			 !Cvar_VariableIntegerValue( "cl_ovaArenaReplaySupported" ) ) {
+		if ( arenaOffers.podium ? !liveHighlights->integer :
+			(!Cvar_VariableIntegerValue( "cg_ovaArenaHighlights" ) ||
+			 !Cvar_VariableIntegerValue( "cl_ovaArenaReplaySupported" )) ) {
 			arenaOffers.ticket[0] = '\0';
 		} else {
 			ReplayDownload_FromTicket( arenaOffers.ticket, qfalse, qtrue );
 			if ( replayOffer.match ) {
 				replayOffer.arena = ++arenaOffers.next;
+				replayOffer.podium = arenaOffers.podium;
 				replayOffer.liveMatch = arenaOffers.match;
-				replayOffer.startAt = arenaOffers.expires - cl.serverTime <= 3250 ?
+				replayOffer.startAt = arenaOffers.podium || arenaOffers.expires - cl.serverTime <= 3250 ?
 					arenaOffers.expires : cl.serverTime + 3250;
 				if ( arenaOffers.next >= arenaOffers.count ) arenaOffers.ticket[0] = '\0';
 			}
@@ -569,7 +574,7 @@ void CL_ReplayDownloadFrame( void ) {
 		return;
 	}
 	Cvar_SetIntegerValue( "cl_replayInstallSerial", (replayDownload.installed->integer + 1) & 0xffff );
-	if ( replayOffer.liveMatch && !replayOffer.arena && !replayOffer.round )
+	if ( replayOffer.liveMatch && !replayOffer.arena && !replayOffer.round && !replayOffer.podium )
 		CL_LiveReplayStart( replayDownload.relative, replayOffer.liveMatch, replayOffer.startAt );
 	ReplayDownload_End( "Replay downloaded and verified", 2 );
 }
@@ -720,18 +725,24 @@ void CL_LiveArenaOffer( void ) {
 	const int serial = ReplayDownload_MatchId( Cmd_Argv(1) );
 	const int match = ReplayDownload_MatchId( Cmd_Argv(2) );
 	const int count = ReplayDownload_MatchId( Cmd_Argv(3) );
-	if ( Cmd_Argc() != 4 || !replayOffer.highlight || replayOffer.arena || serial != replayOffer.match ||
+	const qboolean podium = Cmd_Argc() == 5 && !strcmp( Cmd_Argv(4), "top3" );
+	if ( (!podium && Cmd_Argc() != 4) || !replayOffer.highlight || replayOffer.arena || serial != replayOffer.match ||
 		 match != replayOffer.liveMatch || match < 1 || count < 0 || count > OVA_HIGHLIGHT_BOARD_COUNT ||
-		 !Cvar_VariableIntegerValue( "cg_ovaArenaHighlights" ) ||
-		 !Cvar_VariableIntegerValue( "cl_ovaArenaReplaySupported" ) ) return;
-	CL_LiveArenaQueue( match, count, replayOffer.startAt );
+		 (podium ? count >= OVA_PODIUM_SIZE || !liveHighlights->integer :
+		 (!Cvar_VariableIntegerValue( "cg_ovaArenaHighlights" ) ||
+		  !Cvar_VariableIntegerValue( "cl_ovaArenaReplaySupported" ))) ) return;
+	memset( &arenaOffers, 0, sizeof(arenaOffers) );
+	arenaOffers.podium = replayOffer.podium = podium;
+	if ( podium ) CL_PodiumQueue( match, count + 1, replayOffer.startAt );
+	else CL_LiveArenaQueue( match, count, replayOffer.startAt );
 	if ( !count ) return;
 	Q_strncpyz( arenaOffers.ticket, savedTicket->string, sizeof(arenaOffers.ticket) );
 	arenaOffers.match = match;
 	arenaOffers.count = count;
 	arenaOffers.next = 0;
 	arenaOffers.serverId = cl.serverId;
-	arenaOffers.expires = replayOffer.startAt > 2147483647 - 11500 ? 2147483647 : replayOffer.startAt + 11500;
+	arenaOffers.expires = podium ? (int)MIN( INT_MAX, (int64_t)replayOffer.startAt + OVA_PODIUM_GRACE_MS ) :
+		(replayOffer.startAt > 2147483647 - 11500 ? 2147483647 : replayOffer.startAt + 11500);
 }
 
 static void ReplayDownload_FromTicket(const char *record,qboolean manual,qboolean highlight) {

@@ -746,7 +746,12 @@ static usercmd_t CL_CreateCmd( void ) {
 	if ( fabsf( cl.viewangles[YAW] ) >= 360.0f )
 		cl.viewangles[YAW] = fmodf( cl.viewangles[YAW], 360.0f );
 
-	CL_FinishMove( &cmd, tauntPressed );
+	if ( CL_HighlightDialog() ) {
+		VectorCopy( oldAngles, cl.viewangles );
+		cmd.forwardmove = cmd.rightmove = cmd.upmove = 0;
+		cmd.buttons &= BUTTON_TALK;
+	}
+	CL_FinishMove( &cmd, tauntPressed && !CL_HighlightDialog() );
 
 	// draw debug graphs of turning for mouse testing
 	if ( cl_debugMove->integer ) {

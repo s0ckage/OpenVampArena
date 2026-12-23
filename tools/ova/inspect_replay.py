@@ -69,6 +69,9 @@ def read_highlight(value, *, allow_round_end=False):
     result = dict(kind=kind, attacker=attacker, victim=victim, start=start, impact=impact, end=end, score=score)
     if allow_round_end and kind == 18 and attacker == victim and score == 0 and not metric:
         return result
+    if (kind == 19 and 0 <= victim < MAX_PLAYERS and attacker != victim and 1 <= score < 100
+            and len(metric) == 2 and metric[0] == 1 and 1 <= metric[1] <= 11):
+        return dict(result, metric=1, finish_mod=metric[1])
     if kind not in range(1, 18) or not 0 <= victim < MAX_PLAYERS or attacker == victim or not 100 <= score <= 300:
         raise ReplayError("Highlight metadata outside supported bounds")
     if kind >= 11:

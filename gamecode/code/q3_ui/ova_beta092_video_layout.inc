@@ -215,7 +215,7 @@ static void OVA_VideoCatalogFooter(void) {
         HELP(processPriority,"Choose the game's OS scheduling priority.","com_priority",NULL),
         HELP(lowLatency,"Auto selects Reflex, Anti-Lag 2 or native pacing.","r_lowLatency",NULL),
         HELP(arenaHighlights,"Play match highlights on arena screens.","cg_ovaArenaHighlights","0 or 1"),
-        HELP(arenaDisplays,"Choose what arena screens show.","cg_ovaArenaDisplays",NULL),
+        HELP(arenaDisplays,"Live screens show scores. Shoot a screen to change its page for yourself.","cg_ovaArenaDisplays",NULL),
         HELP(trail,"Choose the trail for rockets and grenades.","cg_ovaMissileTrail","0 to 3"),
         HELP(greyscale,"Remove color from the map or the entire view.","r_greyscale / r_mapGreyScale","0 to 1 each")
 #undef HELP

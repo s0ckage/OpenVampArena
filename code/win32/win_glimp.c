@@ -67,6 +67,7 @@ typedef enum {
 
 static DEVMODE dm_desktop;
 static DEVMODE dm_current;
+static qboolean displayModeChanged;
 
 static rserr_t	GLW_SetMode( int mode, const char *modeFS, int colorbits,
 							 qboolean cdsFullscreen, qboolean vulkan );
@@ -831,13 +832,22 @@ static void PrintCDSError( int value )
 
 static void ResetDisplaySettings( qboolean verbose )
 {
+	LONG result;
+
+	if ( !displayModeChanged )
+		return;
+
 	if ( verbose )
 		Com_Printf( "...restoring display settings\n" );
 
 	if ( glw_state.displayName[0] )
-		ChangeDisplaySettingsEx( glw_state.displayName, NULL, NULL, 0, NULL );
+		result = ChangeDisplaySettingsEx( glw_state.displayName, NULL, NULL, 0, NULL );
 	else
-		ChangeDisplaySettings( NULL, 0 );
+		result = ChangeDisplaySettings( NULL, 0 );
+	if ( result == DISP_CHANGE_SUCCESSFUL )
+		displayModeChanged = qfalse;
+	else
+		PrintCDSError( result );
 }
 
 
@@ -859,18 +869,14 @@ static LONG ApplyDisplaySettings( DEVMODE *dm )
 	if ( !bResult )
 		return DISP_CHANGE_FAILED;
 
-#ifdef FAST_MODE_SWITCH
-	// Check if current resolution is the same as we want to set
-	if ( curr.dmDisplayFrequency &&
-		curr.dmPelsWidth == dm->dmPelsWidth &&
-		curr.dmPelsHeight == dm->dmPelsHeight &&
-		(curr.dmBitsPerPel == dm->dmBitsPerPel || dm->dmBitsPerPel == 0 ) &&
-		(curr.dmDisplayFrequency == dm->dmDisplayFrequency || dm->dmDisplayFrequency ==0)) 
+	// A fullscreen window at desktop timing needs no mode switch on focus changes.
+	if ( curr.dmPelsWidth == dm->dmPelsWidth && curr.dmPelsHeight == dm->dmPelsHeight &&
+		( curr.dmBitsPerPel == dm->dmBitsPerPel || dm->dmBitsPerPel == 0 ) &&
+		( curr.dmDisplayFrequency == dm->dmDisplayFrequency || dm->dmDisplayFrequency == 0 ) )
 	{
 		memcpy( &dm_current, &curr, sizeof( dm_current ) );
-		return DISP_CHANGE_SUCCESSFUL; // simulate success
+		return DISP_CHANGE_SUCCESSFUL;
 	}
-#endif
 
 	// Uninitialized?
 	if ( dm->dmDisplayFrequency == 0 && dm->dmPelsWidth == 0 && 
@@ -886,8 +892,11 @@ static LONG ApplyDisplaySettings( DEVMODE *dm )
 	else
 		lResult = ChangeDisplaySettings( dm, 0 );
 
-	if ( lResult == DISP_CHANGE_SUCCESSFUL )
-		memcpy( &dm_current, dm, sizeof( dm_current ) );
+	if ( lResult == DISP_CHANGE_SUCCESSFUL ) {
+		displayModeChanged = qtrue;
+		if ( dm != &dm_current )
+			memcpy( &dm_current, dm, sizeof( dm_current ) );
+	}
 
 	return lResult;
 }
@@ -1075,19 +1084,7 @@ static rserr_t GLW_SetMode( int mode, const char *modeFS, int colorbits, qboolea
 			dm.dmDisplayFrequency = Cvar_VariableIntegerValue( "r_displayRefresh" );
 			dm.dmFields |= DM_DISPLAYFREQUENCY;
 		}
-		else // try to set at least desktop refresh rate?
-		if ( (dm_desktop.dmDisplayFrequency 
-				&& dm.dmPelsWidth <= dm_desktop.dmPelsWidth 
-				&& dm.dmPelsHeight <= dm_desktop.dmPelsWidth) 
-				|| (dm_current.dmDisplayFrequency 
-				&& dm.dmPelsWidth <= dm_current.dmPelsWidth 
-				&& dm.dmPelsHeight <= dm_current.dmPelsWidth)) {
-			//dm.dmDisplayFrequency = dm_desktop.dmDisplayFrequency;
-			//dm.dmFields |= DM_DISPLAYFREQUENCY;
-			//Com_Printf("...using display refresh rate: %iHz\n", 
-			//	dm_desktop.dmDisplayFrequency );
-		}
-		
+
 		// try to change color depth if possible
 		if ( colorbits != 0 )
 		{
@@ -1136,66 +1133,15 @@ static rserr_t GLW_SetMode( int mode, const char *modeFS, int colorbits, qboolea
 			}
 			else
 			{
-				//
-				// the exact mode failed, so scan EnumDisplaySettings for the next largest mode
-				//
-				DEVMODE		devmode;
-				int			modeNum;
-
+				// Do not select an arbitrary larger mode or refresh on failure.
 				Com_Printf( "failed, " );
-				
 				PrintCDSError( cdsRet );
-			
-				Com_Printf( "...trying next higher resolution:" );
-				
-				// we could do a better matching job here...
-				for ( modeNum = 0 ; ; modeNum++ ) {
-					BOOL bResult;
-
-					Com_Memset( &devmode, 0, sizeof( devmode ) );
-					devmode.dmSize = sizeof( DEVMODE );
-
-					if ( glw_state.displayName[0] )
-						bResult = EnumDisplaySettings( glw_state.displayName, modeNum, &devmode );
-					else
-						bResult = EnumDisplaySettings( NULL, modeNum, &devmode );
-
-					if ( !bResult ) {
-						modeNum = -1;
-						break;
-					}
-					if ( devmode.dmPelsWidth >= config->vidWidth 
-						&& devmode.dmPelsHeight >= config->vidHeight
-						&& devmode.dmBitsPerPel >= 15 ) {
-						break;
-					}
-				}
-
-				if ( modeNum != -1 && ( cdsRet = ApplyDisplaySettings( &devmode ) ) == DISP_CHANGE_SUCCESSFUL )
-				{
-					Com_Printf( " ok\n" );
-					if ( !GLW_CreateWindow( config->vidWidth, config->vidHeight, colorbits, qtrue, vulkan) )
-					{
-						ResetDisplaySettings( qtrue );
-						glw_state.cdsFullscreen = qfalse;
-						return RSERR_INVALID_MODE;
-					}
-				}
-				else
-				{
-					Com_Printf( " failed, " );
-					
-					PrintCDSError( cdsRet );
-					
-					ResetDisplaySettings( qtrue );
-					glw_state.cdsFullscreen = qfalse;
-					glw_state.config->isFullscreen = qfalse;
-					if ( !GLW_CreateWindow( config->vidWidth, config->vidHeight, colorbits, qfalse, vulkan ) )
-					{
-						return RSERR_INVALID_MODE;
-					}
-					return RSERR_INVALID_FULLSCREEN;
-				}
+				ResetDisplaySettings( qtrue );
+				glw_state.cdsFullscreen = qfalse;
+				glw_state.config->isFullscreen = qfalse;
+				if ( !GLW_CreateWindow( config->vidWidth, config->vidHeight, colorbits, qfalse, vulkan ) )
+					return RSERR_INVALID_MODE;
+				return RSERR_INVALID_FULLSCREEN;
 			}
 		}
 	}

@@ -37,7 +37,7 @@ def main():
         'source_hashes': {str(p.relative_to(source)): digest(p) for p in sorted(
             (gamecode/'code').rglob('*')) if p.suffix in ('.c', '.h', '.inc')},
         'fixture_sha256': digest(fixture), 'runs': []}
-    for fixture_name in ('edge_input_fixture.c', 'edge_contact_fixture.c'):
+    for fixture_name in ('edge_input_fixture.c', 'edge_contact_fixture.c', 'edge_terrain_fixture.c'):
         fixture = Path(__file__).with_name(fixture_name)
         outputs = []
         for vm in ('QAGAME', 'CGAME'):

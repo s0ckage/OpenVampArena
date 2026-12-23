@@ -1115,23 +1115,32 @@ static void CG_AddSpriteExplosion( localEntity_t *le ) {
 
 	re.reType = RT_SPRITE;
 	re.radius = (42 * ( 1.0 - c ) + 30) * (le->radius > 0.0f ? le->radius : 1.0f);
+    if(le->leFlags&LEF_OVA_OPACITY_EXPLOSION)re.radius*=cg_effectScale[OVA_OPACITY_EXPLOSION];
     CG_FitBlast(&le->blast, cg.refdef.viewaxis[0], &re);
 
 	trap_R_AddRefEntityToScene( &re );
 
-	// add the dlight
-	if ( le->light ) {
-		float		light;
+	// A shrinking full-bright point outlives the hot core of the fireball.
+	// Fade radiance at a stable radius, independent of the billboard angle.
+	if ( le->light && (le->leFlags & LEF_OVA_OPACITY_EXPLOSION) ) {
+		float energy = Com_Clamp(0.0f, 1.0f, (c - 0.25f) / 0.65f);
+		float gain = Com_Clamp(0.0f, 1.0f, cg_weaponLight.integer * 0.01f);
+		vec3_t center;
 
-		light = (float)( cg.time - le->startTime ) / ( le->endTime - le->startTime );
-		if ( light < 0.5 ) {
-			light = 1.0;
-		} else {
-			light = 1.0 - ( light - 0.5 ) * 2;
+		gain *= energy * energy * (3.0f - 2.0f * energy) * cg_effectOpacity[OVA_OPACITY_EXPLOSION];
+		if ( gain <= 0.0f )
+			return;
+		VectorCopy(le->refEntity.origin, center);
+		if ( le->blast.count ) {
+			float lift = Com_Clamp(0.0f, 16.0f, le->blast.maxRadius - le->blast.clearance[0]);
+			VectorMA(center, lift, le->blast.normal[0], center);
 		}
-		light = le->light * light;
-        if(le->leFlags&LEF_OVA_OPACITY_EXPLOSION)light*=cg_effectOpacity[OVA_OPACITY_EXPLOSION];
-		trap_R_AddLightToScene(le->refEntity.origin, light, le->lightColor[0], le->lightColor[1], le->lightColor[2] );
+		trap_R_AddLightToScene(center, le->light, gain * le->lightColor[0],
+			gain * le->lightColor[1], gain * le->lightColor[2]);
+	} else if ( le->light ) {
+		float radius = le->light * Com_Clamp(0.0f, 1.0f, 2.0f * c);
+		trap_R_AddLightToScene(le->refEntity.origin, radius, le->lightColor[0],
+			le->lightColor[1], le->lightColor[2]);
 	}
 }
 

@@ -1393,7 +1393,15 @@ static void vk_create_render_passes( void )
 	VK_CHECK( qvkCreateRenderPass( device, &desc, NULL, &vk.render_pass.gamma ) );
 	SET_OBJECT_NAME( vk.render_pass.gamma, "render pass - gamma", VK_DEBUG_REPORT_OBJECT_TYPE_RENDER_PASS_EXT );
 
-	// screenmap
+    /* Board UVs are unrelated to output pixels. A tile-local dependency can
+     * sample an unfinished tile, or overwrite a tile still in use by a board
+     * in the previous frame. Include the reused offscreen depth attachment. */
+    deps[0].dependencyFlags = deps[1].dependencyFlags = 0;
+    deps[0].srcStageMask |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+        VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    deps[0].srcAccessMask |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    deps[0].dstStageMask |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    deps[0].dstAccessMask |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
 	desc.dependencyCount = 2;
 	desc.pDependencies = &deps[0];
 
@@ -9414,7 +9422,9 @@ static void vk_begin_render_pass( VkRenderPass renderPass, VkFramebuffer frameBu
 #ifndef USE_REVERSED_DEPTH
 		clear_values[1].depthStencil.depth = 1.0;
 #endif
-		render_pass_begin_info.clearValueCount = vk.msaaActive ? 3 : 2;
+        const qboolean multisampled = renderPass == vk.render_pass.screenmap
+            ? vk.screenMapSamples > VK_SAMPLE_COUNT_1_BIT : vk.msaaActive;
+        render_pass_begin_info.clearValueCount = multisampled ? 3 : 2;
 		if ( renderPass == vk.render_pass.main && vk.sceneEffects.materialEnabled )
 			render_pass_begin_info.clearValueCount = vk.depthResolveMode ? 5 : 3;
 		render_pass_begin_info.pClearValues = clear_values;

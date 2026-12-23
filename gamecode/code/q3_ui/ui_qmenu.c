@@ -1888,3 +1888,89 @@ void Menu_Cache( void )
 }
 #include "ova_rx09212_menu_scroll.inc"
 	
+
+/* Per-row defaults use the same plate, placement and Delete shortcut as
+ * Display/Graphics. Cache defaults on menu creation, never on every frame. */
+#define OVA_ROW_RESET_X 343
+#define OVA_ROW_RESET_W 51
+
+void UI_OVARowDefault(menucommon_s *item,float value) {
+    if(item->type==MTYPE_SLIDER) {
+        menuslider_s *s=(menuslider_s *)item;
+        value=Com_Clamp(s->minvalue,s->maxvalue,value);
+    } else if(item->type==MTYPE_RADIOBUTTON) value=value!=0;
+    else if(item->type==MTYPE_SPINCONTROL) {
+        menulist_s *list=(menulist_s *)item;
+        if(value<0 || value>=list->numitems)return;
+    } else return;
+    item->resetValue=value;
+    item->resetKnown=qtrue;
+}
+
+void UI_OVAReadDefaults(menuframework_s *menu,const ovaSettingHelp_t *help,int count,float sliderScale) {
+    char value[128];
+    int i,j;
+    trap_Cvar_VariableStringBuffer("//trap_GetValue",value,sizeof(value));
+    if(atoi(value)!=700)return;
+    for(i=0;i<menu->nitems;i++) {
+        menucommon_s *item=menu->items[i];
+        if(!item || !item->callback || (item->type!=MTYPE_SLIDER &&
+           item->type!=MTYPE_SPINCONTROL && item->type!=MTYPE_RADIOBUTTON))continue;
+        for(j=0;j<count;j++)if(help[j].id==item->id && help[j].cvar) {
+            const char *name=help[j].cvar;
+            float v;
+            if(!trap_OVA_GetEngineValue(value,sizeof(value),va("ova.cvar.default.%s",name)))break;
+            v=atof(value);
+            if(!Q_stricmp(name,"m_pitch"))v=v<0;
+            else if(!Q_stricmp(name,"cl_allowDownload"))v=atoi(value)&1;
+            else if(!Q_stricmp(name,"cg_damagePlums"))v=value[0] && strcmp(value,"0");
+            else if(!Q_stricmp(name,"s_alDevice"))v=0;
+            else if(item->type==MTYPE_SLIDER)v*=sliderScale;
+            UI_OVARowDefault(item,v);
+            break;
+        }
+    }
+}
+
+static qboolean OVA_RowResetVisible(menucommon_s *item) {
+    float current;
+    if(!item || !item->resetKnown || (item->flags&(QMF_HIDDEN|QMF_INACTIVE|QMF_GRAYED)) ||
+       !UI_OVAScrollVisible(item))return qfalse;
+    if(item->type==MTYPE_SLIDER)current=((menuslider_s *)item)->curvalue;
+    else if(item->type==MTYPE_RADIOBUTTON)current=((menuradiobutton_s *)item)->curvalue;
+    else if(item->type==MTYPE_SPINCONTROL)current=((menulist_s *)item)->curvalue;
+    else return qfalse;
+    return fabs(current-item->resetValue)>.005f;
+}
+
+static qboolean OVA_RowResetHover(menucommon_s *item) {
+    return uis.cursorx>=OVA_ROW_RESET_X && uis.cursorx<OVA_ROW_RESET_X+OVA_ROW_RESET_W &&
+        uis.cursory>=item->top && uis.cursory<item->bottom;
+}
+
+qboolean UI_OVAResetKey(menuframework_s *menu,int key) {
+    int i;
+    if(key!=K_DEL && key!=K_MOUSE1)return qfalse;
+    for(i=0;i<menu->nitems;i++) {
+        menucommon_s *item=menu->items[i];
+        if(!OVA_RowResetVisible(item) || (key==K_DEL ? i!=menu->cursor : !OVA_RowResetHover(item)))continue;
+        if(item->type==MTYPE_SLIDER)((menuslider_s *)item)->curvalue=item->resetValue;
+        else if(item->type==MTYPE_RADIOBUTTON)((menuradiobutton_s *)item)->curvalue=(int)item->resetValue;
+        else ((menulist_s *)item)->curvalue=(int)item->resetValue;
+        if(item->callback)item->callback(item,QM_ACTIVATED);
+        return qtrue;
+    }
+    return qfalse;
+}
+
+void UI_OVADrawResets(menuframework_s *menu) {
+    const vec4_t idle={.105f,.11f,.135f,1}, focus={.36f,.043f,.10f,1};
+    int i;
+    for(i=0;i<menu->nitems;i++) {
+        menucommon_s *item=menu->items[i];
+        if(!OVA_RowResetVisible(item))continue;
+        UI_OVADrawButtonPlate(OVA_ROW_RESET_X,item->top+1,OVA_ROW_RESET_W,OVA_UI_ROW_HEIGHT-2,
+            OVA_RowResetHover(item)?focus:idle);
+        UI_DrawString(OVA_ROW_RESET_X+OVA_ROW_RESET_W/2,item->y,"RESET",UI_CENTER|UI_SMALLFONT,color_white);
+    }
+}

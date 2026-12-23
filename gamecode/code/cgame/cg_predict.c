@@ -1099,7 +1099,8 @@ void CG_PredictPlayerState( void ) {
         cg_pmove.ovaClanArenaLanding = BG_UsesArenaLanding(cgs.gametype, cgs.ovaQlPhysics);
         OVA_MoveApply(&cg_pmove,&cgs.ovaMovement);
         cg_pmove.ovaCurveBoost=OVA_UseVampMovementBoost(cgs.gametype,&cgs.ovaMovement);
-    cg_pmove.ovaRaceDownhill = cgs.gametype==GT_RACE && !cgs.ovaMovement.official;
+        cg_pmove.ovaArenaSteps = cgs.gametype==GT_ELIMINATION && cgs.ovaMovement.official;
+        cg_pmove.ovaRaceDownhill = cgs.gametype==GT_RACE && !cgs.ovaMovement.official;
 
 //unlagged - optimized prediction
 	// Like the comments described above, a player's state is entirely

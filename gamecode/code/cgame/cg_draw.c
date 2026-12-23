@@ -6296,6 +6296,22 @@ static void CG_DrawCrosshair(void) {
     vec4_t color;
     int slot;
     if(!CG_HudEditorActive() && (cg.renderingThirdPerson || cg.snap->ps.persistant[PERS_TEAM]==TEAM_SPECTATOR))return;
+    if (cg.filmStyle && (cg.filmStyle & 12)) {
+        static const int colors[8]={7,1,2,4,3,6,5,0};
+        int bits=cg.filmStyle,shape=(bits>>4)&3,scale=1+((bits>>6)&3);
+        int rgb=colors[(bits>>8)&7];
+        if ((bits & 12)!=4) return;
+        memset(v,0,sizeof(v));
+        v[A_Draw]=1; v[A_Scale]=1;
+        v[A_Length]=shape ? 3*scale : 0; v[A_Thickness]=scale;
+        v[A_Gap]=shape==1 ? scale+2 : 0;
+        v[A_Dot]=!shape; v[A_DotSize]=2*scale;
+        v[A_Outline]=(bits>>11)&1; v[A_OutlineThickness]=1;
+        v[A_InnerAlpha]=v[A_DotAlpha]=v[A_OutlineAlpha]=.5f+.25f*((bits>>12)&3);
+        color[0]=rgb&1; color[1]=(rgb>>1)&1; color[2]=(rgb>>2)&1; color[3]=1;
+        Aim_Draw(v,0,cg.refdef.x+.5f*cg.refdef.width,cg.refdef.y+.5f*cg.refdef.height,1,color);
+        return;
+    }
     slot=Aim_Weapon(CG_HudEditorActive()?CG_HudAimWeapon():cg.predictedPlayerState.weapon,v);
     if(!slot){
         v[A_Draw]=Aim_Limit(A_Draw,cg_drawCrosshair.value);
@@ -7813,10 +7829,13 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 
 	// draw 3D view
 	trap_R_RenderScene( &cg.refdef );
-	if ( !cg.hyperspace ) CG_DrawDamagePlums();
+	if ( !cg.hyperspace && !cg.replayHideHUD ) CG_DrawDamagePlums();
 
 	// draw status bar and other floating elements
-	if ( cg.replayHideHUD ) return;
+	if ( cg.replayHideHUD ) {
+		if ( cg.filmStyle ) CG_DrawCrosshair();
+		return;
+	}
 	CG_Draw2D(stereoView);
     if(!cg.levelShot && cg_draw2D.integer && !OVA_EndShotPending() && !CG_OVAPresentationActive()){OVA_DrawRoundMvp();}
     OVA_ClientRecordingFrame(stereoView);

@@ -30,7 +30,8 @@ enum {
 	OVA_HIGHLIGHT_MIDAIR_COMBO,
 	OVA_HIGHLIGHT_MULTIKILL,
 	OVA_HIGHLIGHT_CLUTCH,
-	OVA_HIGHLIGHT_ROUND_END
+	OVA_HIGHLIGHT_ROUND_END,
+	OVA_HIGHLIGHT_FINISH
 };
 
 typedef struct {
@@ -108,11 +109,14 @@ static ID_INLINE qboolean OVA_HighlightParse( const char *body, size_t length, o
 		return qtrue;
 	}
 	if ( offset != length || args[0] < OVA_HIGHLIGHT_MIDAIR_ROCKET ||
-		args[0] > OVA_HIGHLIGHT_CLUTCH || args[1] >= MAX_CLIENTS ||
+		(args[0] > OVA_HIGHLIGHT_CLUTCH && args[0] != OVA_HIGHLIGHT_FINISH) || args[1] >= MAX_CLIENTS ||
 		args[2] >= MAX_CLIENTS || args[1] == args[2] || args[3] >= args[4] ||
 		args[4] >= args[5] || args[5] - args[3] > OVA_HIGHLIGHT_MAX_MSEC ||
-		args[6] < OVA_HIGHLIGHT_MIN_SCORE || args[6] > OVA_HIGHLIGHT_MAX_SCORE ||
-		(args[0] >= OVA_HIGHLIGHT_HIGH_SPEED ? i != 8 || !OVA_HighlightDirectMod( args[8] ) :
+		(args[0] == OVA_HIGHLIGHT_FINISH ?
+		 (args[6] < 1 || args[6] >= OVA_HIGHLIGHT_MIN_SCORE || args[7] != 1) :
+		 (args[6] < OVA_HIGHLIGHT_MIN_SCORE || args[6] > OVA_HIGHLIGHT_MAX_SCORE)) ||
+		(args[0] >= OVA_HIGHLIGHT_HIGH_SPEED ? i != 8 || (!OVA_HighlightDirectMod( args[8] ) &&
+		 !(args[0] == OVA_HIGHLIGHT_FINISH && args[8] >= 1 && args[8] <= 11)) :
 		 i > 7 && (args[0] != OVA_HIGHLIGHT_DOUBLE_ROCKET || args[8] != OVA_HIGHLIGHT_ROCKET_SPLASH_MOD)) ||
 		(args[0] >= OVA_HIGHLIGHT_SHOTGUN_GIB && i < 7) ||
 		(i >= 7 && !OVA_HighlightMetricValid( args[0], args[7] )) ) return qfalse;

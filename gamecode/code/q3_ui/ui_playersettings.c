@@ -336,6 +336,91 @@ static int OVA_PlayerChoiceDirection(menucommon_s *item) {
     if(UI_OVAAdjusterHit(item->right-12,y))return -1;
     return 0;
 }
+/* The roster is built by OVA_PlayerAdd for the currently mounted providers.
+ * Never rebuild it or probe the filesystem while drawing a tile. */
+static struct {
+    menuframework_s menu;
+    int group,cols,size,x,y,selection;
+    qhandle_t icons[OVA_PLAYER_ROWS];
+} portraits;
+
+static int OVA_PortraitAtCursor(void) {
+    int x=uis.cursorx-portraits.x,y=uis.cursory-portraits.y;
+    int col,row,id;
+    if(x<0 || y<0)return -1;
+    col=x/portraits.size;
+    row=y/(portraits.size+13);
+    id=row*portraits.cols+col;
+    return col<portraits.cols && id<ovaPlayers.count?id:-1;
+}
+
+static void OVA_DrawPortraits(void) {
+    static const char *titles[]={"MY MODEL","TEAM MODEL","ENEMY MODEL"};
+    vec4_t panel={.08f,.09f,.12f,1},tile={.16f,.18f,.21f,1},focus={.42f,.05f,.12f,1};
+    int i,size=portraits.size,hover=OVA_PortraitAtCursor();
+    UI_FillRect(8,12,624,456,panel);
+    UI_DrawString(320,21,titles[portraits.group],UI_CENTER|UI_SMALLFONT,color_white);
+    for(i=0;i<ovaPlayers.count;i++) {
+        int x=portraits.x+(i%portraits.cols)*size;
+        int y=portraits.y+(i/portraits.cols)*(size+13);
+        const char *name=ovaPlayers.model[i];
+        UI_FillRect(x+1,y+1,size-2,size+11,(i==portraits.selection||i==hover)?focus:tile);
+        if(portraits.icons[i])UI_DrawHandlePic(x+3,y+3,size-6,size-6,portraits.icons[i]);
+        if(!UI_OVADisplayString(x+size/2,y+size,name,color_white,10,size-4,1))
+            UI_OVADrawSizedLabel(x+2,y+size,name,size-4,10,color_white);
+    }
+}
+
+static sfxHandle_t OVA_PortraitKey(int key) {
+    int i=portraits.selection;
+    menulist_s *choice=&ovaPlayers.choice[portraits.group*2];
+    switch(key) {
+    case K_MOUSE2:case K_ESCAPE:UI_PopMenu();return menu_null_sound;
+    case K_LEFTARROW:i--;break;
+    case K_RIGHTARROW:i++;break;
+    case K_UPARROW:i-=portraits.cols;break;
+    case K_DOWNARROW:i+=portraits.cols;break;
+    case K_MOUSE1:case K_ENTER:case K_KP_ENTER:
+        if(key==K_MOUSE1)i=OVA_PortraitAtCursor();
+        UI_PopMenu();
+        if(i>=0 && i<ovaPlayers.count) {
+            choice->curvalue=i;
+            OVA_PlayerEvent(choice,QM_ACTIVATED);
+        }
+        return menu_null_sound;
+    default:return menu_null_sound;
+    }
+    portraits.selection=(i+ovaPlayers.count)%ovaPlayers.count;
+    return menu_move_sound;
+}
+
+static void OVA_ChoosePortrait(int group) {
+    int n=ovaPlayers.count,i,rows;
+    if(n<=0)return;
+    memset(&portraits,0,sizeof(portraits));
+    portraits.group=group;
+    portraits.selection=ovaPlayers.choice[2*group].curvalue;
+    for(i=1;i<=n;i++) {
+        int side=600/i,limit=405/((n+i-1)/i)-13;
+        if(side>limit)side=limit;
+        if(side>106)side=106;
+        if(side>portraits.size){portraits.size=side;portraits.cols=i;}
+    }
+    rows=(n+portraits.cols-1)/portraits.cols;
+    portraits.x=(640-portraits.cols*portraits.size)/2;
+    portraits.y=46+(405-rows*(portraits.size+13))/2;
+    for(i=0;i<n;i++) {
+        const char *model=ovaPlayers.model[i];
+        const char *folder=OVA_CharacterRoot(model),*name=OVA_CharacterStem(model);
+        portraits.icons[i]=trap_R_RegisterShaderNoMip(va("%s%s/icon_default",folder,name));
+        if(!portraits.icons[i])portraits.icons[i]=trap_R_RegisterShaderNoMip(va("%s%s/icon_blue",folder,name));
+    }
+    portraits.menu.fullscreen=qtrue;
+    portraits.menu.draw=OVA_DrawPortraits;
+    portraits.menu.key=OVA_PortraitKey;
+    UI_PushMenu(&portraits.menu);
+}
+
 static sfxHandle_t OVA_PlayerKey(int key) {
     menucommon_s *item;int group;
     for(group=0;group<3;group++)if(UI_OVAPreviewClick(OVA_UI_LEFT+5+OVA_UI_PLAYER_STEP*group,156,160,94,key))return menu_null_sound;
@@ -347,6 +432,9 @@ static sfxHandle_t OVA_PlayerKey(int key) {
             int y=item->y;float x=item->left+86;
             int direction=key==K_MOUSE2?-1:OVA_PlayerChoiceDirection(item);
             if(!(item->flags&QMF_HASMOUSEFOCUS))return menu_null_sound;
+            if(key==K_MOUSE1 && !direction && (item->id==0||item->id==2||item->id==4)) {
+                OVA_ChoosePortrait(item->id/2);return menu_move_sound;
+            }
             /* Only the swatch opens the mouse color editor; row/value cycles presets. */
             if(key==K_MOUSE1 && uis.cursorx>=x && uis.cursorx<x+13 && uis.cursory>=y && uis.cursory<y+13 && OVA_PlayerOpenColor(item->id))return menu_move_sound;
             if(!direction)direction=1;
@@ -354,6 +442,9 @@ static sfxHandle_t OVA_PlayerKey(int key) {
             choice->curvalue=(choice->curvalue+direction+choice->numitems)%choice->numitems;
             if(item->callback)item->callback(item,QM_ACTIVATED);
             return menu_move_sound;
+        }
+        if((key==K_ENTER || key==K_KP_ENTER) && (item->id==0||item->id==2||item->id==4)) {
+            OVA_ChoosePortrait(item->id/2);return menu_move_sound;
         }
         /* Keep a keyboard-accessible color editor without changing mouse semantics. */
         if((key==K_ENTER || key==K_KP_ENTER) && OVA_PlayerOpenColor(item->id))return menu_move_sound;

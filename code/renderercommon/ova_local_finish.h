@@ -99,7 +99,7 @@ static qboolean OVA_LocalFinish( const char *name, byte **pic, int *width, int *
 	else return qfalse;
     // The offline contact bake needs the final bevel geometry. Never
     // overwrite its packed AO with the flat albedo-only approximation.
-    if (oa && mode != 3) {
+    if (mode != 3 && (oa || !strstr(base,"gauntlet_stain_"))) {
         R_LoadPNG(name,pic,width,height);
         if (*pic) return qtrue;
     }

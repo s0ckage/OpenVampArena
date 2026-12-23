@@ -257,6 +257,8 @@ typedef struct
 	void (*callback)( void *self, int event );
 	void (*statusbar)( void *self );
 	void (*ownerdraw)( void *self );
+	float resetValue;
+	qboolean resetKnown;
 } menucommon_s;
 
 typedef struct {
@@ -820,6 +822,10 @@ typedef struct {
 	int id;
 	const char *description, *cvar, *range;
 } ovaSettingHelp_t;
+void UI_OVARowDefault(menucommon_s *item,float value);
+void UI_OVAReadDefaults(menuframework_s *menu,const ovaSettingHelp_t *help,int count,float sliderScale);
+qboolean UI_OVAResetKey(menuframework_s *menu,int key);
+void UI_OVADrawResets(menuframework_s *menu);
 void UI_OVADrawSettingHelp(const menucommon_s *item,const char *description,const char *cvar,const char *range);
 void UI_OVAMenuSettingHelp(menuframework_s *menu,const ovaSettingHelp_t *items,int count);
 float UI_OVAOptionArrowX(menucommon_s *item,int direction);

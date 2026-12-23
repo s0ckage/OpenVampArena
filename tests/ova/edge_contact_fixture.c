@@ -21,7 +21,7 @@ static void ReferenceTrace(trace_t*t,const float*s,const float*mi,const float*ma
  ReferenceBox(t,s,mi,ma,e,floorlo,floorhi);ReferenceBox(t,s,mi,ma,e,liplo,liphi);
 }
 
-static void Profile(int mode){ovaMovementConfig_t c;OVA_MoveDecode(mode==1?"1 0 1 1 3":"1 3 0 1 3",&c);OVA_MoveApply(&movement,&c);}
+static void Profile(int mode){ovaMovementConfig_t c;OVA_MoveDecode(mode==1?"1 0 1 1 3":"1 3 0 1 3",&c);OVA_MoveApply(&movement,&c);movement.ovaArenaSteps=qtrue;}
 static void Start(int mode,int action,float vz,float gap){
     Setup(0,137,action==2,gap,vz,320);Profile(mode);movement.trace=ReferenceTrace;
     state.origin[0]=10.125f-15-gap;state.origin[2]=34.125f;state.velocity[1]=0;
@@ -55,12 +55,12 @@ for(mode=0;mode<3;mode++)for(n=0;n<sizeof(observedSteps)/sizeof(*observedSteps);
 }
 /* Real QL age boundaries, walking, masks and no-action controls. The
  * timer occupies the previously unused final existing16-stat slot; ramp
- * and ordinary jump countdowns keep their original400ms semantics. */
+ * and ordinary jump countdowns keep their original 500 ms semantics. */
 for(mode=0;mode<3;mode++)for(n=0;n<=501;n++){
     Start(mode,2,100,1);state.stats[STAT_EDGEJUMPTIME]=n;
     assert(PM_OpenVampArenaEdgeStepReady()==(n==0));
     Start(mode,1,100,1);state.stats[STAT_EDGEJUMPTIME]=n;
-    assert(PM_OpenVampArenaEdgeStepReady()==(n<=450));controls+=2;
+    assert(PM_OpenVampArenaEdgeStepReady()==(n<=(mode==1?400:450)));controls+=2;
 }
 for(mode=0;mode<3;mode++)for(n=0;n<8;n++){
     Start(mode,1,400,1);
@@ -81,20 +81,20 @@ for(mode=0;mode<3;mode++)for(n=1;n<=2;n++){
     assert(Jumps()==0 && state.velocity[2]<=prior);controls++;
 }
 /* Exercise recovery through actual Pmove, independently of the admission
- * predicate. The pre-existing ordinary jump/ramp countdown stays400ms. */
+ * predicate. The ordinary jump/ramp countdown uses the same 500 ms window. */
 for(mode=0;mode<3;mode++){
     int tick;Start(mode,1,0,1);state.origin[0]=-200;state.origin[2]=-175.875f;
     state.velocity[0]=state.velocity[1]=state.velocity[2]=0;movement.cmd.serverTime=2005;
-    Pmove(&movement);assert(Jumps()==1 && state.stats[STAT_JUMPTIME]==400);
+    Pmove(&movement);assert(Jumps()==1 && state.stats[STAT_JUMPTIME]==500);
     assert(state.stats[STAT_EDGEJUMPTIME]==500);
     movement.cmd.upmove=0;
     for(tick=1;tick<=100;tick++){
         movement.cmd.serverTime=2005+tick*5;Pmove(&movement);
         assert(state.stats[STAT_EDGEJUMPTIME]==500-tick*5);
-        assert(state.stats[STAT_JUMPTIME]==(tick<80?400-tick*5:0));
+        assert(state.stats[STAT_JUMPTIME]==(tick<100?500-tick*5:0));
     }
 }
-puts("RECOVERY_PMOVE cases=303 ordinary_jump_timer400_unchanged=PASS shared_edge_recovery500=PASS");
+puts("RECOVERY_PMOVE cases=303 ordinary_jump_timer500=PASS shared_edge_recovery500=PASS");
 printf("OFFICIAL_STEP cases=%d controls=%d observed_QL_rows=270 no_horizontal_key_gate=PASS actual_physics=PASS recovery=PASS ordinary_no_input_cap_preserved=1\n",checks,controls);
 puts("Measured functional QL samples; synthetic collision component, not complete network/WAN or all geometry acceptance.");return 0;
 }

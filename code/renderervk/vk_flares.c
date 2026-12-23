@@ -131,6 +131,9 @@ This is called at surface tesselation time
 ==================
 */
 void RB_AddFlare( void *surface, int fogNum, vec3_t point, vec3_t color, vec3_t normal ) {
+    /* Do not evict the player's visibility history with replay lights. */
+    if (vk.renderingArenaReplay) return;
+
 	int				i;
 	flare_t			*f;
 	vec3_t			local;

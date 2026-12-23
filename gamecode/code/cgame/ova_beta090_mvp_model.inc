@@ -39,6 +39,24 @@ static void OVA_MvpTauntTorso(refEntity_t *torso,const clientInfo_t *ci,int anim
         &torso->oldframe,&torso->frame,&torso->backlerp);
 }
 
+/* Integrated torsos live in the lower mesh. A recorded gesture can end
+ * before its last authored sample (4 s recording, up to 4.9 s animation).
+ * Ease the sampled phase back to the neutral endpoint at both cuts. */
+static int OVA_MvpIntegratedPhase(const ovaMvpAnimations_t *ids,int elapsed,int anim,int phase,int duration) {
+    int first=elapsed/OVA_MVP_POSE_STEP, last=first+1;
+    float ramp;
+    while(first>0 && OVA_MvpTauntId(ids,first-1)==anim) --first;
+    while(last<OVA_MVP_POSE_FRAMES && last*OVA_MVP_POSE_STEP<OVA_MVP_RECORD_MS &&
+          OVA_MvpTauntId(ids,last)==anim) ++last;
+    ramp=Com_Clamp(0,1,MIN(elapsed-first*OVA_MVP_POSE_STEP,last*OVA_MVP_POSE_STEP-elapsed)/250.0f);
+    /* Pick one endpoint per continuous gesture, even when the phase
+     * crosses the midpoint during the release interval. */
+    ramp=ramp*ramp*(3-2*ramp);
+    if (last*OVA_MVP_POSE_STEP-elapsed<250 &&
+        phase+last*OVA_MVP_POSE_STEP-elapsed>duration/2)
+        return duration-1-(int)((duration-1-phase)*ramp);
+    return (int)(phase*ramp);
+}
 static int OVA_MvpRecordedPose(refEntity_t *legs,refEntity_t *torso,refEntity_t *head,
     const clientInfo_t *ci,const ovaMvpPose_t *pose,const ovaMvpAnimations_t *ids,int elapsed,int weapon,int *renderTaunt,int *tauntPhase) {
     ovaMvpPoseFrame_t a,b;int sample,taunt;float fraction;
@@ -50,7 +68,9 @@ static int OVA_MvpRecordedPose(refEntity_t *legs,refEntity_t *torso,refEntity_t 
     taunt=OVA_MvpTauntId(ids,sample);
     if(taunt) {
         if(taunt==TORSO_OVA_OFFENSIVE && elapsed<OVA_MVP_RECORD_MS) {
-            const int phase=MIN(OVA_MvpTauntDuration(taunt)-1,a.torsoFrame*OVA_MVP_TAUNT_PHASE_STEP+elapsed%OVA_MVP_POSE_STEP);
+            int phase=MIN(OVA_MvpTauntDuration(taunt)-1,a.torsoFrame*OVA_MVP_TAUNT_PHASE_STEP+elapsed%OVA_MVP_POSE_STEP);
+            if(ci->ovaIntegratedTauntModel)
+                phase=OVA_MvpIntegratedPhase(ids,elapsed,taunt,phase,OVA_MvpTauntDuration(taunt));
             OVA_MvpTauntTorso(torso,ci,taunt,phase,weapon?weapon:a.weapon);
             *renderTaunt=taunt;*tauntPhase=phase;
         } else OVA_MvpAnimation(torso,&ci->animations[TORSO_STAND],elapsed);

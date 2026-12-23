@@ -1507,13 +1507,13 @@ static const void *RB_DrawSurfs( const void *data ) {
 	if ( reportMaterials && backEnd.materialMapsDrawn != tr.materialMapsActive ) {
 		tr.materialMapsActive = backEnd.materialMapsDrawn;
 		ri.Cvar_SetValue( "r_vkNormalMapActive", ( tr.materialMapsActive & VK_MATERIAL_NORMAL ) != 0 );
-		ri.Cvar_SetValue( "r_vkSpecularMapActive", ( tr.materialMapsActive & VK_MATERIAL_SPECULAR ) != 0 );
+		ri.Cvar_SetValue( "r_vkSpecularMapActive", ( tr.materialMapsActive & ( VK_MATERIAL_SPECULAR | VK_MODEL_MATERIAL_EXPLICIT_F0 ) ) != 0 );
 		ri.Cvar_SetValue( "r_vkPbrActive", ( tr.materialMapsActive & VK_MATERIAL_PBR ) != 0 );
 		ri.Cvar_SetValue( "r_vkMaterialAOActive", ( tr.materialMapsActive & ( VK_MATERIAL_AO | VK_MODEL_MATERIAL_EXPLICIT_AO ) ) != 0 );
 		ri.Cvar_SetValue( "r_vkWorldMaterialAOActive", ( tr.materialMapsActive & VK_WORLD_MATERIAL_AO ) != 0 );
-		ri.Cvar_SetValue( "r_vkWorldNormalMapActive", ( tr.materialMapsActive & VK_WORLD_MATERIAL_NORMAL ) != 0 );
+		ri.Cvar_SetValue( "r_vkWorldNormalMapActive", ( tr.materialMapsActive & ( VK_WORLD_MATERIAL_NORMAL | VK_WORLD_MATERIAL_BAKED_DIRECTION ) ) != 0 );
 		ri.Cvar_SetValue( "r_vkWorldPbrActive", ( tr.materialMapsActive & VK_WORLD_MATERIAL_PBR ) != 0 );
-		ri.Cvar_SetValue( "r_vkWorldSpecularMapActive", ( tr.materialMapsActive & VK_WORLD_MATERIAL_SPECULAR ) != 0 );
+		ri.Cvar_SetValue( "r_vkWorldSpecularMapActive", ( tr.materialMapsActive & ( VK_WORLD_MATERIAL_SPECULAR | VK_WORLD_MATERIAL_EXPLICIT_F0 ) ) != 0 );
 		ri.Cvar_SetValue( "r_vkWorldBakedDirectionActive", ( tr.materialMapsActive & VK_WORLD_MATERIAL_BAKED_DIRECTION ) != 0 );
 		ri.Cvar_SetValue( "r_vkWorldParallaxActive", ( tr.materialMapsActive & VK_WORLD_MATERIAL_PARALLAX ) != 0 );
 		ri.Cvar_SetValue( "r_vkWorldProbeActive", ( tr.materialMapsActive & VK_WORLD_MATERIAL_PROBE ) != 0 );
