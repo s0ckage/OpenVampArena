@@ -248,6 +248,16 @@ Set OVA_TEST_CLIENT to an unpacked test client and run python tests/ova/test_ali
 
 Compile and run tests/ova/boot_glow.c and run python tests/ova/test_cinema.py. Compare Ayumi and local QL Slash from the front, rear and side with black outlines and green player colours. Check the original skin, fullbright and both two-tone settings. Verify the boot silhouettes and additive glow in Vulkan, both OpenGL backends and the desktop preview. Confirm a missing effect texture leaves no solid panel under the boot. The fix ships in the renderer modules and desktop editor. Keep game packages and the network protocol unchanged.
 
+## Parallax depth checks
+
+Run tests/ova/test_cinema.py and tests/ova/test_relief.py. With isolated
+profiles on Vulkan and OpenGL 2 check r_baseParallax after selecting Normal
+(0.002), Cinema (0.003) and resetting the depth (0.002). Restart the renderer
+after each change. Load a pre-change OpenGL 2 Custom slot with a personal
+depth and distinct focal length and f-stop. Verify all three survive.
+Compare the same floor at an oblique angle and verify that normal mapping
+remains enabled. Include the updated desktop editor and cvars.json together.
+
 ## Legacy floor and sunlight checks
 
 Run python tests/ova/test_relief.py with a C compiler. Compare the metal walkway and stone floor of Campgrounds and the tiled room of Overkill from fixed viewpoints using the Vulkan Cinema profile. Check the shotgun and remaining weapons outdoors on Longest Yard with and without replacement models. Verify cold and warm loads and keep test data outside the release.
@@ -321,3 +331,13 @@ Build UI and cgame together with the current game module. Check Effects reset by
 ## 1.0.0 release pairing
 
 Compare the shipped UI byte for byte with vm/ui.qvm in ova11.pk3, including the standalone startup copy. Check the three module hashes, asset catalog and five generated Liz entries on both platforms. Install matching server and client content together. With test_highlight_podium.py exercise the overlapping middle candidate and two independent cuts. Test upgrading from 0.9.9.9 with a personal profile present.
+
+## 1.0.1 transition
+
+Publish the client with the existing -Update suffix and a short GitHub display
+label. The 1.0.0 launcher requires this suffix. Starting with 1.0.2 the OVA
+packager omits it. Check detection of both names and rejection of Dedicated
+archives before signing. Test Graphics Apply and Reset on Vulkan, GL2 and GL1
+with separate homes. Check the first restart after loading a map. Compare all
+five launcher columns with the native renderer tables and verify Pure joins
+with both providers after deploying the matched UI.

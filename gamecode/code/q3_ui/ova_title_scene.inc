@@ -34,6 +34,10 @@ static void IntroPrepare(void) {
         UI_PlayerInfo_SetModelForStyle(&introPlayer,"gargoyle/default",1,qfalse);
         keel=qfalse;
     }
+    /* Start interpolation in the actual standing pose. Frame zero on
+     * Keel belongs to a death animation. */
+    introPlayer.torso.oldFrame=introPlayer.torso.frame=introPlayer.animations[TORSO_STAND].firstFrame;
+    introPlayer.legs.oldFrame=introPlayer.legs.frame=introPlayer.animations[LEGS_RUN].firstFrame;
     introWeapon=keel?WP_SHOTGUN:WP_MACHINEGUN;
     /* A full run cycle has two foot contacts. Skip the off-screen lead-in. */
     {

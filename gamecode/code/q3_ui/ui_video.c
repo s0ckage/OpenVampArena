@@ -722,7 +722,7 @@ static void GraphicsOptions_ApplyChanges(void *unused,int notification) {
         }
     }
     if(displayTrial)trap_Cmd_ExecuteText(EXEC_APPEND,"ova_displayTrial apply\n");
-    else if(restart)trap_Cmd_ExecuteText(EXEC_APPEND,ovaDisplayPage?"vid_restart\nui_ova_display\n":"vid_restart\nui_ova_graphics\n");
+    else if(restart)trap_Cmd_ExecuteText(EXEC_APPEND,ovaDisplayPage?"vid_restart\nui_ova_display\n":"vid_restart ova_apply\nui_ova_graphics\n");
     else {
         GraphicsOptions_GetInitialVideo();
         ovaInitialBrightness=s_graphicsoptions.brightness.curvalue;

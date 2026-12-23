@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Check material continuity and the named Vulkan profile without game data."""
+import json
 import math
+import runpy
 from pathlib import Path
 import re
 import sys
@@ -33,11 +35,11 @@ class Cinema(unittest.TestCase):
                     rows[fields[0]] = fields[1:]
         self.assertEqual(rows["r_mapGreyScale"], ["", "", ""])
         for key, value in {
-            "r_depthOfFieldStrength": "32",
+            "r_depthOfFieldStrength": "30",
             "r_dofFocusDistance": "704",
             "r_dofTransitionDistance": "960",
             "r_vkScreenSpaceReflections": "1",
-            "r_screenSpaceReflectionStrength": "76",
+            "r_screenSpaceReflectionStrength": "55",
             "r_adaptiveSharpening": "1",
             "r_lodbias": "-3",
             "r_bloom": "1",
@@ -46,6 +48,37 @@ class Cinema(unittest.TestCase):
         }.items():
             with self.subTest(setting=key):
                 self.assertEqual(rows[key][-1], value)
+
+    def test_parallax_depth_and_reset(self):
+        engine = (ROOT / "code/qcommon/graphics_profile.inc").read_text()
+        self.assertIn('{ "r_baseParallax", GFX_VK|GFX_GL2, "0", "0.002", "0.003" }', engine)
+        launcher = ROOT / "tools/ova/launcher"
+        guide = json.loads((launcher / "cvars.json").read_bytes())
+        self.assertEqual(guide["r_baseParallax"][-1], "0.002")
+        editor = runpy.run_path(str(launcher / "desktop_editor.py"))
+        for code, backend in (("renderervk", "VK"), ("renderer2", "GL2")):
+            with self.subTest(backend=backend):
+                init = (ROOT / "code" / code / "tr_init.c").read_text()
+                self.assertIn('Cvar_Get( "r_baseParallax", "0.002"', init)
+                table, _, sig = editor["graphics_slot"](True, backend)
+                self.assertEqual(table["r_baseParallax"], ["0", "0", "0.002", "0.002", "0.003"])
+                if backend == "VK":
+                    self.assertEqual(sig, "2865382719")
+        self.assertNotIn("r_baseParallax", editor["graphics_slot"](True, "GL1")[0])
+
+    def test_legacy_gl2_slot_keeps_lens_and_depth(self):
+        editor = runpy.run_path(str(ROOT / "tools/ova/launcher/desktop_editor.py"))
+        cfg = editor["Config"]([])
+        cfg.values["r_baseparallax"] = "0.009"
+        cfg.values["ova_graphicspreset_customgl2"] = ",".join(
+            ["2431201740"] + [""] * 46 + ["61", "7"])
+        values = editor["graphics_values"](cfg, True, "GL2", "Custom")
+        self.assertEqual(values["r_baseParallax"], "0.009")
+        self.assertEqual(values["r_dofFocalLength"], "61")
+        self.assertEqual(values["r_dofFStop"], "7")
+        saved = editor["graphics_edits"](True, "GL2", values)
+        cfg.values = {k.lower():v for k, v in saved.items() if "customGL2" in k}
+        self.assertEqual(editor["graphics_values"](cfg, True, "GL2", "Custom"), values)
 
     def test_rocket_fin_normals(self):
         for side, points in ((1, [(1498,160,91), (1561,252,95), (1720,275,95)]),

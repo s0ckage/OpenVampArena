@@ -329,6 +329,7 @@ static void VoteMapMenu_TypeEvent( void* ptr, int event ) {
 UI_VoteMapMenu_Draw
 =================
 */
+static qboolean ovaVoteLoadedShot;
 static void UI_VoteMapMenu_Draw(void) {
     char text[160],path[MAX_QPATH+16];
     int next;
@@ -345,8 +346,9 @@ static void UI_VoteMapMenu_Draw(void) {
         Maplist_RequestNextPage(current_list);
         state = mappage_retries >= MAPPAGE_RETRY_LIMIT ? "SERVER MAP LIST UNAVAILABLE" : "LOADING SERVER MAPS";
     }
+    ovaVoteLoadedShot=qfalse;
     Menu_Draw(&s_votemenu_map.menu);OVA_VoteMapScrollDraw();
-    next=UI_MapPreviewNeighbor(s_votemenu_map.pagenum*MAX_MAPCOLS,MAX_MAPSPERPAGE,
+    next=ovaVoteLoadedShot ? -1 : UI_MapPreviewNeighbor(s_votemenu_map.pagenum*MAX_MAPCOLS,MAX_MAPSPERPAGE,
                                filtered_list.num_maps,&s_votemenu_map.previewStep);
     if(next>=0 && next<generatorStart) {
         Com_sprintf(path,sizeof(path),"levelshots/%s",filtered_list.mapname[next]);
@@ -412,7 +414,10 @@ static void VoteMapMenu_LevelshotDraw(void *self) {
                         (pic->generic.flags & QMF_HIGHLIGHT) != 0);
         return;
     }
-    if(!pic->shader)pic->shader=UI_MapPreview(pic->generic.name);
+    if(!pic->shader && !ovaVoteLoadedShot) {
+        pic->shader=UI_MapPreview(pic->generic.name);
+        ovaVoteLoadedShot=qtrue;
+    }
     if(pic->generic.flags&QMF_HIGHLIGHT){plate[0]=.298f;plate[1]=.0275f;plate[2]=.0824f;}
     if(Menu_ItemAtCursor(&s_votemenu_map.menu)==&s_votemenu_map.mapbuttons[pic->generic.id-ID_PICTURES]){plate[0]+=.08f;plate[1]+=.03f;plate[2]+=.04f;}
     UI_FillRect(pic->generic.x,pic->generic.y,pic->width,pic->height,plate);
@@ -450,7 +455,7 @@ void UI_VoteMapMenu_Update( void ) {
 		if(!s_votemenu_map.mappics[i].generic.name || Q_stricmp(picname[i]+11,mapname)){
             menubitmap_s *pic=&s_votemenu_map.mappics[i];
             Com_sprintf(picname[i],sizeof(picname[i]),"levelshots/%s",mapname);
-            pic->shader=top+i<generatorStart ? UI_MapPreview(picname[i]) : 0;
+            pic->shader=0;
         }
                 
 		s_votemenu_map.mappics[i].generic.flags &= ~((unsigned int)QMF_HIGHLIGHT);

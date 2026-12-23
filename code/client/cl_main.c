@@ -2051,7 +2051,7 @@ static void CL_Vid_Restart_f( void ) {
 		// fast path: keep window
 		CL_Vid_Restart( REF_KEEP_WINDOW );
 	} else {
-		if ( cls.lastVidRestart ) {
+		if ( cls.lastVidRestart && Q_stricmp( Cmd_Argv( 1 ), "ova_apply" ) ) {
 			if ( abs( cls.lastVidRestart - Sys_Milliseconds() ) < 500 ) {
 				// hack for OSP mod: do not allow vid restart right after cgame init
 				return;

@@ -27,16 +27,19 @@ qhandle_t UI_MapPreview(const char *path) {
     }
     for(i=0;i<OVA_SHOT_BUCKETS;i++) {
         if(!ovaShots[key].path[0])break;
-        if(!Q_stricmp(ovaShots[key].path,path))return ovaShots[key].shader;
+        if(!Q_stricmp(ovaShots[key].path,path)) {
+            if(ovaShots[key].shader)return ovaShots[key].shader;
+            break;
+        }
         key=(key+1)&(OVA_SHOT_BUCKETS-1);
     }
     Com_sprintf(compact,sizeof(compact),"levelshots/ova/%s",path+11);
     shot=trap_R_RegisterShaderNoMip(compact);
-    if(!shot)shot=trap_R_RegisterShaderNoMip(path);
     if(!shot) {
         Com_sprintf(compact,sizeof(compact),"levelshots/preview/%s",path+11);
         shot=trap_R_RegisterShaderNoMip(compact);
     }
+    if(!shot)shot=trap_R_RegisterShaderNoMip(path);
     if(!shot && !Q_stricmp(path+11,"bug67_slick"))shot=trap_R_RegisterShaderNoMip("levelshots/ova/bug67");
     Q_strncpyz(ovaShots[key].path,path,sizeof(ovaShots[key].path));
     ovaShots[key].shader=shot ? shot : ovaMapUnknown;
@@ -49,8 +52,13 @@ static void UI_MapPreviewPump(void) {
     char path[MAX_QPATH+16];
     trap_GetClientState(&state);
     if (ovaShotOnline!=(state.connState==CA_ACTIVE)) {
+
+        /* Positive handles survive within this VM. Retry misses after the
+         * server has mounted its packages, without breaking hash chains. */
+        int i;
         ovaShotOnline=state.connState==CA_ACTIVE;
-        memset(ovaShots,0,sizeof(ovaShots));
+        for(i=0;i<OVA_SHOT_BUCKETS;i++)
+            if(ovaShots[i].shader==ovaMapUnknown)ovaShots[i].shader=0;
         ovaShotTotal=ovaShotCursor=ovaShotNextCheck=0;
     }
     if(ovaShotCursor>=ovaShotTotal) {

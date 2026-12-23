@@ -292,6 +292,15 @@ The client remembers the previous valid CGAME weapon selection within the curren
 
 Ayumi's l_jet and Slash's l_skatel and l_skater are light effects on transparent quads. The three renderers share one MD3 override rule. Only the body colour pass may reuse a valid blended skin material for these surfaces. Hull, rim and other overlays skip them. The launcher adds their light after compositing the two solid silhouettes and retains the depth buffer. The launcher uses a fixed stretch phase for the jet preview.
 
+## Parallax depth
+
+Vulkan and OpenGL 2 register r_baseParallax at 0.002. The video menu reads
+this value for Reset. Normal and Visibility use 0.002, Cinema uses 0.003,
+and Balanced and Competitive disable displacement. The Vulkan slot order
+is unchanged. Older OpenGL 2 Custom slots omit depth before the lens settings.
+Read those slots using their original signature and retain the separately
+archived value. Keep both launcher tables and the offline guide in sync.
+
 ## Derived Vulkan relief on older maps
 
 The fallback generator filters luminance in two separable passes with periodic borders before measuring slopes. The normal and height use the same signal. Metal has a lower tilt limit. High-frequency residuals reduce gloss within a small bounded range. The fallback preserves the original packing for each renderer and the unfiltered model path.
@@ -427,3 +436,13 @@ The Win32 backend restores display settings only after its own successful mode c
 Standard network demos use a client-side control bar independent of the game HUD. The replay controls keep local time and speed state separate from normal play. The settings UI reads row defaults when opening a menu and routes reset actions through the row callback. The highlight selection buffer has a compile-time capacity check.
 
 The match selector retains 24 bounded candidate records and their archive ranges. At intermission it evaluates both lower podium positions together. Distinct eligible cuts take priority over an overlapping exchange. Scores determine order, with player and action variety as tie breakers. This adds no per-frame video buffers.
+
+## Graphics and previews in 1.0.1
+
+Keep effect switches independent of their intensities. A disabled effect may
+retain a positive strength. Selecting an effect from an older zero-strength
+profile restores the renderer default on the staged control. Explicit Graphics
+Apply requests a full restart even immediately after cgame initialization.
+The vote menu loads one visible card per frame before adjacent cards. Renderer
+handles live in the UI VM. A connection transition retries missing thumbnails.
+The intro initializes interpolation from the run and standing poses.

@@ -1223,12 +1223,12 @@ static void R_Register( void )
 	r_forceAutoExposureMax = ri.Cvar_Get( "r_forceAutoExposureMax", "2.0", CVAR_CHEAT );
 
 	r_cameraExposure = ri.Cvar_Get( "r_cameraExposure", "1", CVAR_CHEAT );
-	r_depthOfField = ri.Cvar_Get( "r_depthOfField", "1", CVAR_ARCHIVE );
+	r_depthOfField = ri.Cvar_Get( "r_depthOfField", "0", CVAR_ARCHIVE );
 	r_screenSpaceReflections = ri.Cvar_Get( "r_screenSpaceReflections", "1", CVAR_ARCHIVE );
 	ri.Cvar_CheckRange( r_screenSpaceReflections, "0", "1", CV_INTEGER );
 	ri.Cvar_SetDescription( r_screenSpaceReflections, "Trace visible scene color on upward-facing surfaces. Requires HDR and postprocess." );
-	r_motionBlur = ri.Cvar_Get( "r_motionBlur", "1", CVAR_ARCHIVE );
-	r_depthOfFieldStrength = ri.Cvar_Get("r_depthOfFieldStrength", "50", CVAR_ARCHIVE);
+	r_motionBlur = ri.Cvar_Get( "r_motionBlur", "0", CVAR_ARCHIVE );
+	r_depthOfFieldStrength = ri.Cvar_Get("r_depthOfFieldStrength", "20", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_depthOfFieldStrength, "0", "100", CV_INTEGER);
 	r_dofFocusDistance = ri.Cvar_Get("r_dofFocusDistance", "0", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_dofFocusDistance, "0", "4095", CV_INTEGER);
@@ -1244,16 +1244,16 @@ static void R_Register( void )
 	ri.Cvar_SetDescription(r_dofTransitionDistance, "Soft onset distance behind the Far DOF focal plane, in world units.");
 	r_chromaticAberrationStrength = ri.Cvar_Get("r_chromaticAberrationStrength", "50", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_chromaticAberrationStrength, "0", "100", CV_INTEGER);
-	r_motionBlurStrength = ri.Cvar_Get("r_motionBlurStrength", "50", CVAR_ARCHIVE);
+	r_motionBlurStrength = ri.Cvar_Get("r_motionBlurStrength", "12", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_motionBlurStrength, "0", "100", CV_INTEGER);
 	r_motionBlurExposureMs = ri.Cvar_Get("r_motionBlurExposureMs", "8.33", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_motionBlurExposureMs, "0", "32", CV_FLOAT);
 	ri.Cvar_SetDescription(r_motionBlurExposureMs, "Motion blur virtual shutter exposure in milliseconds. 8.33 corresponds to a 180-degree shutter at 60 Hz.");
-	r_screenSpaceReflectionStrength = ri.Cvar_Get("r_screenSpaceReflectionStrength", "58", CVAR_ARCHIVE);
+	r_screenSpaceReflectionStrength = ri.Cvar_Get("r_screenSpaceReflectionStrength", "38", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_screenSpaceReflectionStrength, "0", "100", CV_INTEGER);
 	r_depthHaze = ri.Cvar_Get("r_depthHaze", "0", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_depthHaze, "0", "1", CV_INTEGER);
-	r_depthHazeStrength = ri.Cvar_Get("r_depthHazeStrength", "45", CVAR_ARCHIVE);
+	r_depthHazeStrength = ri.Cvar_Get("r_depthHazeStrength", "18", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_depthHazeStrength, "0", "100", CV_INTEGER);
 	r_depthHazeStart = ri.Cvar_Get("r_depthHazeStart", "1024", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_depthHazeStart, "256", "4095", CV_INTEGER);
@@ -1264,11 +1264,11 @@ static void R_Register( void )
 	r_depthHazeDensity = ri.Cvar_Get("r_depthHazeDensity", "0.85", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_depthHazeDensity, "0", "4", CV_FLOAT);
 	ri.Cvar_SetDescription(r_depthHazeDensity, "Depth Haze extinction multiplier. Zero disables haze.");
-	r_cinemaStrength = ri.Cvar_Get("r_cinemaStrength", "100", CVAR_ARCHIVE);
+	r_cinemaStrength = ri.Cvar_Get("r_cinemaStrength", "72", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_cinemaStrength, "0", "100", CV_INTEGER);
-	r_sunRayStrength = ri.Cvar_Get("r_sunRayStrength", "50", CVAR_ARCHIVE);
+	r_sunRayStrength = ri.Cvar_Get("r_sunRayStrength", "32", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_sunRayStrength, "0", "100", CV_INTEGER);
-	r_ssaoStrength = ri.Cvar_Get("r_ssaoStrength", "50", CVAR_ARCHIVE);
+	r_ssaoStrength = ri.Cvar_Get("r_ssaoStrength", "28", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_ssaoStrength, "0", "100", CV_INTEGER);
 	r_sharpenStrength = ri.Cvar_Get("r_sharpenStrength", "50", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_sharpenStrength, "0", "100", CV_INTEGER);
@@ -1314,7 +1314,7 @@ static void R_Register( void )
 	ri.Cvar_SetDescription( r_pbr, "Enable physically based rendering." );
 	r_baseNormalX = ri.Cvar_Get( "r_baseNormalX", "1.0", CVAR_ARCHIVE | CVAR_LATCH );
 	r_baseNormalY = ri.Cvar_Get( "r_baseNormalY", "1.0", CVAR_ARCHIVE | CVAR_LATCH );
-	r_baseParallax = ri.Cvar_Get( "r_baseParallax", "0.05", CVAR_ARCHIVE | CVAR_LATCH );
+	r_baseParallax = ri.Cvar_Get( "r_baseParallax", "0.002", CVAR_ARCHIVE | CVAR_LATCH );
 	r_baseSpecular = ri.Cvar_Get( "r_baseSpecular", "0.04", CVAR_ARCHIVE | CVAR_LATCH );
 	r_baseGloss = ri.Cvar_Get( "r_baseGloss", "0.3", CVAR_ARCHIVE | CVAR_LATCH );
 	r_glossType = ri.Cvar_Get("r_glossType", "1", CVAR_ARCHIVE | CVAR_LATCH);
@@ -1371,7 +1371,7 @@ static void R_Register( void )
 	r_flares = ri.Cvar_Get ("r_flares", "1", CVAR_ARCHIVE );
 	r_gl2FlareVisibilityMask = ri.Cvar_Get( "r_gl2FlareVisibilityMask", "0", CVAR_LATCH );
 	ri.Cvar_CheckRange( r_gl2FlareVisibilityMask, "0", "1", CV_INTEGER );
-	r_flareStrength = ri.Cvar_Get("r_flareStrength", "50", CVAR_ARCHIVE);
+	r_flareStrength = ri.Cvar_Get("r_flareStrength", "26", CVAR_ARCHIVE);
 	ri.Cvar_CheckRange(r_flareStrength, "0", "100", CV_INTEGER);
 	ri.Cvar_SetDescription( r_flares, "Enables corona effects on light sources." );
 	r_znear = ri.Cvar_Get( "r_znear", "4", CVAR_CHEAT );

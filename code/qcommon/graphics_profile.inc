@@ -39,7 +39,7 @@ static const gfxOption_t gfxOptions[] = {
     { "r_hdr", GFX_VK|GFX_GL2, "0", "1", "1" },
     { "r_bloom", GFX_VK|GFX_GL1, "0", "1", "1" },
     { "r_bloom_threshold", GFX_VK|GFX_GL1, "1", "1", "0.99" },
-    { "r_bloom_intensity", GFX_VK|GFX_GL1, "0.2", "0.18", "0.16" },
+    { "r_bloom_intensity", GFX_VK|GFX_GL1, "0.14", "0.15", "0.16" },
     { "r_flares", GFX_ALL, "0", "1", "1" },
     { "r_postProcess", GFX_GL2, "0", "1", "1" },
     { "r_depthPrepass", GFX_GL2, "0", "1", "1" },
@@ -56,14 +56,14 @@ static const gfxOption_t gfxOptions[] = {
     { "r_vkScreenSpaceReflections", GFX_VK, "0", "1", "1" },
     { "r_vkSSAO", GFX_VK, "0", "1", "1" },
     { "r_vkSunRays", GFX_VK, "0", "1", "1" },
-    { "r_depthOfFieldStrength", GFX_VK|GFX_GL2, "12", "19", "32" },
+    { "r_depthOfFieldStrength", GFX_VK|GFX_GL2, "16", "20", "30" },
     { "r_dofFocusDistance", GFX_VK|GFX_GL2, "960", "660", "704" },
     { "r_dofTransitionDistance", GFX_VK|GFX_GL2, "1150", "920", "960" },
-    { "r_screenSpaceReflectionStrength", GFX_VK|GFX_GL2, "32", "42", "76" },
-    { "r_ssaoStrength", GFX_VK|GFX_GL2, "25", "25", "42" },
-    { "r_sunRayStrength", GFX_VK|GFX_GL2, "38", "38", "62" },
-    { "r_flareStrength", GFX_VK|GFX_GL2, "30", "30", "46" },
-    { "r_cinemaStrength", GFX_VK|GFX_GL2, "72", "84", "100" },
+    { "r_screenSpaceReflectionStrength", GFX_VK|GFX_GL2, "28", "38", "55" },
+    { "r_ssaoStrength", GFX_VK|GFX_GL2, "22", "28", "38" },
+    { "r_sunRayStrength", GFX_VK|GFX_GL2, "25", "32", "45" },
+    { "r_flareStrength", GFX_VK|GFX_GL2, "22", "26", "35" },
+    { "r_cinemaStrength", GFX_VK|GFX_GL2, "60", "72", "88" },
     { "r_colorGrade", GFX_VK|GFX_GL2, "0", "3", "3" },
     { "r_pbr", GFX_VK, "0", "1", "1" },
     { "r_vkToneMap", GFX_VK, "0", "1", "1" },
@@ -72,8 +72,8 @@ static const gfxOption_t gfxOptions[] = {
     { "r_vkSSRMaterialRoughness", GFX_VK, "0", "1", "1" },
     { "r_materialAO", GFX_VK, "0", "1", "1" },
     { "r_vkContactShadows", GFX_VK, "0", "1", "1" },
-    { "r_vkContactShadowStrength", GFX_VK, "0", "18", "33" },
-    { "r_motionBlurStrength", GFX_VK|GFX_GL2, "0", "14", "20" },
+    { "r_vkContactShadowStrength", GFX_VK, "16", "20", "30" },
+    { "r_motionBlurStrength", GFX_VK|GFX_GL2, "10", "12", "16" },
     { "r_adaptiveSharpening", GFX_VK|GFX_GL2, "0", "0", "1" },
     { "r_motionBlur", GFX_GL2, "0", "1", "1" },
     { "r_screenSpaceReflections", GFX_GL2, "0", "1", "1" },
@@ -87,8 +87,8 @@ static const gfxOption_t gfxOptions[] = {
     { "r_contrast", GFX_VK, "1", "1", "1" },
     { "r_bloomSceneIntensity", GFX_VK, "1", "1", "1" },
     { "r_vkHalfDof", GFX_VK, "1", "1", "0" },
-    { "r_baseParallax", GFX_VK, "0", "0.003", "0.004" },
-    { "r_depthHazeStrength", GFX_VK, "0", "14", "24" },
+    { "r_baseParallax", GFX_VK|GFX_GL2, "0", "0.002", "0.003" },
+    { "r_depthHazeStrength", GFX_VK, "14", "18", "24" },
     { "r_cubeMapping", GFX_VK, "0", "1", "1" },
     { "r_weaponEnhancement", GFX_VK, "1", "1", "1" },
     { "r_dlightMode", GFX_VK, "0", "1", "2" },
@@ -110,10 +110,10 @@ static const char *Gfx_Value(const gfxOption_t *o, int id) {
      * FPS profile suppresses the optional rendering and lighting passes. */
     /* Visibility keeps bright lighting without temporal blur or reflected
      * detail obscuring silhouettes. Normal retains depth and materials. */
-    if (id==GFX_VISIBILITY && !Q_stricmp(o->name,"r_cinemaStrength")) return "76";
+    if (id==GFX_VISIBILITY && !Q_stricmp(o->name,"r_cinemaStrength")) return "60";
     if (id==GFX_VISIBILITY || id==GFX_NORMAL) {
         if (!Q_stricmp(o->name,"r_vkMotionBlur") || !Q_stricmp(o->name,"r_motionBlur") ||
-            !Q_stricmp(o->name,"r_motionBlurStrength") || !Q_stricmp(o->name,"r_vkDepthOfField") ||
+            !Q_stricmp(o->name,"r_vkDepthOfField") ||
             !Q_stricmp(o->name,"r_depthOfField") || !Q_stricmp(o->name,"r_vkDepthHaze") ||
             !Q_stricmp(o->name,"r_depthHaze")) return "0";
         if (id==GFX_VISIBILITY && (!Q_stricmp(o->name,"r_vkScreenSpaceReflections") ||
@@ -131,9 +131,7 @@ static const char *Gfx_Value(const gfxOption_t *o, int id) {
             !Q_stricmp(o->name,"r_ext_texture_filter_anisotropic") ||
             !Q_stricmp(o->name,"r_dynamicLight") || !Q_stricmp(o->name,"r_dlightMode") ||
             !Q_stricmp(o->name,"r_enableColorCorrect") || !Q_stricmp(o->name,"r_vkHalfDof") ||
-            !Q_stricmp(o->name,"r_bloom_intensity") || !Q_stricmp(o->name,"r_bloomIntensity") ||
-            !Q_stricmp(o->name,"r_fbo") || !Q_stricmp(o->name,"r_ext_framebuffer_object") ||
-            Q_stristr(o->name,"Strength")) return "0";
+            !Q_stricmp(o->name,"r_fbo") || !Q_stricmp(o->name,"r_ext_framebuffer_object")) return "0";
         return o->competitive;
     }
     if (id==GFX_VISIBILITY) {
@@ -165,12 +163,17 @@ static cvar_t *Gfx_Slot(int path) {
                     "",CVAR_ARCHIVE);
 }
 
-static unsigned Gfx_Signature(int path, int count) {
+/* OpenGL 2 snapshots through 1.0.0 omitted the Vulkan depth field. */
+static qboolean Gfx_LegacyDepth(int path, int i) {
+    return path==GFX_GL2 && !Q_stricmp(gfxOptions[i].name,"r_baseParallax");
+}
+
+static unsigned Gfx_Signature(int path, int count, qboolean legacy) {
     unsigned h=1;
     int i;
     for (i=0;i<count;i++) {
         const char *s=gfxOptions[i].name;
-        if (!(gfxOptions[i].paths & path)) continue;
+        if (!(gfxOptions[i].paths & path) || (legacy && Gfx_LegacyDepth(path,i))) continue;
         do { h=h*33u+(unsigned char)*s; } while (*s++);
     }
     return h;
@@ -190,7 +193,7 @@ static void Gfx_SaveCustom(int path) {
     cvar_t *slot;
     if (!path) return;
     slot=Gfx_Slot(path);
-    Com_sprintf(data,sizeof(data),"%u",Gfx_Signature(path,ARRAY_LEN(gfxOptions)));
+    Com_sprintf(data,sizeof(data),"%u",Gfx_Signature(path,ARRAY_LEN(gfxOptions),qfalse));
     for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
         const gfxOption_t *o=gfxOptions+i;
         const cvar_t *v;
@@ -210,21 +213,25 @@ static qboolean Gfx_ReadCustom(int path, char *data, int size, const char **valu
     const char *p=Gfx_Slot(path)->string;
     char *next;
     int i, count=ARRAY_LEN(gfxOptions);
+    qboolean legacy=qfalse;
     if (!*p || strlen(p)>=(size_t)size) return qfalse;
     Q_strncpyz(data,p,size);
     next=strchr(data,',');
     if (!next) return qfalse;
     *next++=0;
-    if (strcmp(data,va("%u",Gfx_Signature(path,count)))) {
-        /* Earlier profiles stored only the prefix. Never shift user values. */
-        count=76;
-        if (strcmp(data,va("%u",Gfx_Signature(path,count)))) count=73;
-        if (strcmp(data,va("%u",Gfx_Signature(path,count)))) count=69;
-        if (strcmp(data,va("%u",Gfx_Signature(path,count)))) count=64;
-        if (strcmp(data,va("%u",Gfx_Signature(path,count)))) return qfalse;
+    if (strcmp(data,va("%u",Gfx_Signature(path,count,qfalse)))) {
+        static const int prefixes[] = {78,76,73,69,64};
+        legacy=qtrue;
+        for (i=0;i<ARRAY_LEN(prefixes);i++) {
+            count=prefixes[i];
+            if (!strcmp(data,va("%u",Gfx_Signature(path,count,legacy)))) break;
+        }
+        if (i==ARRAY_LEN(prefixes)) return qfalse;
     }
     for (i=0;i<ARRAY_LEN(gfxOptions);i++) {
         if (!(gfxOptions[i].paths & path)) continue;
+        /* Leave a separately archived GL2 depth intact. Do not consume the next field. */
+        if (legacy && Gfx_LegacyDepth(path,i)) { values[i]=""; continue; }
         if (i>=count) { values[i]=gfxOptions[i].normal; continue; }
         if (!next) return qfalse;
         p=next;

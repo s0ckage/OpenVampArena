@@ -5911,8 +5911,8 @@
  ],
  "r_baseParallax": [
   "Graphics",
-  "Configure base parallax (Graphics).\nDE  Konfigurieren Sie den Basisparallaxen.\nFR  Configurer la base parallaxe.\nIT  Configurare la parallasse di base.\nES  Configure el paralaje base.",
-  "0.05"
+  "Apparent depth of height-mapped textures. Reset and Normal use 0.002, Cinema uses 0.003. Set 0 to disable displacement. Restart the renderer after a change.\nDE  Tiefenwirkung von Texturen mit Höhenkarte. Standard und Normal verwenden 0.002, Cinema 0.003. 0 schaltet die Verschiebung aus. Danach den Renderer neu starten.\nFR  Profondeur apparente des textures avec carte de hauteur. Valeur par défaut et Normal 0.002, Cinema 0.003. 0 désactive le décalage. Redémarrez le moteur de rendu après modification.\nIT  Profondità apparente delle texture con mappa di altezza. Valore predefinito e Normal 0.002, Cinema 0.003. 0 disattiva lo spostamento. Riavvia il renderer dopo la modifica.\nES  Profundidad aparente de las texturas con mapa de altura. Valor predeterminado y Normal 0.002, Cinema 0.003. 0 desactiva el desplazamiento. Reinicia el renderizador tras el cambio.",
+  "0.002"
  ],
  "r_baseSpecular": [
   "Graphics",
@@ -5937,7 +5937,7 @@
  "r_bloom_intensity": [
   "Graphics",
   "Final bloom blend factor, default is 0.25.\nDE  Endgültiger Blühmischungsfaktor, Standard ist 0.25.\nFR  Facteur de mélange de floraison finale, par défaut est 0,25.\nIT  Fattore finale di fusione della fioritura, il valore predefinito è 0,25.\nES  Factor de mezcla de floración final, por defecto es 0,25.",
-  "0.25"
+  "0.15"
  ],
  "r_bloom_modulate": [
   "Graphics",
@@ -5992,7 +5992,7 @@
  "r_cinemaStrength": [
   "Graphics",
   "Configure cinema strength (Graphics).\nDE  Konfigurieren Sie die Kinostärke.\nFR  Configurer la force du cinéma.\nIT  Configura la forza del cinema.\nES  Configure la fuerza del cine.",
-  "100"
+  "72"
  ],
  "r_clear": [
   "Graphics",
@@ -6107,17 +6107,17 @@
  "r_depthHazeStrength": [
   "Graphics",
   "Configure depth haze strength (Graphics).\nDE  Konfigurieren Sie die Tiefe Dunststärke.\nFR  Configurez la profondeur de la brume.\nIT  Configurare la forza di foschia di profondità.\nES  Configure la fuerza de la neblina de profundidad.",
-  "45"
+  "18"
  ],
  "r_depthOfField": [
   "Graphics",
   "Toggle depth of field (Graphics).\nDE  Aktivieren oder deaktivieren Sie die Schärfentiefe.\nFR  Activer ou désactiver la profondeur de champ.\nIT  Abilita o disabilita la profondità del campo.\nES  Activar o desactivar la profundidad de campo.",
-  "1"
+  "0"
  ],
  "r_depthOfFieldStrength": [
   "Graphics",
   "Maximum amount of blur on distant surfaces.\nDE  Maximale Unschärfe auf entfernten Oberflächen.\nFR  Quantité maximale de flou sur les surfaces éloignées.\nIT  Massima quantità di sfocatura su superfici lontane.\nES  Cantidad máxima de desenfoque en superficies distantes.",
-  "50"
+  "20"
  ],
  "r_depthPrepass": [
   "Graphics",
@@ -6367,7 +6367,7 @@
  "r_flareStrength": [
   "Graphics",
   "Configure flare strength (Graphics).\nDE  Konfigurieren Sie die Leuchtkraft.\nFR  Configurer la résistance de la fusée.\nIT  Configurare la forza del razzo.\nES  Configure la fuerza de la bengala.",
-  "50"
+  "26"
  ],
  "r_floatLightmap": [
   "Graphics",
@@ -6712,7 +6712,7 @@
  "r_motionBlur": [
   "Graphics",
   "Toggle motion blur (Graphics).\nDE  Bewegungsunschärfe aktivieren oder deaktivieren.\nFR  Activer ou désactiver le flou de mouvement.\nIT  Abilita o disabilita la sfocatura del movimento.\nES  Activar o desactivar el desenfoque del movimiento.",
-  "1"
+  "0"
  ],
  "r_motionBlurExposureMs": [
   "Graphics",
@@ -6722,7 +6722,7 @@
  "r_motionBlurStrength": [
   "Graphics",
   "Configure motion blur strength (Graphics).\nDE  Konfigurieren Sie Bewegungsunschärfe.\nFR  Configurer la force floue du mouvement.\nIT  Configurare la forza di sfocatura del movimento.\nES  Configure la fuerza de desenfoque del movimiento.",
-  "50"
+  "12"
  ],
  "r_neatsky": [
   "Graphics",
@@ -6917,7 +6917,7 @@
  "r_screenSpaceReflectionStrength": [
   "Graphics",
   "Configure screen space reflection strength (Graphics).\nDE  Konfigurieren Sie die Reflexionsstärke des Bildschirmraums.\nFR  Configurer la force de réflexion de l'espace de l'écran.\nIT  Configurare la forza di riflessione dello spazio sullo schermo.\nES  Configure la fuerza de reflexión del espacio de pantalla.",
-  "58"
+  "38"
  ],
  "r_shadowBlur": [
   "Graphics",
@@ -7017,7 +7017,7 @@
  "r_ssaoStrength": [
   "Graphics",
   "Configure ssao strength (Graphics).\nDE  Konfigurieren Sie die SSAO-Stärke.\nFR  Configurez la force de SSAO.\nIT  Configura la forza SSAO.\nES  Configure la fuerza de SSAO.",
-  "50"
+  "28"
  ],
  "r_stencilbits": [
   "Graphics",
@@ -7047,7 +7047,7 @@
  "r_sunRayStrength": [
   "Graphics",
   "Configure sun ray strength (Graphics).\nDE  Konfigurieren Sie Sonnenstrahlenstärke.\nFR  Configurer la force des rayons du soleil.\nIT  Configurare la forza dei raggi solari.\nES  Configure la fuerza de rayos solares.",
-  "50"
+  "32"
  ],
  "r_sunShadows": [
   "Graphics",
@@ -7127,7 +7127,7 @@
  "r_vkContactShadowStrength": [
   "Graphics",
   "Configure vk contact shadow strength (Graphics).\nDE  Konfigurieren Sie VK Kontaktschattenstärke.\nFR  Configurer la force de l'ombre de contact VK.\nIT  Configurare la forza dell'ombra di contatto VK.\nES  Configurar la fuerza de la sombra de contacto VK.",
-  "50"
+  "20"
  ],
  "r_vkDepthEffectsMemoryLimited": [
   "Graphics",
@@ -7147,7 +7147,7 @@
  "r_vkDepthOfField": [
   "Graphics",
   "Gradually soften distant world geometry while keeping nearby geometry sharp. Requires an offscreen framebuffer and sampleable scene depth. With MSAA it also requires hardware depth resolve.\nDE  Allmählich erweicht ferne Weltgeometrie und hält dabei die nahegelegene Geometrie scharf. Erfordert einen Offscreen-Framebuffer und samplingable Szenetiefe. Mit MSAA erfordert es auch Hardwaretiefe auflösen.\nFR  Adoucit progressivement la géométrie du monde lointain tout en gardant la géométrie à proximité. Nécessite un tampon de cadre hors écran et la profondeur de scène échantillonnable. Avec MSAA il nécessite également la résolution de profondeur matérielle.\nIT  Gradualmente ammorbidire la geometria del mondo lontano mantenendo la geometria vicina nitida. Richiede un framebuffer offscreen e profondità di scena campionabile. Con MSAA richiede anche la risoluzione della profondità hardware.\nES  Poco a poco suavizar la geometría del mundo distante mientras mantiene la geometría cercana aguda. Requiere un framebuffer offscreen y profundidad de escena sampleable. Con MSAA también requiere resolución de profundidad de hardware.",
-  "1"
+  "0"
  ],
  "r_vkDepthOfFieldActive": [
   "Graphics",
@@ -7202,7 +7202,7 @@
  "r_vkMotionBlur": [
   "Graphics",
   "Soften distant geometry during continuous camera movement. Requires sampleable scene depth. MSAA requires hardware depth resolve.\nDE  Weichen Sie entfernte Geometrie während der kontinuierlichen Kamerabewegung. Benötigt sampeable Szenetiefe. MSAA erfordert Hardwaretiefe Auflösung.\nFR  Adoucit la géométrie distante pendant le mouvement continu de la caméra. Nécessite une profondeur de scène échantillonnable. MSAA nécessite une résolution de profondeur matérielle.\nIT  Ammorbidire la geometria distante durante il movimento continuo della fotocamera. Richiede profondità di scena campionabile.\nES  Suavice la geometría distante durante el movimiento continuo de la cámara. Requiere profundidad de escena sampleable. MSAA requiere resolución de profundidad de hardware.",
-  "1"
+  "0"
  ],
  "r_vkMotionBlurActive": [
   "Graphics",

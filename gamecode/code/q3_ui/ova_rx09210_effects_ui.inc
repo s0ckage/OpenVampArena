@@ -227,7 +227,10 @@ static void OVA_EffectsAvailability(void) {
     for(i=0;i<OVA_EFFECT_COUNT;i++) {
         menucommon_s *item = OVA_EffectItem(i);
         item->flags &= ~QMF_GRAYED;
-        if (!OVA_EffectSupported(i) || OVA_EffectBlocked(i)) item->flags |= QMF_GRAYED;
+        if (!OVA_EffectSupported(i) || (OVA_EffectBlocked(i) &&
+            !(ovaEffectOptions[i].initial && OVA_EffectStrengthToggle(i)<0 &&
+              ovaEffectOptions[i].min==0 && ovaEffectOptions[i].max==1)))
+            item->flags |= QMF_GRAYED;
     }
     s_graphicsoptions.ssao.generic.flags&=~QMF_GRAYED;
     if(ovaEffectsVulkan ? OVA_VulkanDepthBlocked("r_vkSSAOReady") != NULL :
@@ -235,7 +238,19 @@ static void OVA_EffectsAvailability(void) {
         s_graphicsoptions.ssao.generic.flags|=QMF_GRAYED;
 }
 static void OVA_EffectChanged(void *ptr,int event) {
+    int i;
     if (event != QM_ACTIVATED) return;
+    /* Old presets stored disabled effects with zero intensity. Revive only
+     * the newly selected effect, leaving intentional slider edits alone. */
+    for(i=0;i<OVA_EFFECT_COUNT;i++) {
+        int parent=OVA_EffectStrengthToggle(i);
+        char value[32];
+        if(parent<0 || parent==i || ptr!=OVA_EffectItem(parent) ||
+           !OVA_EffectSupported(i) || OVA_EffectIndex(i) || ovaEffectOptions[i].initial ||
+           OVA_EffectBlocked(i))continue;
+        if(trap_OVA_GetEngineValue(value,sizeof(value),va("ova.cvar.default.%s",ovaEffectOptions[i].cvar)))
+            OVA_SetEffectIndex(i,(int)Com_Clamp(0,ovaEffectOptions[i].max,atof(value)/ovaEffectOptions[i].step+.5f));
+    }
     OVA_EffectsAvailability();
     if (ptr == OVA_EffectItem(OVA_DEPTH_OF_FIELD)) OVA_VideoCatalogLayout();
 }
@@ -352,7 +367,7 @@ static qboolean OVA_EffectsApply(void) {
     for(i=0;i<OVA_EFFECT_COUNT;i++) {
         ovaEffectOption_t *o=&ovaEffectOptions[i];int value=OVA_EffectIndex(i);
         if(!OVA_EffectSupported(i) || value==o->initial || value<0 || value>o->max-o->min)continue;
-        if(i != OVA_DOF_STRENGTH && i != OVA_HAZE_STRENGTH && OVA_EffectBlocked(i)) {
+        if(value && i != OVA_DOF_STRENGTH && i != OVA_HAZE_STRENGTH && OVA_EffectBlocked(i)) {
             OVA_SetEffectIndex(i, o->initial);
             continue;
         }
