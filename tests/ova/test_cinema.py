@@ -35,11 +35,11 @@ class Cinema(unittest.TestCase):
                     rows[fields[0]] = fields[1:]
         self.assertEqual(rows["r_mapGreyScale"], ["", "", ""])
         for key, value in {
-            "r_depthOfFieldStrength": "30",
-            "r_dofFocusDistance": "704",
-            "r_dofTransitionDistance": "960",
+            "r_depthOfFieldStrength": "35",
+            "r_dofFocusDistance": "340",
+            "r_dofTransitionDistance": "1220",
             "r_vkScreenSpaceReflections": "1",
-            "r_screenSpaceReflectionStrength": "55",
+            "r_screenSpaceReflectionStrength": "66",
             "r_adaptiveSharpening": "1",
             "r_lodbias": "-3",
             "r_bloom": "1",
@@ -111,7 +111,7 @@ class Cinema(unittest.TestCase):
         for stage in ("vert", "frag"):
             code = (vk / f"shaders/scene_effects.{stage}").read_text()
             self.assertIn("uvec4 screenLights[SCENE_LAMPS]", code)
-            self.assertRegex(code, rf'location\s*=\s*{count+1}\).*vec2 sunCoverage;')
+            self.assertRegex(code, rf'location\s*=\s*{count+1}\).*vec3 sunCoverage;')
 
     def test_shotgun_laser_hidden_before_skin_override(self):
         shared = (ROOT / "code/renderercommon/skin_lookup.h").read_text()

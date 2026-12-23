@@ -224,6 +224,7 @@ void main() {
 		discard;
 	vec3 nL = toLight * inversesqrt(max(distanceSquared, 1e-12));
 	vec3 nV = V.xyz * inversesqrt(max(dot(V.xyz, V.xyz), 1e-12));
+	intensFactor *= smoothstep(0.0, 0.46, intensFactor);
 	vec3 intens = lightColorRadius.rgb * intensFactor;
 
 #if defined(USE_FOG) && !defined(USE_WORLD_PBR_MAP)

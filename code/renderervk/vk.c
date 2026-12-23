@@ -9670,7 +9670,9 @@ void vk_scene_effects( const void *drawCommand )
 			const float forward = DotProduct( tr.sunDirection, view->or.axis[0] );
 			const float side = -DotProduct( tr.sunDirection, view->or.axis[1] );
 			const float up = DotProduct( tr.sunDirection, view->or.axis[2] );
-			effects.motion[15] = 0.0f;
+			effects.motion[15] = backEnd.skyRenderedThisView ? -1.0f : 0.0f;
+			effects.sunDirectionXY[0] = side;
+			effects.sunDirectionXY[1] = up;
 			if ( backEnd.skyRenderedThisView && VectorLengthSquared( tr.sunLight ) > 0.0f &&
 			     forward > 0.12f ) {
 				const float strength = VectorLength( tr.sunLight );

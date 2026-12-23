@@ -41,7 +41,7 @@
 #endif
 
 #define MAX_OSPATH 1024
-#define VERSION "1.0.1"
+#define VERSION "1.0.2"
 typedef int qboolean;
 enum { qfalse, qtrue };
 #define Q_stricmp strcasecmp
@@ -1845,7 +1845,7 @@ int main(int argc,char **argv) {
     char config[MAX_OSPATH],install[MAX_OSPATH]="",status[128]="",selectedConfig[MAX_OSPATH]="";
     int statusKind=0;
     settings_t state={0};
-    state.quality=3;
+    state.quality=2;
     child_t child={0};
     int editorPage=0;
     int restoring=0,running=0,done=0,result=0,focus=PLAY,tab=TAB_HOME;

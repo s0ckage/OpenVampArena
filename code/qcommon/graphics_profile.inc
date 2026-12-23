@@ -38,7 +38,7 @@ static const gfxOption_t gfxOptions[] = {
     { "cg_marks", GFX_ALL, "0", "1", "1" },
     { "r_hdr", GFX_VK|GFX_GL2, "0", "1", "1" },
     { "r_bloom", GFX_VK|GFX_GL1, "0", "1", "1" },
-    { "r_bloom_threshold", GFX_VK|GFX_GL1, "1", "1", "0.99" },
+    { "r_bloom_threshold", GFX_VK|GFX_GL1, "1", "1", "0.88" },
     { "r_bloom_intensity", GFX_VK|GFX_GL1, "0.14", "0.15", "0.16" },
     { "r_flares", GFX_ALL, "0", "1", "1" },
     { "r_postProcess", GFX_GL2, "0", "1", "1" },
@@ -56,15 +56,15 @@ static const gfxOption_t gfxOptions[] = {
     { "r_vkScreenSpaceReflections", GFX_VK, "0", "1", "1" },
     { "r_vkSSAO", GFX_VK, "0", "1", "1" },
     { "r_vkSunRays", GFX_VK, "0", "1", "1" },
-    { "r_depthOfFieldStrength", GFX_VK|GFX_GL2, "16", "20", "30" },
-    { "r_dofFocusDistance", GFX_VK|GFX_GL2, "960", "660", "704" },
-    { "r_dofTransitionDistance", GFX_VK|GFX_GL2, "1150", "920", "960" },
-    { "r_screenSpaceReflectionStrength", GFX_VK|GFX_GL2, "28", "38", "55" },
-    { "r_ssaoStrength", GFX_VK|GFX_GL2, "22", "28", "38" },
-    { "r_sunRayStrength", GFX_VK|GFX_GL2, "25", "32", "45" },
-    { "r_flareStrength", GFX_VK|GFX_GL2, "22", "26", "35" },
-    { "r_cinemaStrength", GFX_VK|GFX_GL2, "60", "72", "88" },
-    { "r_colorGrade", GFX_VK|GFX_GL2, "0", "3", "3" },
+    { "r_depthOfFieldStrength", GFX_VK|GFX_GL2, "16", "20", "35" },
+    { "r_dofFocusDistance", GFX_VK|GFX_GL2, "960", "660", "340" },
+    { "r_dofTransitionDistance", GFX_VK|GFX_GL2, "1150", "920", "1220" },
+    { "r_screenSpaceReflectionStrength", GFX_VK|GFX_GL2, "28", "38", "66" },
+    { "r_ssaoStrength", GFX_VK|GFX_GL2, "22", "28", "100" },
+    { "r_sunRayStrength", GFX_VK|GFX_GL2, "25", "32", "65" },
+    { "r_flareStrength", GFX_VK|GFX_GL2, "22", "26", "70" },
+    { "r_cinemaStrength", GFX_VK|GFX_GL2, "60", "72", "100" },
+    { "r_colorGrade", GFX_VK|GFX_GL2, "0", "3", "4" },
     { "r_pbr", GFX_VK, "0", "1", "1" },
     { "r_vkToneMap", GFX_VK, "0", "1", "1" },
     { "r_vkMotionBlur", GFX_VK, "0", "1", "1" },
@@ -73,7 +73,7 @@ static const gfxOption_t gfxOptions[] = {
     { "r_materialAO", GFX_VK, "0", "1", "1" },
     { "r_vkContactShadows", GFX_VK, "0", "1", "1" },
     { "r_vkContactShadowStrength", GFX_VK, "16", "20", "30" },
-    { "r_motionBlurStrength", GFX_VK|GFX_GL2, "10", "12", "16" },
+    { "r_motionBlurStrength", GFX_VK|GFX_GL2, "10", "12", "24" },
     { "r_adaptiveSharpening", GFX_VK|GFX_GL2, "0", "0", "1" },
     { "r_motionBlur", GFX_GL2, "0", "1", "1" },
     { "r_screenSpaceReflections", GFX_GL2, "0", "1", "1" },
@@ -134,8 +134,9 @@ static const char *Gfx_Value(const gfxOption_t *o, int id) {
             !Q_stricmp(o->name,"r_fbo") || !Q_stricmp(o->name,"r_ext_framebuffer_object")) return "0";
         return o->competitive;
     }
+    if (id==GFX_BALANCED && !Q_stricmp(o->name,"r_picmip")) return "1";
     if (id==GFX_VISIBILITY) {
-        if (!Q_stricmp(o->name,"r_picmip")) return "16";
+        if (!Q_stricmp(o->name,"r_picmip")) return "2";
         if (!Q_stricmp(o->name,"r_gamma")) return "1.5";
         if (!Q_stricmp(o->name,"r_mapOverBrightBits") || !Q_stricmp(o->name,"r_overBrightBits")) return "3";
         if (!Q_stricmp(o->name,"r_contrast")) return "0.9";
@@ -336,7 +337,7 @@ static void Gfx_Startup(void) {
     qboolean migrate=schema->integer<atoi(GFX_VERSION);
     Cmd_AddCommand("gfxProfile",Gfx_Command);
     if (id<0 || (schema->integer<1 && id==GFX_CUSTOM)) {
-        id=GFX_NORMAL;
+        id=GFX_CINEMA;
         migrate=qtrue;
     }
     /* The archived slot includes factory defaults which ARCHIVE_ND omits
