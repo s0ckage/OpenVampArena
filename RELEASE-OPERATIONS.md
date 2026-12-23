@@ -335,8 +335,7 @@ Compare the shipped UI byte for byte with vm/ui.qvm in ova11.pk3, including the 
 ## 1.0.1 transition
 
 Publish the client with the existing -Update suffix and a short GitHub display
-label. The 1.0.0 launcher requires this suffix. Starting with 1.0.2 the OVA
-packager omits it. Check detection of both names and rejection of Dedicated
+label. The 1.0.0 launcher requires this suffix. Keep -Update in each future client filename and omit it only in the GitHub display label. Older launchers reject a previous release once the signed policy advances. Check detection of both names and rejection of Dedicated
 archives before signing. Test Graphics Apply and Reset on Vulkan, GL2 and GL1
 with separate homes. Check the first restart after loading a map. Compare all
 five launcher columns with the native renderer tables and verify Pure joins
