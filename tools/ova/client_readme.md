@@ -10,7 +10,7 @@ Use the **Update** archive for a new installation. For later releases, close the
 
 [OpenVampArena website](https://openvamparena.95-156-225-8.sslip.io/) | [Downloads](https://github.com/s0ckage/OpenVampArena/releases) | [OverQuake](https://github.com/s0ckage/OverQuake) for Quake Live
 
-Optional Quake Live Workshop items include [Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3860461630) and [Two Tone Flesh (Gibs)](https://steamcommunity.com/sharedfiles/filedetails/?id=3860922386) (public listing pending).
+Optional Steam Workshop items for Quake Live include [Weapons](https://steamcommunity.com/sharedfiles/filedetails/?id=3860461630) and [Two Tone Gibs](https://steamcommunity.com/sharedfiles/filedetails/?id=3860993420).
 
 ## Crosshair
 
