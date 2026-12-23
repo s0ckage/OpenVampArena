@@ -206,12 +206,22 @@ vec3 shadeEntityPbr(vec3 albedo, vec3 material, float dielectricF0, float ambien
         float facing = max(dot(ray, toLight), 0.0);
         float polish = 1.0 - roughness;
         float lobe = pow(facing, mix(2.0, 15.0, polish*polish));
-        vec3 irradiance = lightColor.rgb * (.026 + .32*lobe)
-                        + lightVector.rgb * (.26*lobe);
+        vec3 irradiance = lightColor.rgb * (.016 + .34*lobe)
+                        + lightVector.rgb * (.30*lobe);
         vec3 grazing = mix(f0, max(f0,vec3(polish)), pow(1.0-clamp(nv,0.,1.),5.));
         float occlusion = clamp(ambientVisibility,0.,1.);
         result *= mix(.60,1.,occlusion);
         result += irradiance * grazing * polish * occlusion;
+        // A satin clear coat reflects the dominant light across painted
+        // plates. Retain the shape of the highlight at grazing angles.
+        float paint=smoothstep(.05,.24,max(albedo.r,max(albedo.g,albedo.b))
+                                         -min(albedo.r,min(albedo.g,albedo.b)));
+        vec3 coatKey=safeNormalize(toLight+vec3(0.,0.,-.30*toLight.z));
+        float alignment=max(0.,dot(ray,coatKey));
+        float coat=pow(alignment,mix(8.,24.,polish))*(.045+.15*paint);
+        float edge=pow(1.-clamp(nv,0.,1.),3.);
+        result+=lightVector.rgb*occlusion*(coat*(.38+.62*edge)
+            +.065*paint*edge*pow(facing,3.));
         // Smooth shoulder preserves the colour and bevels on polished rims.
         result /= 1.0 + 0.32 * max(result.r, max(result.g, result.b));
 	}
@@ -246,7 +256,7 @@ vec2 MaterialParallaxUV(vec2 uv, vec2 dx, vec2 dy, vec3 eye) {
 #endif
 
 
-#if defined(MODEL_FINISH) || defined(USE_ENTITY_MATERIAL)
+#ifdef USE_ENTITY_MATERIAL
 // Texture-space machining marks. Fade each octave before the pixel
 // footprint reaches its grid spacing, including at grazing angles.
 float metalCell(vec2 cell) {
@@ -261,6 +271,16 @@ float metalBand(vec2 uv,vec2 frequency) {
     float a=mix(metalCell(cell),metalCell(cell+vec2(1,0)),f.x);
     float b=mix(metalCell(cell+vec2(0,1)),metalCell(cell+vec2(1,1)),f.x);
     return mix(a,b,f.y)*(1.-smoothstep(.32,1.,area));
+}
+// Long side plates can occupy only a few texels in the skin. Anchor
+// brushed grooves to the barrel itself, even on stretched UV islands.
+vec2 machinedSurface(vec3 pos) {
+    vec2 side=pos.xy+vec2(.17,.64)*pos.z;
+    vec2 top=pos.xz+vec2(-.23,.51)*pos.y;
+    float grooves=.65*metalBand(side,vec2(2.4,13.))+.65*metalBand(top,vec2(2.4,13.));
+    float pits=metalBand(top,vec2(9.2,8.1));
+    float scuff=metalBand(side.yx,vec2(5.8,4.3));
+    return vec2(grooves+.35*scuff,.68*pits-.36*scuff);
 }
 vec2 metalGrain(vec2 uv) {
     float broad=metalBand(uv,vec2(37.,43.));
@@ -280,7 +300,13 @@ vec4 shadeEntityMaterial(vec2 uv) {
 	vec3 normal = safeNormalize(material_normal);
 	vec2 duvdx = vec2(0.0), duvdy = vec2(0.0);
     vec2 tooling=vec2(0.);
-    if (eyePos.w > .5) tooling=metalGrain(uv);
+    if (eyePos.w > .5) {
+        tooling=.40*metalGrain(uv)+machinedSurface(material_position);
+        // Painted parts retain a smoother coat than exposed metal.
+        vec3 skin=texture(texture0,uv).rgb;
+        float tint=max(skin.r,max(skin.g,skin.b))-min(skin.r,min(skin.g,skin.b));
+        tooling*=mix(1.,.32,smoothstep(.08,.28,tint));
+    }
 	if ((material_maps & 1) != 0) {
 		vec3 dpdx = dFdx(material_position);
 		vec3 dpdy = dFdy(material_position);
@@ -303,7 +329,7 @@ vec4 shadeEntityMaterial(vec2 uv) {
 			}
 		}
 		vec3 detail = entityMaterialSample(normal_map, uv, duvdx, duvdy).xyz * 2.0 - 1.0;
-		if (eyePos.w > .5) detail.xy=detail.xy*1.07+.12*tooling;
+		if (eyePos.w > .5) detail.xy=detail.xy*1.12+.16*tooling;
         if (validBasis)
             normal = safeNormalize(tangentToModel * detail);
 	}
@@ -328,10 +354,10 @@ vec4 shadeEntityMaterial(vec2 uv) {
 			ambientVisibility = 1.0 - material.b;
 #endif
 		if (eyePos.w > .5) {
-            float wear=dot(tooling,vec2(.75,.55))*smoothstep(.12,.52,material.r);
+            float wear=dot(tooling,vec2(.72,.55))*(.55+.45*smoothstep(.12,.52,material.r));
             float variance=dot(dFdx(normal),dFdx(normal))+dot(dFdy(normal),dFdy(normal));
-            material.r=clamp(material.r-.19*wear-.14*smoothstep(.002,.08,variance),0.,.83);
-            albedo.rgb*=1.+.12*wear;
+            material.r=clamp(material.r+.08*material.g-.23*wear-.14*smoothstep(.002,.08,variance),0.,.83);
+            albedo.rgb*=1.+.23*wear;
         }
         return vec4(shadeEntityPbr(albedo.rgb, material, dielectricF0, ambientVisibility,
 			normal, toLight, diffuse), albedo.a);
@@ -518,24 +544,6 @@ vec3 finishSurface(vec3 colour, vec2 uv) {
     vec3 u=cross(py,n)*dx.x+cross(n,px)*dy.x;
     vec3 t=cross(py,n)*dx.y+cross(n,px)*dy.y;
     vec3 perturb=(u*slope.x+t*slope.y)*inversesqrt(max(1e-16,max(dot(u,u),dot(t,t))));
-#ifdef MODEL_FINISH
-    vec2 tooling=metalGrain(uv);
-    float metalMask=smoothstep(.005,.065,gloss);
-    float wear=dot(tooling,vec2(.75,.55))*metalMask;
-    slope+=.17*tooling*metalMask;
-    rough=clamp(rough+.21*wear,.24,1.);
-    gloss*=1.-.41*wear;
-    colour*=1.+.14*wear;
-    // Integrate subpixel relief into roughness. Keep resolved grooves intact.
-    vec2 sizePx=vec2(textureSize(texture0,0));
-    float spanPx=max(length(dx*sizePx),length(dy*sizePx));
-    float unresolved=smoothstep(.85,3.5,spanPx);
-    float variance=dot(dFdx(perturb),dFdx(perturb))+dot(dFdy(perturb),dFdy(perturb));
-    float scatter=smoothstep(.001,.075,variance);
-    perturb*=1.-.42*unresolved-.24*scatter;
-    rough=mix(rough,1.,.24*unresolved+.18*scatter);
-    gloss*=1.-.18*scatter;
-#endif
     vec3 surface=normalize(n+perturb);
     vec3 key=normalize(vec3(.38,-.42,.82));
     float change=dot(surface-n,key);
