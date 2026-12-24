@@ -17,6 +17,16 @@ void CG_OVAGibBurst(const vec3_t point,int damage,float impulse){assert(0);}
 void OVA_HideLocalCorpse(int client){assert(0);}
 static qboolean ovaSpawnEvent = qtrue;
 static int marks, mist, contents;
+static int waterClouds;
+qboolean OVA_WaterBloodCloud(const vec3_t pos,const vec3_t velocity,float radius) {
+    assert(contents & CONTENTS_WATER);
+    assert(radius>0);
+    ++waterClouds;
+    return qtrue;
+}
+void CG_CloseGib(int attacker,int target,int mod,const vec3_t origin){assert(0);}
+void QDECL CG_Printf(const char *msg,...){assert(0);}
+void trap_R_ModelBounds(clipHandle_t model,vec3_t mins,vec3_t maxs){assert(0);}
 static float lastMarkRadius;
 
 static float OVA_SpawnRandom(void) { return 0.5f; }
@@ -180,7 +190,8 @@ int main(void) {
     assert(marks == 2 && mist == 1);
     contents = CONTENTS_WATER;
     contact(200, -12, qfalse, 0);
-    assert(marks == 2 && mist == 2);
+    /* Submerged solid surfaces take a mark and emit a cloud instead of mist. */
+    assert(marks == 3 && mist == 1 && waterClouds == 1);
     contents = 0;
     for (i = 0; i < 25; ++i)
         contact(0, -180, qfalse, 0);

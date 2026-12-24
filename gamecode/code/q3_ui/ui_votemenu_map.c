@@ -43,14 +43,14 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define ID_TYPE				9
 #define ID_BACK				10
 #define ID_GO				11
-#define ID_PICTURES			12	// 12-22
+#define ID_PICTURES			100
 #define ID_PREVPAGE			23
 #define ID_NEXTPAGE			24
 
 #define SIZE_OF_NAME                    32
 
-#define MAX_MAPROWS		2
-#define MAX_MAPCOLS		4
+#define MAX_MAPROWS OVA_MAP_ROWS
+#define MAX_MAPCOLS OVA_MAP_COLS
 #define MAX_MAPSPERPAGE	(MAX_MAPROWS * MAX_MAPCOLS)
 
 void UI_VoteMapMenu_Update( void );
@@ -112,7 +112,7 @@ static int mappage_expected;
 
 t_mappage mappage;
 
-// XXX: must be multiple of MAX_MAPSPERPAGE
+/* Protocol limit is independent of the visible grid. */
 #define MAX_MAP_NUMBER 1000
 struct maplist_s {
 	int reset;
@@ -329,7 +329,7 @@ static void VoteMapMenu_TypeEvent( void* ptr, int event ) {
 UI_VoteMapMenu_Draw
 =================
 */
-static qboolean ovaVoteLoadedShot;
+
 static void UI_VoteMapMenu_Draw(void) {
     char text[160],path[MAX_QPATH+16];
     int next;
@@ -346,9 +346,9 @@ static void UI_VoteMapMenu_Draw(void) {
         Maplist_RequestNextPage(current_list);
         state = mappage_retries >= MAPPAGE_RETRY_LIMIT ? "SERVER MAP LIST UNAVAILABLE" : "LOADING SERVER MAPS";
     }
-    ovaVoteLoadedShot=qfalse;
-    Menu_Draw(&s_votemenu_map.menu);OVA_VoteMapScrollDraw();
-    next=ovaVoteLoadedShot ? -1 : UI_MapPreviewNeighbor(s_votemenu_map.pagenum*MAX_MAPCOLS,MAX_MAPSPERPAGE,
+
+    UI_DrawMapGrid(&s_votemenu_map.menu);OVA_VoteMapScrollDraw();
+    next=!UI_MapGridCanPrefetch() ? -1 : UI_MapPreviewNeighbor(s_votemenu_map.pagenum*MAX_MAPCOLS,MAX_MAPSPERPAGE,
                                filtered_list.num_maps,&s_votemenu_map.previewStep);
     if(next>=0 && next<generatorStart) {
         Com_sprintf(path,sizeof(path),"levelshots/%s",filtered_list.mapname[next]);
@@ -357,6 +357,7 @@ static void UI_VoteMapMenu_Draw(void) {
     if(!filtered_list.num_maps)Q_strncpyz(text,current_list&&!current_list->loaded_all?state:"NO MAPS FOUND",sizeof(text));
     else Com_sprintf(text,sizeof(text),"SELECTED: %s",s_votemenu_map.mapname.string);
     UI_OVADrawSizedLabel(53,381,text,534,11,color_white);
+    if(!filtered_list.num_maps)return;
     Com_sprintf(text,sizeof(text),"%i SERVER MAPS | %s",generatorStart,state);
     UI_OVADisplayString(320,403,text,color_white,11,330,1);
 }
@@ -414,19 +415,17 @@ static void VoteMapMenu_LevelshotDraw(void *self) {
                         (pic->generic.flags & QMF_HIGHLIGHT) != 0);
         return;
     }
-    if(!pic->shader && !ovaVoteLoadedShot) {
+    if(!pic->shader) {
         pic->shader=UI_MapPreview(pic->generic.name);
-        ovaVoteLoadedShot=qtrue;
+
     }
     if(pic->generic.flags&QMF_HIGHLIGHT){plate[0]=.298f;plate[1]=.0275f;plate[2]=.0824f;}
     if(Menu_ItemAtCursor(&s_votemenu_map.menu)==&s_votemenu_map.mapbuttons[pic->generic.id-ID_PICTURES]){plate[0]+=.08f;plate[1]+=.03f;plate[2]+=.04f;}
     UI_FillRect(pic->generic.x,pic->generic.y,pic->width,pic->height,plate);
     if(pic->shader){
-        float w=80.0f*4/3*uis.yscale/uis.xscale,h=80;
-        if(w>126){h*=126/w;w=126;}
-        UI_DrawHandlePic(pic->generic.x+(130-w)*.5f,pic->generic.y+2+(80-h)*.5f,w,h,pic->shader);
+        UI_DrawHandlePic(pic->generic.x+1,pic->generic.y+1,84,63,pic->shader);
     }
-    OVA_VoteMapName(pic->generic.x+4,pic->generic.y+83,filtered_list.mapname[index]);
+    UI_OVADrawSizedLabel(pic->generic.x+4,pic->generic.y+66,filtered_list.mapname[index],78,9,color_white);
     UI_DrawMapCardState(pic->generic.x, pic->generic.y, pic->width, pic->height, hit,
                         (pic->generic.flags & QMF_HIGHLIGHT) != 0);
 }
@@ -672,6 +671,7 @@ void UI_VoteMapMenu( void ) {
     s_votemenu_map.banner.color	      = color_white;
     s_votemenu_map.banner.style	      = UI_CENTER;
 
+    s_votemenu_map.go.generic.actionLabel="CALL VOTE";
     s_votemenu_map.go.generic.type			= MTYPE_BITMAP;
     s_votemenu_map.go.generic.name			= ART_FIGHT0;
     s_votemenu_map.go.generic.flags		= QMF_RIGHT_JUSTIFY|QMF_PULSEIFFOCUS;

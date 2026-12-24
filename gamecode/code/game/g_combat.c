@@ -30,12 +30,11 @@ qboolean OVA_FactoryWeapons(void) {
            !Q_stricmp(g_gameplayProfile.string,"RACE");
 }
 
-/* Only point weapons opt in. Keep movement, splash checks, triggers and
- * nonzero collision hulls on the ordinary box-trace path. */
+/* Select the same shot shape for hitscan and missiles. Movement, splash
+ * visibility and melee keep the standard box path in both engines. */
 void OVA_TraceWeapon(trace_t *hit, const vec3_t start, const vec3_t mins,
                      const vec3_t maxs, const vec3_t end, int skip, int mask) {
-    if (OVA_FactoryWeapons() && (!mins || VectorCompare(mins,vec3_origin)) &&
-        (!maxs || VectorCompare(maxs,vec3_origin)))
+    if (g_playerCylinders.integer)
         trap_TraceCapsule(hit,start,mins,maxs,end,skip,mask);
     else trap_Trace(hit,start,mins,maxs,end,skip,mask);
 }

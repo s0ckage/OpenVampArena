@@ -208,7 +208,7 @@ void InGame_Event( void *ptr, int notification ) {
 		break;
 
 	case ID_RESUME:
-		UI_PopMenu();
+		UI_ForceMenuOff();
 		break;
                 
         case ID_VOTE:
@@ -363,7 +363,7 @@ void InGame_MenuInit( void ) {
 	s_ingame.leave.generic.y			= y;
 	s_ingame.leave.generic.id			= ID_LEAVEARENA;
 	s_ingame.leave.generic.callback		= InGame_Event; 
-	s_ingame.leave.string				= "LEAVE ARENA";
+	s_ingame.leave.string				= "DISCONNECT...";
 	s_ingame.leave.color				= color_red;
 	s_ingame.leave.style				= UI_CENTER|UI_SMALLFONT;
 

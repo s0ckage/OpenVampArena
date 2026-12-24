@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later
- * OVA point shots. Intersect the horizontal disk interval with the
+ * OVA weapon traces. Intersect the horizontal disk interval with the
  * vertical slab, then test the head separately. Coordinates are relative
  * to the existing (possibly rewound) player origin. No entity mutations.
  */
@@ -63,4 +63,27 @@ static void OVA_PlayerShot(trace_t *hit, const vec3_t start, const vec3_t end,
         VectorNormalize(hit->plane.normal);
     }
     hit->plane.dist=DotProduct(hit->plane.normal,hit->endpos);
+}
+
+/* Quake Zero uses the smaller horizontal/vertical projectile half-extent
+ * for the swept radius. Point shots take the unmodified player bounds. */
+static void OVA_WeaponHull(trace_t *hit, const vec3_t start, const vec3_t end,
+                           const vec3_t origin, const vec3_t lo, const vec3_t hi,
+                           const vec3_t mins, const vec3_t maxs) {
+    vec3_t lower, upper, center;
+    float radius, height;
+    int i;
+    if (!mins || !maxs || (mins[0]==0 && mins[1]==0 && mins[2]==0 && maxs[0]==0 && maxs[1]==0 && maxs[2]==0)) {
+        OVA_PlayerShot(hit,start,end,origin,lo,hi);
+        return;
+    }
+    radius=(maxs[0]-mins[0])*.5f;
+    height=(maxs[2]-mins[2])*.5f;
+    if (height<radius) radius=height;
+    for(i=0;i<3;i++) {
+        center[i]=origin[i]-.5f*(mins[i]+maxs[i]);
+        lower[i]=lo[i]-(i==2?0:radius);
+        upper[i]=hi[i]+(i==2?0:radius);
+    }
+    OVA_PlayerShot(hit,start,end,center,lower,upper);
 }

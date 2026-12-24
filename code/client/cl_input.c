@@ -411,10 +411,11 @@ CL_MouseEvent
 =================
 */
 void CL_MouseEvent( int dx, int dy ) {
-	if ( CL_ReplayMouse( dx, dy ) ) return;
-	if ( Key_GetCatcher() & KEYCATCH_UI ) {
+	const int catcher = Key_GetCatcher();
+	if ( !catcher && CL_ReplayMouse( dx, dy ) ) return;
+	if ( catcher & KEYCATCH_UI ) {
 		VM_Call( uivm, 2, UI_MOUSE_EVENT, dx, dy );
-	} else if ( Key_GetCatcher() & KEYCATCH_CGAME ) {
+	} else if ( catcher & KEYCATCH_CGAME ) {
 		VM_Call( cgvm, 2, CG_MOUSE_EVENT, dx, dy );
 	} else {
 		cl.mouseDx[cl.mouseIndex] += dx;
@@ -709,6 +710,7 @@ static usercmd_t CL_CreateCmd( void ) {
 	usercmd_t	cmd;
 	vec3_t		oldAngles;
 	const qboolean tauntPressed = in_buttons[3].wasPressed;
+	const qboolean selectingClip = CL_HighlightDialog();
 
 	VectorCopy( cl.viewangles, oldAngles );
 
@@ -746,12 +748,12 @@ static usercmd_t CL_CreateCmd( void ) {
 	if ( fabsf( cl.viewangles[YAW] ) >= 360.0f )
 		cl.viewangles[YAW] = fmodf( cl.viewangles[YAW], 360.0f );
 
-	if ( CL_HighlightDialog() ) {
+	if ( selectingClip ) {
 		VectorCopy( oldAngles, cl.viewangles );
 		cmd.forwardmove = cmd.rightmove = cmd.upmove = 0;
 		cmd.buttons &= BUTTON_TALK;
 	}
-	CL_FinishMove( &cmd, tauntPressed && !CL_HighlightDialog() );
+	CL_FinishMove( &cmd, tauntPressed && !selectingClip );
 
 	// draw debug graphs of turning for mouse testing
 	if ( cl_debugMove->integer ) {

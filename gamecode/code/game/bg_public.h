@@ -982,6 +982,7 @@ qboolean BG_ValidCustomVoteName(const char *name);
 #define VF_pushGrenades 262144
 #define VF_moveplayer   524288
 #define VF_normalWarmup 1048576
+#define VF_hitbox       2097152
 
 //g_ratFlags->integer
 // autoparsed from various ratmod cvars

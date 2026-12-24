@@ -21,6 +21,11 @@ static void OVA_UpdateGoreSettings(void) {
         OVA_GS(EXTRA_KB)=0;OVA_GS(STOP)=0;
         OVA_GS(RANDOM_EXTRA)=150;OVA_GS(VERTICAL_EXTRA)=70;
     }
+    if(OVA_GS(RANDOM_EXTRA)==150 && OVA_GS(VERTICAL_EXTRA)==70 &&
+       OVA_GS(RANDOM_KB)==.5f && fabs(OVA_GS(VERTICAL_KB)-.2f)<.00001f) {
+        OVA_GS(RANDOM_EXTRA)=75;OVA_GS(VERTICAL_EXTRA)=0;
+        OVA_GS(RANDOM_KB)=.3f;OVA_GS(VERTICAL_KB)=0;
+    }
 }
 static void OVA_RegisterGoreSettings(void) {
     int i;

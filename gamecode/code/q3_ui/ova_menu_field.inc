@@ -11,6 +11,7 @@ static void UI_OVAFieldCell(const char *text,int bytes,qboolean password,char ce
     }
 }
 void UI_OVAFieldDraw(menufield_s *f,qboolean password) {
+    int size=OVA_DENSE(&f->generic)?10:13;
     int i,next,cells,len=strlen(f->field.buffer),start=f->field.scroll,width=f->field.widthInChars;
     float room=width*SMALLCHAR_WIDTH,prefix=0,x,advance;
     char cell[5];
@@ -24,30 +25,30 @@ void UI_OVAFieldDraw(menufield_s *f,qboolean password) {
     for(i=start,cells=0;i<f->field.cursor;i=next,cells++) {
         next=OVA097_Utf8Next(f->field.buffer,i,len);
         UI_OVAFieldCell(f->field.buffer+i,next-i,password,cell);
-        prefix+=UI_OVASizedLabelWidth(cell,13);
+        prefix+=UI_OVASizedLabelWidth(cell,size);
     }
     while(start<f->field.cursor && (cells>=width || prefix>room-2)) {
         next=OVA097_Utf8Next(f->field.buffer,start,len);
         UI_OVAFieldCell(f->field.buffer+start,next-start,password,cell);
         start=next;
         cells--;
-        prefix-=UI_OVASizedLabelWidth(cell,13);
+        prefix-=UI_OVASizedLabelWidth(cell,size);
     }
     f->field.scroll=start;
     UI_OVADrawRowPlate(&f->generic);
     if(f->generic.name)UI_OVADrawSizedLabel(f->generic.left+8,f->generic.y+1,
-        f->generic.name,f->generic.x-f->generic.left-16,13,color);
+        f->generic.name,f->generic.x-f->generic.left-16,size,color);
     x=f->generic.x;
     for(i=start,cells=0;i<len && cells<width;i=next,cells++) {
         next=OVA097_Utf8Next(f->field.buffer,i,len);
         UI_OVAFieldCell(f->field.buffer+i,next-i,password,cell);
-        advance=UI_OVASizedLabelWidth(cell,13);
+        advance=UI_OVASizedLabelWidth(cell,size);
         if(x+advance>f->generic.x+room)break;
         /* Each literal glyph keeps the same height, including wide W/M and
          * caret characters in user commands. Width is never an8-unit squeeze. */
-        UI_OVADrawSizedLabel((int)x,f->generic.y+1,cell,advance+1,13,color);x+=advance;
+        UI_OVADrawSizedLabel((int)x,f->generic.y+1,cell,advance+1,size,color);x+=advance;
     }
     if(focus && !(f->generic.flags&QMF_GRAYED) && ((uis.realtime/250)&1))
         UI_FillRect(f->generic.x+prefix,
-            f->generic.y+1,1,14,color);
+            f->generic.y+1,1,size+1,color);
 }

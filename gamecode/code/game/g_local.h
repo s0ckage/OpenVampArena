@@ -2019,6 +2019,7 @@ extern  vmCvar_t        g_lagLightning;
 extern  vmCvar_t        g_teleMissiles;
 extern  vmCvar_t        g_teleMissilesMaxTeleports;
 extern  vmCvar_t        g_pushGrenades;
+extern vmCvar_t g_playerCylinders;
 extern  vmCvar_t        g_newShotgun;
 extern  vmCvar_t        g_movement;
 extern  vmCvar_t        g_crouchSlide;

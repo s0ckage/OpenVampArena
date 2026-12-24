@@ -105,7 +105,7 @@ int OVA_VoteAvailability(int *reason) {
     if(atoi(Info_ValueForKey(info,"ova_rulesLocked")))allowed&=~(VF_teamSize|VF_autoBalance|VF_autoEven|VF_preroundShooting);
     if(atoi(Info_ValueForKey(info,"ova_matchTeamSize")))allowed&=~VF_teamSize;
     if(atoi(Info_ValueForKey(info,"g_gametype"))==GT_RACE)
-        allowed&=VF_map|VF_map_restart|VF_clientkick|VF_teleMissiles|VF_pushGrenades;
+        allowed&=VF_map|VF_map_restart|VF_clientkick|VF_teleMissiles|VF_pushGrenades|VF_hitbox;
     return allowed;
 }
 static const char *OVA_VoteReason(int reason) {

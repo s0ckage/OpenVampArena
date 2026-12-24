@@ -26,7 +26,10 @@ qboolean CG_OVAMatchPresentationActive(void) {
         }
     }
     start=cgs.ovaRankSequenceStart?cgs.ovaRankSequenceStart:cgs.ovaTop.epoch+OVA_MATCH_INTRO_MS;
-    return cg.time>=start && cg.time-start<OVA_MATCH_PANELS_MS;
+    /* Without a published ranking, go directly to the single scoreboard. */
+    return cg.time>=start && cg.time-start<
+        ((cgs.ovaTop.complete[1] && cgs.ovaTop.counts[1]) || (cgs.ovaRankCardReady && cgs.ovaRankCard[5]) ?
+         OVA_MATCH_PANELS_MS : OVA_MATCH_MVP_MS);
 }
 qboolean CG_OVAPresentationActive(void) {
     if(!cg.snap || (cg.snap->snapFlags&SNAPFLAG_NOT_ACTIVE) || cg.infoScreenText[0] ||

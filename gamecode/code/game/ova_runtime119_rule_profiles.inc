@@ -38,6 +38,7 @@ static struct {
     {"g_smoothStairs","1"},{"g_speed","320"},
     {"g_vampire","0.75"},{"g_vampire_max_health","500"},
     {"sv_cheats","0"},{"timelimit","0"},
+    {"g_playerCylinders", "1", qtrue},
     {"g_lgKnockbackPercent", "100", qtrue},
     {"g_rocketKnockbackPercent", "100", qtrue},
     {"g_grenadeKnockbackPercent", "100", qtrue}

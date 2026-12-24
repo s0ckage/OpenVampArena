@@ -992,11 +992,11 @@ qboolean UI_ConsoleCommand( int realTime ) {
         return qtrue;
     }
     if (!Q_stricmp(cmd, "ui_ova_graphics")) {
-        int pages = (int)Com_Clamp(0, 4, atoi(UI_Argv(1)));
+        int section = atoi(UI_Argv(1));
         Menu_Cache();
         OVA_SystemMenuParent();
-        UI_GraphicsOptionsMenu();
-        while (pages-- > 0) UI_OVAPageDown();
+        if(trap_Argc()>1)UI_OVAGraphicsSection(section);
+        else UI_GraphicsOptionsMenu();
         return qtrue;
     }
     if(!Q_stricmp(cmd,"ui_ova_sound")) {int section=(int)Com_Clamp(0,2,atoi(UI_Argv(1))),i;Menu_Cache();OVA_SystemMenuParent();UI_SoundOptionsMenu();if(section==2 && uis.activemenu){menuframework_s *menu=uis.activemenu;for(i=0;i<menu->nitems;i++){menucommon_s *item=menu->items[i];if(item->id==28 && item->callback){item->callback(item,QM_ACTIVATED);break;}}} if((section==1 || (section==2 && atoi(UI_Argv(2))>0)) && uis.activemenu && uis.activemenu->key)uis.activemenu->key(K_PGDN);return qtrue;}
@@ -1114,7 +1114,13 @@ void UI_Init( void ) {
 	Menu_Cache();
 	ovaDisplayShader=uis.charset;
 	ovaDisplayShaderAttempted=qtrue;
-	UI_Cache_f(); /* OPENVAMPARENA_RUNTIME66_MENU_PRECACHE */
+	/* A connecting client needs the common atlas, not the offline browser,
+     * player roster and bot lists. Submenus retain their own cache hooks. */
+    {
+        uiClientState_t state;
+        trap_GetClientState(&state);
+        if(state.connState==CA_DISCONNECTED)UI_Cache_f();
+    }
 
 	uis.activemenu = NULL;
 	uis.menusp     = 0;
@@ -1369,13 +1375,15 @@ void UI_Refresh( int realtime )
 		return;
 	}
 
-    if (!Q_stricmp(preparation, "ready") && !rosterPrepared && uis.activemenu && (trap_Key_GetCatcher() & KEYCATCH_UI)) {
+    if (!rosterPrepared && uis.activemenu && OVA_IsRootMenu(uis.activemenu) &&
+        !Q_stricmp(preparation, "ready") && (trap_Key_GetCatcher() & KEYCATCH_UI)) {
         rosterPrepared = PlayerSettings_Cache();
     }
 	if ( !( trap_Key_GetCatcher() & KEYCATCH_UI ) ) {
 		return;
 	}
 
+    UI_MapPreviewBegin();
     if (UI_AdminPanelActive()) {
         UI_DrawAdminPanel();
         return;
@@ -1406,7 +1414,7 @@ void UI_Refresh( int realtime )
 
 	UI_OVAScissor(qfalse,0,0,0,0);
 	
-    UI_MapPreviewPump();
+
 
 	// Hide the cursor during the intro only on the title screen.
 	if (OVA_IsRootMenu(uis.activemenu) &&

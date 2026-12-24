@@ -815,7 +815,8 @@ static void CL_ReplayDownload_f( void ) {
 
 void CL_ReplayDownloadInit( void ) {
 	savedTicket=Cvar_Get("cl_replayTransferTicket","",CVAR_PROTECTED|CVAR_ROM);
-	liveHighlights = Cvar_Get( "cl_ovaLiveHighlights", "1", CVAR_ARCHIVE | CVAR_USERINFO | CVAR_PROTECTED );
+	Cvar_Get( "cl_ovaAdvancedExport", "0", CVAR_ARCHIVE | CVAR_PROTECTED );
+    liveHighlights = Cvar_Get( "cl_ovaLiveHighlights", "1", CVAR_ARCHIVE | CVAR_USERINFO | CVAR_PROTECTED );
 	Cvar_CheckRange( liveHighlights, "0", "1", CV_INTEGER );
 	replayDownload.automatic = Cvar_Get( "cl_replayAutoDownload", "1", CVAR_ARCHIVE | CVAR_USERINFO | CVAR_PROTECTED );
 	Cvar_CheckRange( replayDownload.automatic, "0", "1", CV_INTEGER );

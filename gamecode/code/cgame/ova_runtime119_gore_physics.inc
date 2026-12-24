@@ -227,6 +227,21 @@ static qboolean OVA_GoreSupportPatch(localEntity_t *le,const vec3_t point,const 
     if(VectorNormalize(escape)<0.001f){VectorCopy(missing,escape);VectorNormalize(escape);}
     return qfalse;
 }
+/* Only tip into a real drop. Sweep the whole fragment so a wall,
+ * railing or adjacent tread cannot cause repeated sideways kicks. */
+static qboolean OVA_GoreOpenEdge(localEntity_t *le,const vec3_t escape,const vec3_t normal) {
+    trace_t tr;
+    vec3_t start,end,down,dir;
+    VectorMA(escape,-DotProduct(escape,normal),normal,dir);
+    if(VectorNormalize(dir)<.001f)return qfalse;
+    VectorMA(le->refEntity.origin,.5f,normal,start);
+    VectorMA(start,MAX(2.0f,1.5f*le->ovaGibRadius),dir,end);
+    OVA_GoreTrace(le,&tr,start,end);
+    if(tr.startsolid || tr.allsolid || tr.fraction<1)return qfalse;
+    VectorCopy(end,down);down[2]-=3.5f;
+    OVA_GoreTrace(le,&tr,end,down);
+    return !tr.startsolid && !tr.allsolid && tr.fraction==1;
+}
 /* An enclosing hull corner cannot hold an unsupported centre indefinitely.
  * Keep incoming tangent momentum (there is no load-bearing floor friction),
  * then integrate bounded gravity-driven tipping toward the missing support.
@@ -445,7 +460,8 @@ static qboolean OVA_GoreReflect(localEntity_t *le,const trace_t *trace) {
     VectorMA(le->pos.trDelta,outNormal,trace->plane.normal,le->pos.trDelta);
     OVA_GoreSpin(le,velocity,trace->plane.normal,1.0f-retention);
     if(trace->plane.normal[2]>0.65f && outNormal<OVA_GORE_REST_NORMAL_SPEED) {
-        if(trace->entityNum==ENTITYNUM_WORLD && !OVA_GoreSupportPatch(le,point,trace->plane.normal,escape)) {
+        if(trace->entityNum==ENTITYNUM_WORLD && !OVA_GoreSupportPatch(le,point,trace->plane.normal,escape) &&
+           OVA_GoreOpenEdge(le,escape,trace->plane.normal)) {
             /* No stable support polygon: bounded settling clears the corner
              * instead of repeatedly cancelling gravity at the same spot. */
             OVA_GoreContactFall(le,escape,velocity);
@@ -472,7 +488,7 @@ static void OVA_GoreSlideVelocity(localEntity_t *le,float dt) {
     VectorMA(gravity,-DotProduct(gravity,le->ovaGoreSupport),le->ovaGoreSupport,gravity);
     VectorMA(le->pos.trDelta,dt,gravity,le->pos.trDelta);
     speed=VectorLength(le->pos.trDelta);
-    drop=DEFAULT_GRAVITY*le->ovaGoreFriction*(OVA_GoreRolls(le) ? .52f : .78f)*MAX(0.0f,le->ovaGoreSupport[2])*dt;
+    drop=DEFAULT_GRAVITY*le->ovaGoreFriction*(OVA_GoreRolls(le) ? .68f : 1.0f)*MAX(0.0f,le->ovaGoreSupport[2])*dt;
     if(speed<=drop)VectorClear(le->pos.trDelta);
     else if(speed>0)VectorScale(le->pos.trDelta,(speed-drop)/speed,le->pos.trDelta);
 }
@@ -677,7 +693,8 @@ static qboolean OVA_GoreTick(localEntity_t *le) {
             VectorCopy(le->pos.trDelta,gravity);
             if (support.entityNum==ENTITYNUM_WORLD &&
                 (!centerOnTread || ((stopping || cg.time>=le->ovaGoreSlideProbe) &&
-                    !OVA_GoreSupportPatch(le,end,support.plane.normal,gravity)))) {
+                    !OVA_GoreSupportPatch(le,end,support.plane.normal,gravity))) &&
+                OVA_GoreOpenEdge(le,gravity,support.plane.normal)) {
                 le->ovaGoreFloorTravel=0;
                 OVA_GoreContactFall(le,gravity,le->pos.trDelta);
                 le->pos.trType=TR_GRAVITY;le->ovaGoreState=GIB_FLYING;

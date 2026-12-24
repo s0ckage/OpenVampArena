@@ -4,15 +4,19 @@
 #define OVA_SCROLL_W 10
 
 static int OVA_ScrollIndex(menuframework_s *menu,const menucommon_s *item) {
-    int i;if(!menu || !menu->scrollEnabled)return -1;
-    for(i=0;i<menu->scrollCount;i++)if(menu->scrollRows[i]==item)return i;
+    int i;if(!menu || !menu->scrollEnabled || !item)return -1;
+    i=item->scrollIndex;
+    if(i>=0 && i<menu->scrollCount && menu->scrollRows[i]==item)return i;
     return -1;
 }
 qboolean UI_OVAScrollIsRow(menucommon_s *item) {
     return item && OVA_ScrollIndex(item->parent,item)>=0;
 }
 static int OVA_ScrollMaximum(menuframework_s *menu) {
-    int maximum=menu->scrollCount*menu->scrollStep-(menu->scrollBottom-menu->scrollTop);
+    int lines=menu->scrollCount;
+    int maximum;
+    if(menu->scrollSplit)lines=OVA_MAX(menu->scrollSplit,lines-menu->scrollSplit);
+    maximum=lines*menu->scrollStep-(menu->scrollBottom-menu->scrollTop);
     return maximum>0?maximum:0;
 }
 void UI_OVAScrollLayout(menuframework_s *menu) {
@@ -20,28 +24,38 @@ void UI_OVAScrollLayout(menuframework_s *menu) {
     menu->scrollOffset=(int)Com_Clamp(0,OVA_ScrollMaximum(menu),menu->scrollOffset);
     for(i=0;i<menu->scrollCount;i++) {
         menucommon_s *item=menu->scrollRows[i];
-        y=menu->scrollTop+i*menu->scrollStep-menu->scrollOffset;
+        int line=i;
+        if(menu->scrollSplit) {
+            item->left=OVA_UI_CONTENT_LEFT;item->right=315;
+            if(i>=menu->scrollSplit) {
+                line-=menu->scrollSplit;
+                item->left=325;item->right=OVA_UI_RIGHT;
+            }
+            item->x=item->right-9;
+        }
+        y=menu->scrollTop+line*menu->scrollStep-menu->scrollOffset;
         if(menu->scrollRight)item->right=menu->scrollRight;
-        item->y=y+3;item->top=y;item->bottom=y+OVA_UI_ROW_HEIGHT;
+        item->y=y+(menu->scrollStep==OVA_DENSE_STEP?1:3);item->top=y;item->bottom=y+OVA_MIN(menu->scrollStep-1,OVA_UI_ROW_HEIGHT);
     }
 }
 void UI_OVAScrollConfigure(menuframework_s *menu,menucommon_s **rows,int count,
                             int top,int bottom,int step) {
     int i;qboolean same;
-    if(!menu || count<0 || count>MAX_MENUITEMS || top>=bottom || step<OVA_UI_ROW_HEIGHT)return;
+    if(!menu || count<0 || count>MAX_MENUITEMS || top>=bottom || step<OVA_DENSE_STEP)return;
     same=menu->scrollEnabled && count==menu->scrollCount && top==menu->scrollTop && bottom==menu->scrollBottom;
     for(i=0;same && i<count;i++)if(menu->scrollRows[i]!=rows[i])same=qfalse;
     if(!same){menu->scrollOffset=0;menu->scrollDragging=qfalse;}
     menu->scrollEnabled=qtrue;menu->scrollCount=count;
     menu->scrollTop=top;menu->scrollBottom=bottom;menu->scrollStep=step;
-    for(i=0;i<count;i++)menu->scrollRows[i]=rows[i];
+    for(i=0;i<count;i++){menu->scrollRows[i]=rows[i];rows[i]->scrollIndex=i;}
     UI_OVAScrollLayout(menu);
 }
 void UI_OVAScrollEnsure(menuframework_s *menu) {
     menucommon_s *item;int index,top,bottom;
     if(!menu || !menu->scrollEnabled || menu->cursor<0 || menu->cursor>=menu->nitems)return;
     item=menu->items[menu->cursor];index=OVA_ScrollIndex(menu,item);if(index<0)return;
-    top=index*menu->scrollStep;bottom=top+OVA_UI_ROW_HEIGHT;
+    if(menu->scrollSplit && index>=menu->scrollSplit)index-=menu->scrollSplit;
+    top=index*menu->scrollStep;bottom=top+item->bottom-item->top;
     if(top<menu->scrollOffset)menu->scrollOffset=top;
     if(bottom>menu->scrollOffset+menu->scrollBottom-menu->scrollTop)
         menu->scrollOffset=bottom-(menu->scrollBottom-menu->scrollTop);
@@ -120,7 +134,7 @@ qboolean UI_OVAScrollKey(menuframework_s *menu,int key,qboolean down) {
     if(key==K_MOUSE1 && !down){qboolean dragged=menu->scrollDragging;menu->scrollDragging=qfalse;return dragged;}
     if(!down)return qfalse;
     item=Menu_ItemAtCursor(menu);index=OVA_ScrollIndex(menu,item);
-    if(key==K_MOUSE1 && uis.cursorx>=OVA_SCROLL_X-2 && uis.cursorx<=OVA_SCROLL_X+OVA_SCROLL_W+2 &&
+    if(key==K_MOUSE1 && OVA_ScrollMaximum(menu)>0 && uis.cursorx>=OVA_SCROLL_X-2 && uis.cursorx<=OVA_SCROLL_X+OVA_SCROLL_W+2 &&
        uis.cursory>=menu->scrollTop && uis.cursory<=menu->scrollBottom) {
         OVA_ScrollThumb(menu,&y,&h);
         if(uis.cursory>=y && uis.cursory<=y+h) {
@@ -150,11 +164,14 @@ qboolean UI_OVAScrollKey(menuframework_s *menu,int key,qboolean down) {
     if(key==K_DOWNARROW || key==K_KP_DOWNARROW)direction=1;
     if(key==K_TAB)direction=trap_Key_IsDown(K_SHIFT)?-1:1;
     if(direction) {
-        if(index>=0 && key!=K_TAB) {
+        if(key!=K_TAB && item && (item->callback==OVA_CategoryEvent || item->ownerdraw==UI_OVASectionDraw))
+            index=direction>0?-1:menu->scrollCount;
+        if(key!=K_TAB && (index>=0 || (item && (item->callback==OVA_CategoryEvent || item->ownerdraw==UI_OVASectionDraw)))) {
             for(i=index+direction;i>=0 && i<menu->scrollCount;i+=direction) {
                 menucommon_s *next=menu->scrollRows[i];
-                if(!(next->flags&(QMF_HIDDEN|QMF_INACTIVE|QMF_GRAYED))){Menu_SetCursorToItem(menu,next);return qtrue;}
+                if(!(next->flags&(QMF_HIDDEN|QMF_INACTIVE|QMF_GRAYED|QMF_MOUSEONLY))){Menu_SetCursorToItem(menu,next);return qtrue;}
             }
+            if(menu->settingsCategory)return OVA_SettingsFocusCategory(menu,menu->settingsCategory-1);
         }
         for(i=1;i<=menu->nitems;i++) {
             int next=(menu->cursor+menu->nitems+i*direction)%menu->nitems;

@@ -24,7 +24,8 @@ static void OVA_SoundCatalogPage(int page) {
         ovaSound.sections[i].generic.flags&=~QMF_HIGHLIGHT;
         if(i==ovaSound.page)ovaSound.sections[i].generic.flags|=QMF_HIGHLIGHT;
     }
-    UI_OVAScrollConfigure(&ovaSound.menu,rows,count,174,ovaSound.page?304:394,26);
+    ovaSound.menu.scrollSplit=page?0:6;
+    UI_OVAScrollConfigure(&ovaSound.menu,rows,count,174,ovaSound.page?304:395,OVA_DENSE_STEP);
 }
 static sfxHandle_t OVA_SoundCatalogKey(int key) {
     if(!ovaSound.outputPending && UI_OVAResetKey(&ovaSound.menu,key))return menu_move_sound;

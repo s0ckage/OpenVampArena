@@ -104,7 +104,13 @@ static void CG_Deposit(const refEntity_t *gun,int owner,int weapon,qboolean barr
         coat.customShader=cg.muzzleShaders[tier-1][b];
     }
     coat.skinNum=0;
-    coat.shaderRGBA[0]=72;coat.shaderRGBA[1]=6;coat.shaderRGBA[2]=10;coat.shaderRGBA[3]=(barrel && weapon==WP_GAUNTLET)?230:255;
+    coat.shaderRGBA[0]=72;coat.shaderRGBA[1]=6;coat.shaderRGBA[2]=10;coat.shaderRGBA[3]=255;
+    if(weapon==WP_GAUNTLET) {
+        /* The blade carries a translucent film. Keep the underlying metal
+         * visible as the mask grows, with only light spray on the housing. */
+        coat.shaderRGBA[0]=116;coat.shaderRGBA[1]=8;coat.shaderRGBA[2]=12;
+        coat.shaderRGBA[3]=barrel ? 39+20*tier : 28+10*tier;
+    }
     /* The legacy renderer attenuates tier 3 only for its original RGB
      * triplet. Keep that alpha here when using the darker, less saturated coat. */
     if(weapon==WP_ROCKET_LAUNCHER && cg_weapons[weapon].qlWeaponModel){

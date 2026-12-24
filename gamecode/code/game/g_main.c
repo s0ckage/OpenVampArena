@@ -252,6 +252,7 @@ vmCvar_t        g_lagLightning; //Adds a little lag to the lightninggun to make 
 vmCvar_t        g_teleMissiles;
 vmCvar_t        g_teleMissilesMaxTeleports;
 vmCvar_t        g_pushGrenades;
+vmCvar_t g_playerCylinders;
 vmCvar_t        g_newShotgun;
 vmCvar_t        g_movement;
 vmCvar_t        g_crouchSlide;
@@ -571,7 +572,7 @@ static cvarTable_t		gameCvarTable[] = {
 	{ &g_allowVote, "g_allowVote", "1", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qfalse },
         { &g_maxvotes, "g_maxVotes", MAX_VOTE_COUNT, CVAR_ARCHIVE, 0, qfalse },
         { &g_voteRepeatLimit, "g_voteRepeatLimit", "0", CVAR_ARCHIVE, 0, qfalse },
-        { &g_voteNames, "g_voteNames", "/map_restart/nextmap/map/randommap/clientkick/g_doWarmup/timelimit/fraglimit/capturelimit/shuffle/bots/botskill/votenextmap/elimination_activewarmup/balance/g_maxTeamSize/g_preroundShooting/g_ovaBalanceEnable/g_teamBalance/g_teleMissiles/g_pushGrenades/moveplayer/normalwarmup/", CVAR_ARCHIVE, 0, qfalse }, //clientkick g_doWarmup timelimit fraglimit
+        { &g_voteNames, "g_voteNames", "/map_restart/nextmap/map/randommap/clientkick/g_doWarmup/timelimit/fraglimit/capturelimit/shuffle/bots/botskill/votenextmap/elimination_activewarmup/balance/g_maxTeamSize/g_preroundShooting/g_ovaBalanceEnable/g_teamBalance/g_teleMissiles/g_pushGrenades/hitbox/moveplayer/normalwarmup/", CVAR_ARCHIVE, 0, qfalse }, //clientkick g_doWarmup timelimit fraglimit
         { &g_voteBan, "g_voteBan", "0", CVAR_ARCHIVE, 0, qfalse },
         { &g_voteKickProtectAdmins, "g_voteKickProtectAdmins", "0", CVAR_ARCHIVE, 0, qfalse },
         { &g_voteGametypes, "g_voteGametypes", "/0/1/3/4/5/6/7/8/9/10/11/12/", CVAR_SYSTEMINFO | CVAR_ARCHIVE, 0, qfalse },
@@ -686,6 +687,7 @@ static cvarTable_t		gameCvarTable[] = {
         { &g_eqpingAutoTourney, "g_eqpingAutoTourney", "0", CVAR_ARCHIVE, 0, qtrue },
 
         { &g_teleMissiles, "g_teleMissiles", "1", CVAR_ARCHIVE, 0, qtrue },
+        { &g_playerCylinders, "g_playerCylinders", "1", CVAR_SYSTEMINFO, 0, qtrue },
         { &g_pushGrenades, "g_pushGrenades", "1", CVAR_ARCHIVE, 0, qtrue },
         { &g_teleMissilesMaxTeleports, "g_teleMissilesMaxTeleports", "3", CVAR_ARCHIVE, 0, qfalse },
 
@@ -1663,6 +1665,7 @@ static void G_PublishVoteFlags(void) {
         { "g_teamBalance", VF_autoEven },
         { "g_teleMissiles", VF_teleMissiles },
         { "g_pushGrenades", VF_pushGrenades },
+        { "hitbox", VF_hitbox },
         { "moveplayer", VF_moveplayer },
         { "map_restart", VF_map_restart },
         { "map", VF_map },
@@ -1696,6 +1699,16 @@ void G_RegisterCvars( void ) {
 	cvarTable_t	*cv;
 	qboolean remapped = qfalse;
 
+    /* A passed vote in a locked match becomes effective on the next
+     * game initialization, before establishing its rule identity. */
+    {
+        char pending[16];
+        trap_Cvar_VariableStringBuffer("g_nextHitbox",pending,sizeof(pending));
+        if (!strcmp(pending,"0") || !strcmp(pending,"1")) {
+            trap_Cvar_Set("g_playerCylinders",pending);
+            trap_Cvar_Set("g_nextHitbox","");
+        }
+    }
     G_ReadServerFps();
     OVA_RaceMovementBeginMap();
     OVA_ApplyGameplayPreset();
@@ -2212,52 +2225,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 
         PlayerStoreInit();
 
-        //Set vote flags
-        {
-            int voteflags=0;
-            if(allowedVote("elimination_activewarmup"))voteflags|=VF_preround;
-            if(allowedVote("capturelimit"))voteflags|=VF_capturelimit;
-            if(allowedVote("balance"))voteflags|=VF_balance;
-            if(allowedVote("g_maxTeamSize"))voteflags|=VF_teamSize;
-            if(allowedVote("g_preroundShooting"))voteflags|=VF_preroundShooting;
-            if(allowedVote("g_ovaBalanceEnable"))voteflags|=VF_autoBalance;
-            if(allowedVote("g_teamBalance"))voteflags|=VF_autoEven;
-            if(allowedVote("g_teleMissiles"))voteflags|=VF_teleMissiles;
-            if(allowedVote("g_pushGrenades"))voteflags|=VF_pushGrenades;
-            if(allowedVote("moveplayer"))voteflags|=VF_moveplayer;
-            if( allowedVote("map_restart") )
-                voteflags|=VF_map_restart;
-
-            if( allowedVote("map") )
-                voteflags|=VF_map;
-
-            if( allowedVote("clientkick") )
-                voteflags|=VF_clientkick;
-
-            if( allowedVote("shuffle") )
-                voteflags|=VF_shuffle;
-
-            if( allowedVote("nextmap") )
-                voteflags|=VF_nextmap;
-
-            if( allowedVote("g_gametype") )
-                voteflags|=VF_g_gametype;
-
-            if( allowedVote("g_doWarmup") )
-                voteflags|=VF_g_doWarmup;
-
-            if( allowedVote("timelimit") )
-                voteflags|=VF_timelimit;
-
-            if( allowedVote("fraglimit") )
-                voteflags|=VF_fraglimit;
-
-            if( allowedVote("custom") )
-                voteflags|=VF_custom;
-
-            trap_Cvar_Set("voteflags",va("%i",voteflags));
-        }
-
+	G_PublishVoteFlags();
 
 	G_PingEqualizerReset();
 	if (!G_EQPingReapply()) {

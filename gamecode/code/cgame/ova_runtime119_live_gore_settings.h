@@ -13,10 +13,10 @@
  X(LINEAR_KB,cg_gibsLinearVelocityFromKnockback,1,0,3) \
  X(EXPLOSION,cg_gibsVelocityFromExplosionFraction,0.5,0,1) \
  X(EXPLOSION_OFFSET,cg_gibsExplosionDistanceOffset,-3,-16,16) \
- X(RANDOM_KB,cg_gibsRandomVelocityFromKnockback,0.5,0,2) \
- X(VERTICAL_KB,cg_gibsVerticalVelocityFromKnockback,0.2,0,1) \
- X(RANDOM_EXTRA,cg_gibsExtraRandomVelocity,150,0,500) \
- X(VERTICAL_EXTRA,cg_gibsExtraVerticalVelocity,70,0,300) \
+ X(RANDOM_KB,cg_gibsRandomVelocityFromKnockback,0.3,0,2) \
+ X(VERTICAL_KB,cg_gibsVerticalVelocityFromKnockback,0,0,1) \
+ X(RANDOM_EXTRA,cg_gibsExtraRandomVelocity,75,0,500) \
+ X(VERTICAL_EXTRA,cg_gibsExtraVerticalVelocity,0,0,300) \
  X(STOP,cg_gibsPlayerSpeedFromKnockback,0,-1,0) \
  X(STOP_MAX,cg_gibsPlayerSpeedFromKnockbackMaxFraction,-0.5,-1,0) \
  X(BOUNCE,cg_gibsBounceFactor,0.4,0,0.9) \

@@ -624,9 +624,11 @@ static void CL_KeyDownEvent( int key, unsigned time )
 
 		if ( !( Key_GetCatcher( ) & KEYCATCH_UI ) ) {
 			if ( cls.state == CA_ACTIVE && !clc.demoplaying ) {
+				if ( !uivm ) return;
 				VM_Call( uivm, 1, UI_SET_ACTIVE_MENU, UIMENU_INGAME );
 			}
-			else if ( !clc.demoplaying && (cls.state == CA_LOADING || cls.state == CA_PRIMED) ) {
+			else if ( !clc.demoplaying && (cls.state == CA_LOADING || cls.state == CA_PRIMED ||
+		          (cls.state == CA_CONNECTED && cls.startCgame)) ) {
 				// During vid_restart the VM can be absent until the next snapshot.
 				// Never turn a queued back key into an implicit disconnect.
 				return;

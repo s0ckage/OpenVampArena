@@ -146,6 +146,15 @@ static void OVA_MainMenu_Draw(void){
         Com_Printf("OVA_MENU_READY\nOVA_INTRO_FIRST_DRAW\n");
         return;
     }
+    /* A launcher or another application may retain focus. Never leave
+     * the first black frame covering the menu indefinitely. */
+    if(!ovaIntroDone && introClock==0 && uis.realtime-ovaIntroStart>=1500 &&
+       !OVA_StartupIntroFocused()) {
+        ovaIntroDone=qtrue;
+        trap_Cvar_Set("ova_titleIntroDone","1");
+        trap_Cvar_Set("ova_startupIntroState","2");
+        Com_Printf("OVA_INTRO_FOCUS_TIMEOUT\n");
+    }
     if(!ovaIntroDone) {
         int delta=uis.realtime-introPrevious;
         introPrevious=uis.realtime;
@@ -229,13 +238,12 @@ qboolean UI_OVAMainPoint(menucommon_s *m,float x,float y) {
 static void OVA_MainMenu_ItemDraw(void *self){
     menutext_s *item = self;
     const menucommon_s *button = &item->generic;
-    const vec4_t idle = {.075f, .078f, .09f, .87f};
     const vec4_t focus = {.36f, .043f, .10f, 1};
     vec4_t text = {.957f, .957f, .949f, 1};
     const qboolean active = Menu_ItemAtCursor(button->parent) == item;
 
-    UI_OVADrawButtonPlate(button->left, button->top, button->right - button->left,
-        button->bottom - button->top, active ? focus : idle);
+    if(active)UI_OVADrawButtonPlate(button->left, button->top, button->right - button->left,
+        button->bottom - button->top, focus);
     if (!UI_OVADisplayString(button->x, button->y, item->string, text, 16, 200, 1))
         UI_DrawString(button->x, button->y, item->string, UI_CENTER | UI_SMALLFONT, text);
 }

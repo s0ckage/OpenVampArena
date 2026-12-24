@@ -1043,7 +1043,14 @@ static void IN_Minimize( void )
 IN_Startup
 ===========
 */
+static qboolean IN_OfflineExport(void) {
+    static int offline=-1;
+    if (offline<0) offline=getenv("OVA_EXPORT_CLIP") && getenv("OVA_LAUNCHER_PREVIEW");
+    return offline!=0;
+}
+
 void IN_Startup( void ) {
+    if (IN_OfflineExport()) return;
 	Com_DPrintf( "\n------- Input Initialization -------\n" );
 	IN_StartupMouse();
 #ifdef USE_JOYSTICK
@@ -1090,6 +1097,7 @@ IN_Init
 void IN_Restart_f( void );
 
 void IN_Init( void ) {
+    if (IN_OfflineExport()) return;
 	if ( inputInitialized ) return;
 	inputInitialized = qtrue;
 
@@ -1153,6 +1161,7 @@ between a deactivate and an activate.
 ===========
 */
 void IN_Activate( qboolean active ) {
+    if (IN_OfflineExport()) return;
 
 	if ( !active ) {
 		IN_DeactivateMouse();
@@ -1168,6 +1177,7 @@ Called every frame, even if not generating commands
 ==================
 */
 void IN_Frame( void ) {
+    if (IN_OfflineExport()) return;
 	// post joystick events
 #ifdef USE_JOYSTICK
 	IN_JoyMove();

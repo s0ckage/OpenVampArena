@@ -3893,6 +3893,7 @@ void G_PrintVoteCommands(gentity_t *ent) {
 		strcat(buffer, " balance\n");
 	if(allowedVote("bots"))
 		strcat(buffer, " bots <n>\n");
+	if (allowedVote("hitbox")) strcat(buffer," hitbox <ql|q3e>\n");
 	if(allowedVote("botskill"))
 		strcat(buffer, " botskill <n>\n");
 	if(allowedVote("lock"))
@@ -3950,6 +3951,16 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 	trap_Argv( 1, arg1, sizeof( arg1 ) );
 	trap_Argv( 2, arg2, sizeof( arg2 ) );
 
+    if (!Q_stricmp(arg1,"hitbox")) {
+        if (trap_Argc()!=3) {
+            trap_SendServerCommand(ent-g_entities,"print \"Usage: callvote hitbox ql|q3e\n\"");
+            return;
+        }
+        if (!Q_stricmp(arg2,"ql") || !Q_stricmp(arg2,"new")) Q_strncpyz(arg2,"1",sizeof(arg2));
+        else if (!Q_stricmp(arg2,"q3e") || !Q_stricmp(arg2,"old")) Q_strncpyz(arg2,"0",sizeof(arg2));
+        else if (strcmp(arg2,"0") && strcmp(arg2,"1")) return;
+    }
+
 	if (!Q_stricmp(arg1, "map") && OVA_GeneratedMapId(arg2)) {
         if (g_gametype.integer != GT_RACE || arg2[2]!='1') return;
         Q_strncpyz(arg1, "randommap", sizeof(arg1));
@@ -3983,7 +3994,7 @@ void Cmd_CallVote_f( gentity_t *ent ) {
         } else if ( !Q_stricmp( arg1, "shuffle" ) ) {
         } else if ( !Q_stricmp( arg1, "balance" ) ) {
         } else if ( !Q_stricmp( arg1, "bots" ) ) {
-        } else if ( !Q_stricmp( arg1, "botskill" ) ) {
+        } else if ( !Q_stricmp( arg1, "botskill" ) || !Q_stricmp(arg1,"hitbox") ) {
         } else if ( !Q_stricmp( arg1, "lock" ) ) {
         } else if ( !Q_stricmp( arg1, "unlock" ) ) {
         } else if ( !Q_stricmp( arg1, "arena" ) ) {
@@ -4029,7 +4040,13 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 	level.voteLightAllowed = qtrue;
 	level.votePassRatio = -1;
 
-    if(!Q_stricmp(arg1,"normalwarmup")) {
+    if (!Q_stricmp(arg1,"hitbox")) {
+        const int cylinders = arg2[0]=='1';
+        Com_sprintf(level.voteString,sizeof(level.voteString),"hitbox %d",cylinders);
+        Com_sprintf(level.voteDisplayString,sizeof(level.voteDisplayString),"Hitboxes: %s%s?",
+            cylinders ? "Quake Zero (cylinder)" : "Q3E (box)",level.ovaRulesLocked ? " next match" : "");
+        level.voteLightAllowed=qfalse;
+    } else if(!Q_stricmp(arg1,"normalwarmup")) {
         level.ovaDuel.voteEpoch=level.ovaDuel.epoch;
         Q_strncpyz(level.voteString,"normalwarmup",sizeof(level.voteString));
         Q_strncpyz(level.voteDisplayString,"Return to normal warmup?",sizeof(level.voteDisplayString));

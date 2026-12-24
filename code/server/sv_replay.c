@@ -1283,14 +1283,13 @@ static void Replay_ConsiderHighlight( const char *value ) {
 	}
 	if ( !OVA_HighlightParse( value, strlen(value), &clip ) ||
 		 clip.kind == OVA_HIGHLIGHT_ROUND_END || clip.impact != sv.time ||
-		 !replay.playerSince[clip.attacker] || sv.time > INT_MAX - 3200 ||
+		 !replay.playerSince[clip.attacker] || sv.time > INT_MAX - 6000 ||
 		 replay.playerConnection[clip.attacker] != svs.clients[clip.attacker].lastConnectTime ) return;
 
 	/* Expand from the verified shot, bounded by this life, round and the
 	 * decoder window. Never pull warmup or a previous occupant into a cut. */
-	clip.end = MIN( clip.start + (int64_t)OVA_HIGHLIGHT_MAX_MSEC, clip.end + (int64_t)750 );
-	clip.start = MAX( MAX( replay.firstTime, replay.playerSince[clip.attacker] ),
-		MAX( replay.roundStartTime, MAX( clip.start - 950, clip.end - OVA_HIGHLIGHT_MAX_MSEC ) ) );
+	OVA_HighlightWindow( &clip, MAX( replay.roundStartTime,
+		MAX( replay.firstTime, replay.playerSince[clip.attacker] ) ) );
 	if ( clip.impact - clip.start < 420 ) return;
 	for ( i = 0; i < REPLAY_HIGHLIGHT_CANDIDATES; ++i ) {
 		ovaHighlight_t *pending = &replay.highlights[i];

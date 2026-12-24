@@ -10,6 +10,7 @@ static qboolean OVA_UniformOption(menucommon_s *item) {
 }
 static const char *OVA_MenuAction(menucommon_s *item) {
     const char *name;
+    if(item->actionLabel)return item->actionLabel;
     if(item->type==MTYPE_PTEXT) {
         name=((menutext_s*)item)->string;
         if(name && (!Q_stricmp(name,"<") || !Q_stricmp(name,">")))return NULL;
@@ -156,10 +157,10 @@ static float OVA_SliderTrackLeft(const menucommon_s *item) {
      * the handle margin. Hit testing shares these coordinates. */
     if (item->name && (!Q_stricmp(item->name,"Resolution:") ||
         !Q_stricmp(item->name,"Refresh rate:"))) return item->right - 222;
-    return item->right - 184;
+    return item->right - (OVA_SPLIT(item)?112:184);
 }
 
-#define OVA_SLIDER_TRACK_WIDTH 92.0f
+#define OVA_SLIDER_TRACK_WIDTH (OVA_SPLIT(item)?54.0f:92.0f)
 
 static void OVA_DrawSliderTrack(const menucommon_s *item, float fraction,
                                 const char *value, float *color) {
@@ -172,7 +173,10 @@ static void OVA_DrawSliderTrack(const menucommon_s *item, float fraction,
     UI_FillRect(x, item->y + 5, width, 4, trough);
     UI_FillRect(x, item->y + 5, width * fraction, 4, fill);
     UI_FillRect(x + width * fraction - 2, item->y + 2, 4, 10, color);
-    UI_DrawString(item->right - 10, item->y, value, UI_RIGHT | UI_SMALLFONT, color);
+    if(OVA_DENSE(item)) {
+        float room=OVA_SPLIT(item)?50:80;
+        UI_OVADrawSizedLabel(item->right-5-OVA_MIN(room,UI_OVASizedLabelWidth(value,10)),item->y+2,value,room,10,color);
+    } else UI_DrawString(item->right - 10, item->y, value, UI_RIGHT | UI_SMALLFONT, color);
 }
 
 static float OVA_SliderUnits(const menuslider_s *s,float *offset,const char **suffix) {
@@ -282,7 +286,7 @@ void UI_OVASetAccept(menucommon_s *item,qboolean pending) {
 static int OVA_VisibleRowIndex(menucommon_s *item) {
     menuframework_s *menu=item?item->parent:NULL;int i,index=0;
     if(!menu)return 0;
-    if(menu->scrollEnabled)for(i=0;i<menu->scrollCount;i++)if(menu->scrollRows[i]==item)return i;
+    if(UI_OVAScrollIsRow(item))return item->scrollIndex;
     for(i=0;i<menu->nitems;i++) {
         menucommon_s *row=menu->items[i];
         if(row==item)return index;

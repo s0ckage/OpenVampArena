@@ -834,7 +834,9 @@ void Sys_SetProcessPriority( int priority ) {
 	static const DWORD classes[] = { NORMAL_PRIORITY_CLASS, ABOVE_NORMAL_PRIORITY_CLASS, HIGH_PRIORITY_CLASS };
 	HANDLE process = GetCurrentProcess();
 
-	if ( GetPriorityClass( process ) != classes[priority] && !SetPriorityClass( process, classes[priority] ) )
+	/* Preserve the detached encoder's below-normal scheduling class. */
+    if ( launcherPreviewProcess && getenv("OVA_EXPORT_CLIP") ) return;
+    if ( GetPriorityClass( process ) != classes[priority] && !SetPriorityClass( process, classes[priority] ) )
 		Com_Printf( "Could not apply com_priority %d (Windows error %lu)\n", priority, (unsigned long)GetLastError() );
 }
 

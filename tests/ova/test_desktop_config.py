@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class GraphicsContract(unittest.TestCase):
     def test_presets_do_not_capture_input(self):
         code = (ROOT / "code/qcommon/graphics_profile.inc").read_text()
-        options = code.split("gfxOptions[] = {", 1)[1].split("};", 1)[0]
+        options = (ROOT / "code/qcommon/graphics_profiles.def").read_text()
         for name in ("sensitivity", "cl_mouseAccel", "rate", "com_maxfps", "cg_fov"):
             self.assertNotIn('"' + name + '"', options)
         for slot in ("_customVK", "_customGL1", "_customGL2"):

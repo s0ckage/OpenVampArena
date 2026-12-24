@@ -26,14 +26,14 @@ class Cinema(unittest.TestCase):
             self.assertFalse(is_boot_glow(key))
 
     def test_profile(self):
-        source = (ROOT / "code/qcommon/graphics_profile.inc").read_text()
+        source = (ROOT / "code/qcommon/graphics_profiles.def").read_text()
         rows = {}
         for line in source.splitlines():
             if "GFX_VK" in line or "GFX_ALL" in line:
                 fields = re.findall(r'"([^"]*)"', line)
-                if len(fields) == 4:
+                if len(fields) in (6, 7):
                     rows[fields[0]] = fields[1:]
-        self.assertEqual(rows["r_mapGreyScale"], ["", "", ""])
+        self.assertEqual(rows["r_mapGreyScale"], [""] * 5)
         for key, value in {
             "r_depthOfFieldStrength": "35",
             "r_dofFocusDistance": "340",
@@ -50,8 +50,8 @@ class Cinema(unittest.TestCase):
                 self.assertEqual(rows[key][-1], value)
 
     def test_parallax_depth_and_reset(self):
-        engine = (ROOT / "code/qcommon/graphics_profile.inc").read_text()
-        self.assertIn('{ "r_baseParallax", GFX_VK|GFX_GL2, "0", "0.002", "0.003" }', engine)
+        engine = (ROOT / "code/qcommon/graphics_profiles.def").read_text()
+        self.assertIn('{ "r_baseParallax", GFX_VK|GFX_GL2, "0", "0", "0.002", "0.002", "0.003" }', engine)
         launcher = ROOT / "tools/ova/launcher"
         guide = json.loads((launcher / "cvars.json").read_bytes())
         self.assertEqual(guide["r_baseParallax"][-1], "0.002")

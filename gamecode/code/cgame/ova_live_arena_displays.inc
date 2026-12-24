@@ -295,7 +295,8 @@ void CG_ArenaBoardHit(int owner, const vec3_t point, qboolean hitscan) {
             float facing = -DotProduct(ray, ad->normal);
             if (facing < .001f) continue;
             gap = DotProduct(eye, ad->normal) / facing;
-            if (gap >= closest || gap > 1.0f + 1.75f/facing) continue;
+            /* Brush epsilon and two event snaps can stop a hit two units short. */
+            if (gap >= closest || gap > 1.0f + 2.125f/facing) continue;
             VectorMA(eye, gap, ray, delta);
         } else {
             VectorSubtract(point, ad->center, delta);

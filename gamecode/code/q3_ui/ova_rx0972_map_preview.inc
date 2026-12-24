@@ -5,7 +5,8 @@ static struct {
     char path[MAX_QPATH+16];
     qhandle_t shader;
 } ovaShots[OVA_SHOT_BUCKETS];
-static int ovaShotCursor,ovaShotTotal,ovaShotNextCheck;
+static int ovaShotLoads;
+static qboolean ovaGridDrawing;
 static qboolean ovaShotOnline;
 static qhandle_t ovaMapUnknown;
 
@@ -33,6 +34,9 @@ qhandle_t UI_MapPreview(const char *path) {
         }
         key=(key+1)&(OVA_SHOT_BUCKETS-1);
     }
+    /* Always serve cached cards. Defer cold loads beyond the frame budget. */
+    if(ovaGridDrawing && ovaShotLoads>=1)return 0;
+    ovaShotLoads++;
     Com_sprintf(compact,sizeof(compact),"levelshots/ova/%s",path+11);
     shot=trap_R_RegisterShaderNoMip(compact);
     if(!shot) {
@@ -46,33 +50,22 @@ qhandle_t UI_MapPreview(const char *path) {
     return ovaShots[key].shader;
 }
 
-static void UI_MapPreviewPump(void) {
+qboolean UI_MapGridCanPrefetch(void) {return !ovaShotLoads && !ovaShotOnline;}
+void UI_DrawMapGrid(menuframework_s *menu) {
+    ovaGridDrawing=qtrue;
+    Menu_Draw(menu);
+    ovaGridDrawing=qfalse;
+}
+/* Demand-driven. Only active grids request neighbours, never other menus. */
+static void UI_MapPreviewBegin(void) {
     uiClientState_t state;
-    const char *info,*name;
-    char path[MAX_QPATH+16];
+    int i;
+    ovaShotLoads=0;
     trap_GetClientState(&state);
-    if (ovaShotOnline!=(state.connState==CA_ACTIVE)) {
-
-        /* Positive handles survive within this VM. Retry misses after the
-         * server has mounted its packages, without breaking hash chains. */
-        int i;
-        ovaShotOnline=state.connState==CA_ACTIVE;
-        for(i=0;i<OVA_SHOT_BUCKETS;i++)
-            if(ovaShots[i].shader==ovaMapUnknown)ovaShots[i].shader=0;
-        ovaShotTotal=ovaShotCursor=ovaShotNextCheck=0;
-    }
-    if(ovaShotCursor>=ovaShotTotal) {
-        if(uis.realtime<ovaShotNextCheck)return;
-        ovaShotNextCheck=uis.realtime+1000;
-        ovaShotTotal=UI_GetNumArenas();
-        if(ovaShotCursor>=ovaShotTotal)return;
-    }
-    info=UI_GetArenaInfoByNumber(ovaShotCursor++);
-    if(!info)return;
-    name=Info_ValueForKey(info,"map");
-    if(!*name)return;
-    Com_sprintf(path,sizeof(path),"levelshots/%s",name);
-    UI_MapPreview(path);
+    if(ovaShotOnline==(state.connState==CA_ACTIVE))return;
+    ovaShotOnline=state.connState==CA_ACTIVE;
+    for(i=0;i<OVA_SHOT_BUCKETS;i++)
+        if(ovaShots[i].shader==ovaMapUnknown)ovaShots[i].shader=0;
 }
 void UI_DrawGeneratorCard(float x,float y,float width,float height,const char *label) {
     UI_FillRect(x+2,y+2,width-4,height-4,color_black);

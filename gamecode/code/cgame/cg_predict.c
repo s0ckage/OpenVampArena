@@ -275,10 +275,9 @@ static void CG_ClipMoveToEntities ( const vec3_t start, const vec3_t mins, const
 			bmins[2] = -zd;
 			bmaxs[2] = zu;
 
-            if (!predict && mask==MASK_SHOT && cgs.ovaQlPhysics && ent->eType==ET_PLAYER &&
-                !(ent->eFlags & EF_DEAD) && (!mins || VectorCompare(mins,vec3_origin)) &&
-                (!maxs || VectorCompare(maxs,vec3_origin))) {
-                OVA_PlayerShot(&trace,start,end,cent->lerpOrigin,bmins,bmaxs);
+            if (!predict && (mask==MASK_SHOT || mask==(MASK_SHOT & ~CONTENTS_CORPSE)) &&
+                cgs.ovaPlayerCylinders && ent->eType==ET_PLAYER && !(ent->eFlags & EF_DEAD)) {
+                OVA_WeaponHull(&trace,start,end,cent->lerpOrigin,bmins,bmaxs,mins,maxs);
                 if(trace.fraction<tr->fraction) {
                     trace.entityNum=ent->number;
                     *tr=trace;

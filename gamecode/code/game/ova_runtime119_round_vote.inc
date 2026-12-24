@@ -9,6 +9,15 @@ static qboolean OVA_ParsePreRoundVote(const char *value,int *seconds) {
 static qboolean OVA_ValidateRoundVote(gentity_t *ent,const char *name,const char *value) {
     int seconds,i,count,values[OVA_PREROUND_MAX_VALUES];
     char configured[MAX_CVAR_VALUE_STRING];
+    if (!Q_stricmp(name,"hitbox")) {
+        if (trap_Argc()!=3 || !value || (strcmp(value,"0") && strcmp(value,"1"))) return qfalse;
+        trap_Cvar_VariableStringBuffer("g_nextHitbox",configured,sizeof(configured));
+        if (!level.ovaRulesLocked || !configured[0])
+            trap_Cvar_VariableStringBuffer("g_playerCylinders",configured,sizeof(configured));
+        if (strcmp(value,configured)) return qtrue;
+        trap_SendServerCommand(ent-g_entities,"print \"Hitboxes already selected.\n\"");
+        return qfalse;
+    }
     if(level.ovaRulesLocked && (!Q_stricmp(name,"capturelimit") || !Q_stricmp(name,"timelimit"))) {
         trap_SendServerCommand(ent-g_entities,"print \"Match rules are locked.\n\"");return qfalse;
     }

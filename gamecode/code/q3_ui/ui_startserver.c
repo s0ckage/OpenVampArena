@@ -47,8 +47,8 @@ START SERVER MENU *****
 #define GAMESERVER_ARROWSL		"menu/art_blueish/gs_arrows_l"
 #define GAMESERVER_ARROWSR		"menu/art_blueish/gs_arrows_r"
 
-#define MAX_MAPROWS 2
-#define MAX_MAPCOLS 4
+#define MAX_MAPROWS OVA_MAP_ROWS
+#define MAX_MAPCOLS OVA_MAP_COLS
 #define MAX_MAPSPERPAGE	(MAX_MAPROWS * MAX_MAPCOLS)
 
 //#define	MAX_SERVERSTEXT	8192
@@ -75,6 +75,7 @@ typedef struct {
 	int previewStep;
 	char maplabels[MAX_MAPSPERPAGE][MAX_QPATH];
     qhandle_t mapshots[MAX_MAPSPERPAGE];
+    char shotPaths[MAX_MAPSPERPAGE][MAX_QPATH+16];
 	menubitmap_s	arrows;
 	menubitmap_s	prevpage;
 	menubitmap_s	nextpage;
@@ -218,23 +219,25 @@ static void OVA_MapLabelDraw(void *pointer) {
     menutext_s *item=pointer;int slot=item->generic.id-ID_PICTURES;
     vec4_t fill={.065f,.065f,.073f,1},wine={.298f,.0275f,.0824f,1};
     if(slot<0 || slot>=MAX_MAPSPERPAGE)return;
-    UI_FillRect(item->generic.x,item->generic.y,130,118,fill);
-    if(item->generic.flags&QMF_HIGHLIGHT)UI_FillRect(item->generic.x,item->generic.y,130,118,wine);
-    else if(Menu_ItemAtCursor(item->generic.parent)==item)UI_FillRect(item->generic.x,item->generic.y,130,118,listbar_color);
+    UI_FillRect(item->generic.x,item->generic.y,OVA_CARD_WIDTH,OVA_CARD_HEIGHT,fill);
+    if(item->generic.flags&QMF_HIGHLIGHT)UI_FillRect(item->generic.x,item->generic.y,OVA_CARD_WIDTH,OVA_CARD_HEIGHT,wine);
+    else if(Menu_ItemAtCursor(item->generic.parent)==item)UI_FillRect(item->generic.x,item->generic.y,OVA_CARD_WIDTH,OVA_CARD_HEIGHT,listbar_color);
     /* Same 4:3 card and caption as the existing ingame map picker. */
     {
         int index=s_startserver.page*MAX_MAPSPERPAGE+slot;
         if(index<s_startserver.nummaps && s_startserver.maplist[index]<0) {
-            UI_DrawGeneratorCard(item->generic.x,item->generic.y,130,118,item->string);
-            UI_DrawMapCardState(item->generic.x, item->generic.y, 130, 118, &item->generic,
+            UI_DrawGeneratorCard(item->generic.x,item->generic.y,OVA_CARD_WIDTH,OVA_CARD_HEIGHT,item->string);
+            UI_DrawMapCardState(item->generic.x, item->generic.y, OVA_CARD_WIDTH, OVA_CARD_HEIGHT, &item->generic,
                         (item->generic.flags & QMF_HIGHLIGHT) != 0);
             return;
         }
 
     }
-    UI_DrawHandlePic(item->generic.x+1,item->generic.y+1,128,96,s_startserver.mapshots[slot]);
-    UI_OVADrawSizedLabel(item->generic.x+4,item->generic.y+101,item->string,122,10,item->color);
-    UI_DrawMapCardState(item->generic.x, item->generic.y, 130, 118, &item->generic,
+    if(!s_startserver.mapshots[slot])
+        s_startserver.mapshots[slot]=UI_MapPreview(s_startserver.shotPaths[slot]);
+    if(s_startserver.mapshots[slot])UI_DrawHandlePic(item->generic.x+1,item->generic.y+1,84,63,s_startserver.mapshots[slot]);
+    UI_OVADrawSizedLabel(item->generic.x+4,item->generic.y+66,item->string,78,9,item->color);
+    UI_DrawMapCardState(item->generic.x, item->generic.y, OVA_CARD_WIDTH, OVA_CARD_HEIGHT, &item->generic,
                         (item->generic.flags & QMF_HIGHLIGHT) != 0);
 }
 static void StartServer_Update( void ) {
@@ -259,7 +262,8 @@ static void StartServer_Update( void ) {
             info=UI_GetArenaInfoByNumber(s_startserver.maplist[index]);
             Q_strncpyz(s_startserver.maplabels[i],Info_ValueForKey(info,"map"),sizeof(s_startserver.maplabels[i]));
             Com_sprintf(shot,sizeof(shot),"levelshots/%s",s_startserver.maplabels[i]);
-            s_startserver.mapshots[i]=UI_MapPreview(shot);
+            Q_strncpyz(s_startserver.shotPaths[i],shot,sizeof(s_startserver.shotPaths[i]));
+            s_startserver.mapshots[i]=0;
             {
                 const char *title=Info_ValueForKey(info,"longname");
                 if(title && *title)Q_strncpyz(s_startserver.maplabels[i],title,sizeof(s_startserver.maplabels[i]));
@@ -271,14 +275,15 @@ static void StartServer_Update( void ) {
         /* Refresh mouse bounds after page changes: Menu_AddItem ran while
          * the string was empty. Column spacing reserves focus padding. */
         item->generic.left=item->generic.x;
-        item->generic.right=item->generic.x+130;
+        item->generic.right=item->generic.x+OVA_CARD_WIDTH;
         item->generic.top=item->generic.y;
-        item->generic.bottom=item->generic.y+118;
+        item->generic.bottom=item->generic.y+OVA_CARD_HEIGHT;
     }
     s_startserver.prevpage.generic.flags &= ~QMF_INACTIVE;
     s_startserver.nextpage.generic.flags &= ~QMF_INACTIVE;
     if(!s_startserver.page)s_startserver.prevpage.generic.flags |= QMF_INACTIVE;
     if(s_startserver.page>=s_startserver.maxpages-1)s_startserver.nextpage.generic.flags |= QMF_INACTIVE;
+    s_startserver.next.generic.actionLabel=OVA_RaceHostSelected()?"START RACE":"NEXT";
     if(!s_startserver.nummaps) {
         s_startserver.next.generic.flags |= QMF_INACTIVE|QMF_GRAYED;
         Q_strncpyz(s_startserver.mapname.string,"NO MAPS FOUND",64);
@@ -385,6 +390,7 @@ static void StartServer_MenuEvent( void* ptr, int event ) {
 		break;
 
 	case ID_STARTSERVERNEXT:
+        if(s_startserver.currentmap<0 || s_startserver.currentmap>=s_startserver.nummaps)return;
         if(s_startserver.maplist[s_startserver.currentmap]<0) {
             if (trap_Cvar_VariableValue("ui_ovaGenerationActive")) return;
             trap_Cmd_ExecuteText(EXEC_APPEND,"ova_create_generated random RACE\n");
@@ -452,10 +458,10 @@ static void OVA_RacePickerDraw(void) {
         if(page<s_startserver.maxpages)s_startserver.page=page;
         StartServer_Update();
     }
-    Menu_Draw(&s_startserver.menu);
+    UI_DrawMapGrid(&s_startserver.menu);
     UI_OVADrawMapGenerationStatus(405);
     OVA_MapScrollDraw();
-    i=UI_MapPreviewNeighbor(s_startserver.page*MAX_MAPSPERPAGE,MAX_MAPSPERPAGE,
+    i=!UI_MapGridCanPrefetch() ? -1 : UI_MapPreviewNeighbor(s_startserver.page*MAX_MAPSPERPAGE,MAX_MAPSPERPAGE,
                             s_startserver.nummaps,&s_startserver.previewStep);
     if(i>=0 && s_startserver.maplist[i]>=0) {
         char path[MAX_QPATH+16];
@@ -506,6 +512,7 @@ static void OVA_MapSelectPage(int page) {
     int slot=s_startserver.currentmap-s_startserver.page*MAX_MAPSPERPAGE;
     if(page<0)page=0;if(page>=s_startserver.maxpages)page=s_startserver.maxpages-1;if(page<0)page=0;
     if(slot<0 || slot>=MAX_MAPSPERPAGE)slot=0;
+    if(page==s_startserver.page)return;
     s_startserver.page=page;s_startserver.currentmap=page*MAX_MAPSPERPAGE+slot;
     if(s_startserver.currentmap>=s_startserver.nummaps)s_startserver.currentmap=s_startserver.nummaps>0?s_startserver.nummaps-1:0;
     StartServer_Update();
@@ -524,6 +531,22 @@ static sfxHandle_t OVA_MapPageKey(int key) {
     menucommon_s *item=Menu_ItemAtCursor(&s_startserver.menu);
     if(key==K_MOUSE1 && uis.cursorx>=589 && uis.cursorx<=603 && uis.cursory>=128 && uis.cursory<=370 && s_startserver.maxpages>1) {
         ovaMapScrollDragging=qtrue;OVA_MapScrollDraw();return menu_move_sound;
+    }
+    if(item && item->id>=ID_PICTURES && item->id<ID_PICTURES+MAX_MAPSPERPAGE) {
+        int delta=0,index;
+        switch(key) {
+        case K_UPARROW:case K_KP_UPARROW:delta=-MAX_MAPCOLS;break;
+        case K_DOWNARROW:case K_KP_DOWNARROW:delta=MAX_MAPCOLS;break;
+        case K_LEFTARROW:case K_KP_LEFTARROW:delta=-1;break;
+        case K_RIGHTARROW:case K_KP_RIGHTARROW:delta=1;break;
+        }
+        if(delta) {
+            index=s_startserver.page*MAX_MAPSPERPAGE+item->id-ID_PICTURES+delta;
+            if(index<0 || index>=s_startserver.nummaps)return menu_null_sound;
+            if(index/MAX_MAPSPERPAGE!=s_startserver.page)OVA_MapSelectPage(index/MAX_MAPSPERPAGE);
+            Menu_SetCursorToItem(&s_startserver.menu,&s_startserver.mapbuttons[index%MAX_MAPSPERPAGE]);
+            return menu_move_sound;
+        }
     }
     if((key==K_LEFTARROW || key==K_RIGHTARROW || key==K_PGUP || key==K_PGDN || key==K_MWHEELUP || key==K_MWHEELDOWN) && (!item || item->type!=MTYPE_FIELD)) {
         int direction=(key==K_LEFTARROW || key==K_PGUP || key==K_MWHEELUP)?-1:1;
@@ -580,9 +603,9 @@ static void StartServer_MenuInit( void ) {
         item->generic.flags=QMF_LEFT_JUSTIFY|QMF_PULSEIFFOCUS;
         item->generic.id=ID_PICTURES+i;
         item->generic.callback=StartServer_MapEvent;
-        item->generic.x=53+(i%MAX_MAPCOLS)*134;
+        item->generic.x=OVA_CARD_X(i);
         item->generic.ownerdraw=OVA_MapLabelDraw;
-        item->generic.y=128+(i/MAX_MAPCOLS)*122;
+        item->generic.y=OVA_CARD_Y(i);
         item->string=s_startserver.maplabels[i];
         item->style=UI_LEFT|UI_SMALLFONT;item->color=color_white;
     }

@@ -854,6 +854,15 @@ void G_ExecutePendingVote(void) {
     level.voteExecuteTime = 0;
     level.ovaMapNoticeAt = 0;
     if (team == TEAM_FREE) {
+        if (!strcmp(level.voteString,"hitbox 0") || !strcmp(level.voteString,"hitbox 1")) {
+            if (g_allowVote.integer && allowedVote("hitbox")) {
+                const char *value = level.voteString[7]=='1' ? "1" : "0";
+                trap_Cvar_Set(level.ovaRulesLocked ? "g_nextHitbox" : "g_playerCylinders",value);
+                G_Printf("Hitbox vote applied: %s%s\n",value[0]=='1'?"Quake Zero":"Q3E",
+                         level.ovaRulesLocked?" next match":"");
+            }
+            return;
+        }
         if(!Q_stricmp(level.voteString,"normalwarmup")) {
             if(g_allowVote.integer && allowedVote("normalwarmup"))OVA_NormalWarmupVote();
             return;

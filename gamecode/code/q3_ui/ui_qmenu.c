@@ -1891,8 +1891,6 @@ void Menu_Cache( void )
 
 /* Per-row defaults use the same plate, placement and Delete shortcut as
  * Display/Graphics. Cache defaults on menu creation, never on every frame. */
-#define OVA_ROW_RESET_X 343
-#define OVA_ROW_RESET_W 51
 
 void UI_OVARowDefault(menucommon_s *item,float value) {
     if(item->type==MTYPE_SLIDER) {
@@ -1944,7 +1942,7 @@ static qboolean OVA_RowResetVisible(menucommon_s *item) {
 }
 
 static qboolean OVA_RowResetHover(menucommon_s *item) {
-    return uis.cursorx>=OVA_ROW_RESET_X && uis.cursorx<OVA_ROW_RESET_X+OVA_ROW_RESET_W &&
+    return uis.cursorx>=OVA_RESET_X(item) && uis.cursorx<OVA_RESET_X(item)+OVA_RESET_W(item) &&
         uis.cursory>=item->top && uis.cursory<item->bottom;
 }
 
@@ -1969,8 +1967,10 @@ void UI_OVADrawResets(menuframework_s *menu) {
     for(i=0;i<menu->nitems;i++) {
         menucommon_s *item=menu->items[i];
         if(!OVA_RowResetVisible(item))continue;
-        UI_OVADrawButtonPlate(OVA_ROW_RESET_X,item->top+1,OVA_ROW_RESET_W,OVA_UI_ROW_HEIGHT-2,
+        UI_OVADrawButtonPlate(OVA_RESET_X(item),item->top+1,OVA_RESET_W(item),item->bottom-item->top-2,
             OVA_RowResetHover(item)?focus:idle);
-        UI_DrawString(OVA_ROW_RESET_X+OVA_ROW_RESET_W/2,item->y,"RESET",UI_CENTER|UI_SMALLFONT,color_white);
+        if(OVA_DENSE(item))
+            UI_OVADrawSizedLabel(OVA_RESET_X(item)+OVA_RESET_W(item)/2-11,item->y+3,"RESET",22,8,color_white);
+        else UI_DrawString(OVA_RESET_X(item)+OVA_RESET_W(item)/2,item->y,"RESET",UI_CENTER|UI_SMALLFONT,color_white);
     }
 }

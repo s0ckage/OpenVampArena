@@ -20,9 +20,14 @@
 #define OVA_REPLAY_AWARD_TYPES 30
 #define OVA_REPLAY_BASIC_AWARDS 6
 #define OVA_REPLAY_MATCH_END_CUE 11
-#define OVA_HIGHLIGHT_MAX_MSEC 10000
+#define OVA_HIGHLIGHT_MAX_MSEC 18000
 #define OVA_HIGHLIGHT_LIVE_LEAD_MAX 7500
 #define OVA_HIGHLIGHT_TITLE_LEAD_MS 2600
+/* Negative values are presentation states, positive values are server times. */
+#define OVA_REVIEW_PLAYING (-1)
+#define OVA_REVIEW_SELECT (-2)
+#define OVA_REVIEW_SCORE (-3)
+#define OVA_REVIEW_DONE (-4)
 #define OVA_PODIUM_SIZE 3
 #define OVA_PODIUM_GAP_MS 1700
 #define OVA_PODIUM_GRACE_MS 2000

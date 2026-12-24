@@ -60,7 +60,8 @@ HEADER = r"""
 #define ID_INLINE inline
 #define MAX_CLIENTS 64
 #define OVA_PODIUM_SIZE 3
-#define OVA_HIGHLIGHT_MAX_MSEC 10000
+#define OVA_HIGHLIGHT_MAX_MSEC 18000
+#define MIN(a,b) ((a)<(b)?(a):(b))
 #define REPLAY_BOARD_CANDIDATES 8
 #define ARRAY_LEN(a) (sizeof(a)/sizeof(a[0]))
 #define MAX(a,b) ((a)>(b)?(a):(b))
@@ -83,6 +84,14 @@ static ovaHighlight_t parse(const char *text) {
 }
 int main(void) {
     ovaHighlight_t packets[3];
+    ovaHighlight_t single = parse("1 1 3 10500 12000 13400 260");
+    ovaHighlight_t pair = parse("8 1 3 8000 12000 13400 260 2");
+    OVA_HighlightWindow(&single,0);
+    assert(single.start==4000 && single.end==16000);
+    OVA_HighlightWindow(&pair,0);
+    assert(pair.start==2000 && pair.end==16000);
+    OVA_HighlightWindow(&pair,7100);
+    assert(pair.start==7100 && pair.end==16000);
     const char *bad = "19 1 3 500 1400 3000 100 1 6";
     assert(!OVA_HighlightParse(bad,strlen(bad),packets));
     replay.bestHighlight = parse("1 1 3 500 3400 4800 260");

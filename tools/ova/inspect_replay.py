@@ -64,7 +64,7 @@ def read_highlight(value, *, allow_round_end=False):
     if not re.fullmatch(rb"[0-9]{1,10}(?: [0-9]{1,10}){6,8}", value):
         raise ReplayError("Invalid highlight format")
     kind, attacker, victim, start, impact, end, score, *metric = map(int, value.split())
-    if not 0 <= attacker < MAX_PLAYERS or not 0 <= start < impact < end <= 0x7fffffff or end - start > 10000:
+    if not 0 <= attacker < MAX_PLAYERS or not 0 <= start < impact < end <= 0x7fffffff or end - start > 18000:
         raise ReplayError("Highlight metadata outside supported bounds")
     result = dict(kind=kind, attacker=attacker, victim=victim, start=start, impact=impact, end=end, score=score)
     if allow_round_end and kind == 18 and attacker == victim and score == 0 and not metric:

@@ -162,10 +162,13 @@ static struct {
 	unsigned deadline, startedAt, boardSeen, nextBoardFrame;
 	int64_t nextCaptureUs;
 	qhandle_t boardShader;
-	qboolean audible, arena, recording, titleCuePlayed, preview;
+	qboolean audible, arena, recording, titleCuePlayed;
+    qboolean confirm, decline;
+    float choiceX, choiceY;
 } liveReplay;
 static struct {
 	int serverId, time;
+    qboolean podium;
 } liveReplayReview;
 static struct {
 	struct { char path[MAX_QPATH]; qboolean received; } clips[OVA_HIGHLIGHT_BOARD_COUNT];
@@ -179,7 +182,7 @@ static struct {
  * active clip. Never keep three world snapshots or compete with autosave. */
 static struct {
 	struct { char path[MAX_QPATH]; qboolean received, played; } clips[OVA_PODIUM_SIZE];
-	int match, serverId, remaining, startAt;
+	int match, serverId, remaining, startAt, selected;
 	unsigned expires;
 	qboolean started;
 } podium;
@@ -1118,6 +1121,29 @@ static qboolean Replay_ExportStep( void ) {
 	return qfalse;
 }
 
+/* Time dilation belongs only to the live podium. Evaluate in recorded
+ * milliseconds. Adjacent eliminations each own at most 40% of the gap. */
+static float Replay_PodiumRate( int time ) {
+    int i, previous = 0, nearest = 0, next = 0;
+    float u, width;
+    if ( !replay.live || !liveReplay.rank || !liveReplay.audible || liveReplay.recording || CL_VideoRecording() ) return 1.f;
+    for (i=Replay_FirstFragAtOrAfter(MAX(replay.highlight.start,time-800));i<replay.fragCount;i++) {
+        const replayFrag_t *f=&replay.frags[i];
+        if (f->time>time+800 || f->time>replay.seriesEnd) break;
+        if (f->attacker!=replay.highlight.attacker || f->victim==f->attacker || f->time==nearest) continue;
+        if (!nearest || abs(f->time-time)<abs(nearest-time)) {
+            previous=nearest;
+            nearest=f->time;
+        } else { next=f->time; break; }
+    }
+    if (!nearest) return 1.f;
+    width=time<nearest ? 310.f : 370.f;
+    if (time<nearest && previous) width=MIN(width,.4f*(nearest-previous));
+    if (time>=nearest && next) width=MIN(width,.4f*(next-nearest));
+    u=MIN(1.f,abs(time-nearest)/MAX(1.f,width));
+    return .48f + .52f*u*u*(3.f-2.f*u);
+}
+
 qboolean CL_ReplayFrame( void ) {
 	int msec, steps = 0;
 	if ( !replay.file ) return qfalse;
@@ -1150,7 +1176,7 @@ qboolean CL_ReplayFrame( void ) {
 	msec = MAX( 0, MIN( 200, !replay.live && CL_VideoRecording() ? cls.frametime : cls.realFrametime ) );
 	if ( replay.seriesActive && replay.curatedClip && !replay.paused ) {
 		replay.curatedElapsed += msec;
-		if ( replay.curatedElapsed >= OVA_HIGHLIGHT_MAX_MSEC &&
+		if ( replay.curatedElapsed >= OVA_HIGHLIGHT_MAX_MSEC + (replay.live && liveReplay.rank ? 3000u : 0u) &&
 			 (replay.position < replay.seriesEnd || Replay_AudioDraining()) ) {
 			Com_Printf( "Replay highlight timed out while presenting its audio or frames.\n" );
 			S_StopAllSounds();
@@ -1164,7 +1190,7 @@ qboolean CL_ReplayFrame( void ) {
 	Replay_MoveCamera( msec );
 	if ( !replay.paused && !replay.finished ) {
 		const int end = replay.seriesActive ? replay.seriesEnd : replay.lastTime;
-		replay.targetPosition = MIN( end, replay.targetPosition + msec * (double)replay.speed );
+		replay.targetPosition = MIN( end, replay.targetPosition + msec * (double)replay.speed * Replay_PodiumRate((int)replay.targetPosition) );
 	}
 	while ( replay.frame.time <= (int)replay.targetPosition && replay.nextOffset < replay.endOffset &&
 		steps++ < PACKET_BACKUP / 2 ) {
@@ -1349,6 +1375,7 @@ static void Replay_PodiumTick( unsigned now ) {
 		else start = (int)MAX( start, MIN( INT_MAX, (int64_t)cl.serverTime + 1000 ) );
 		if ( !CL_LiveReplayStart( podium.clips[slot].path, podium.match, start ) ) continue;
 		liveReplay.rank = slot + 1;
+		liveReplay.confirm = qfalse;
 		podium.started = qtrue;
 		return;
 	}
@@ -1357,13 +1384,11 @@ static void Replay_PodiumTick( unsigned now ) {
 }
 
 void CL_LiveReplayTick( void ) {
-	const unsigned now = Sys_Milliseconds();
-	if ( CL_ReplayActive() ) return;
+    unsigned now;
+    if ( !replay.live && !podium.match && !film.open && !arenaQueue.match ) return;
+    if ( CL_ReplayActive() ) return;
+    now = Sys_Milliseconds();
 	Film_Tick( now );
-	if ( liveReplay.preview ) {
-		if ( film.open && CL_MatchIntermission() && cl.serverId==liveReplay.serverId ) return;
-		CL_LiveReplayStop();
-	}
 	Replay_PodiumTick( now );
 	CL_LiveArenaTick( now );
 	if ( !replay.live ) return;
@@ -1418,7 +1443,7 @@ void CL_LiveReplayTick( void ) {
 		S_StopAllSounds();
 		liveReplay.audible = qtrue;
 		liveReplay.startedAt = now;
-		liveReplay.deadline = now + OVA_HIGHLIGHT_MAX_MSEC + 500u;
+		liveReplay.deadline = now + OVA_HIGHLIGHT_MAX_MSEC + (liveReplay.rank ? 3200u : 500u);
 		Com_DPrintf( "OVA_LIVE_HIGHLIGHT_START server=%d recorded=%i end=%i player=%i\n",
 			cl.serverTime, (int)replay.position, replay.seriesEnd, replay.player );
 		return;
@@ -1429,6 +1454,7 @@ void CL_LiveReplayTick( void ) {
 		if ( liveReplay.startAt && (!liveReplay.rank || !podium.remaining) ) {
 			liveReplayReview.serverId = cl.serverId;
 			liveReplayReview.time = cl.serverTime;
+            liveReplayReview.podium = liveReplay.rank != 0;
 		}
 		if ( liveReplay.recording && CL_VideoRecording() ) finishLiveCapture = qtrue;
 		liveReplay.recording = qfalse;
@@ -1437,11 +1463,7 @@ void CL_LiveReplayTick( void ) {
 			if ( !podium.remaining ) {
 				Film_Open();
 				memset( &podium, 0, sizeof(podium) );
-				if ( film.open && Replay_Seek( MAX(replay.highlight.start,replay.highlight.impact-250) ) ) {
-					liveReplay.preview = qtrue;
-					S_StopAllSounds();
-					return;
-				}
+
 			}
 			CL_LiveReplayStop();
 		} else if ( arenaQueue.match == replay.match && arenaQueue.serverId == cl.serverId && arenaQueue.count > 0 ) {
@@ -1468,13 +1490,16 @@ qboolean CL_LiveReplayPlaying( void ) {
 }
 
 qboolean CL_LiveReplayPending( void ) {
-	return (replay.live && !liveReplay.preview) || podium.match;
+	return replay.live || podium.match;
 }
 
 int CL_LiveReplayReviewTime( void ) {
 	if ( !CL_MatchIntermission() ) return 0;
-	if ( (podium.match && podium.started) || (CL_LiveReplayPlaying() && liveReplay.startAt) ) return -1;
-	return cl.serverId == liveReplayReview.serverId ? liveReplayReview.time : 0;
+	if ( CL_HighlightDialog() ) return OVA_REVIEW_SELECT;
+	if ( podium.match ) return podium.started ? OVA_REVIEW_PLAYING : OVA_REVIEW_SCORE;
+	if ( CL_LiveReplayPlaying() && liveReplay.startAt ) return OVA_REVIEW_PLAYING;
+	if ( cl.serverId != liveReplayReview.serverId ) return 0;
+	return liveReplayReview.podium ? OVA_REVIEW_DONE : liveReplayReview.time;
 }
 
 qboolean CL_ArenaReplayFrame( void ) {
@@ -1596,7 +1621,7 @@ void CL_LiveReplayTitle( void ) {
 	char player[MAX_NAME_LENGTH];
 	int elapsed = OVA_HIGHLIGHT_TITLE_LEAD_MS;
 
-	if ( liveReplay.preview || !replay.live || !replay.started || liveReplay.arena ||
+	if ( !replay.live || !replay.started || liveReplay.arena ||
 		 (replay.highlightFrag < 0 && replay.highlight.kind != OVA_HIGHLIGHT_ROUND_END) ) return;
 	if ( !playing ) {
 		const int64_t untilStart = (int64_t)liveReplay.startAt - cl.serverTime;
@@ -1624,7 +1649,8 @@ void CL_LiveReplayTitle( void ) {
 	} else if ( playing ) SCR_DrawLabelBox( x + 6, 25, 184, qtrue, "MATCH HIGHLIGHT", colorWhite );
     else SCR_DrawLabelBox( x + 6, 25, 184, qtrue, va("MATCH HIGHLIGHT  /  IN %i", (OVA_HIGHLIGHT_TITLE_LEAD_MS-elapsed+999)/1000), colorWhite );
 
-	if ( !playing && elapsed >= REPLAY_TITLE_SLIDE ) {
+	if (playing && liveReplay.rank) Film_Prompt();
+    if ( !playing && elapsed >= REPLAY_TITLE_SLIDE ) {
 		const int round = replay.highlightFrag >= 0 ? replay.frags[replay.highlightFrag].round : replay.frame.roundStarted;
 		const float alpha = Com_Clamp( 0.f, 1.f, (OVA_HIGHLIGHT_TITLE_LEAD_MS - elapsed) / 280.f );
 		const vec4_t ink = { 1.f, 1.f, 1.f, alpha };
@@ -1642,7 +1668,16 @@ void CL_LiveReplayTitle( void ) {
 				width += 12;
 			}
 		}
-		captionWidth = MAX( width + 32, 154 );
+		if (liveReplay.rank) {
+            const char *line=va("HIGHLIGHT  /  0%d",liveReplay.rank);
+            SCR_FillRect(0,170,640,124,panel);
+            SCR_FillRect(0,291,640,3,accent);
+            SCR_DrawStringExt(320-8*(int)strlen(line),187,16,line,ink,qtrue,qtrue);
+            SCR_DrawStringExt(320-width/2,221,12,player,ink,qtrue,qtrue);
+            SCR_DrawLabelBox(0,257,640,qtrue,va("ROUND %d   /   ENTER TO SAVE",round),ink);
+            return;
+        }
+        captionWidth = MAX( width + 32, 154 );
 		SCR_FillRect( (640 - captionWidth) / 2, 209, captionWidth, round > 0 ? 44 : 28, caption );
 		SCR_DrawStringExt( (640 - width) / 2, 216, 12, player, ink, qtrue, qfalse );
 		if ( round > 0 ) {
@@ -1847,13 +1882,10 @@ static qboolean Replay_StartHighlight( const ovaHighlight_t *clip, int frag ) {
 	if ( (!(replay.live && liveReplay.arena) &&
 		 !Replay_FitAudioCut( clip->attacker, replay.speed, &start, &end, OVA_HIGHLIGHT_MAX_MSEC )) ||
 		 start < replay.frags[frag].occupantSince || end > replay.frags[frag].occupantUntil ) {
-		/* Keep the recorded preparation and at least 550 ms after the frag.
-		 * A shorter tail may remove unrelated speech from an otherwise valid cut. */
+		/* Optional speech must not trim the action or cross a player change. */
 		start = clip->start;
-		end = clip->impact + 550;
-		if ( end >= clip->end ||
-			 !Replay_FitAudioCut( clip->attacker, replay.speed, &start, &end, OVA_HIGHLIGHT_MAX_MSEC ) ||
-			 start < replay.frags[frag].occupantSince || end > replay.frags[frag].occupantUntil ) return qfalse;
+		end = clip->end;
+		if ( start < replay.frags[frag].occupantSince || end > replay.frags[frag].occupantUntil ) return qfalse;
 	}
 	replay.player = clip->attacker;
 	replay.freecam = replay.thirdPerson = replay.paused = qfalse;
@@ -2352,12 +2384,12 @@ static qboolean Demo_Hover( const replayButton_t *b ) {
 }
 
 static qboolean Demo_Key( int key, qboolean repeated ) {
-	static const int keys[] = { K_F6, K_DOWNARROW, K_UPARROW, K_F11, 'm' };
+	static const int demoKeys[] = { K_F6, K_DOWNARROW, K_UPARROW, K_F11, 'm' };
 	int i;
 	if ( Key_GetCatcher() ) return qfalse;
 	if ( key == K_MOUSE1 && !clc.demoMenuHidden && !CL_VideoRecording() ) {
 		for ( i = 0; i < ARRAY_LEN(demoButtons); i++ )
-			if ( Demo_Hover( &demoButtons[i] ) ) { key = keys[i]; break; }
+			if ( Demo_Hover( &demoButtons[i] ) ) { key = demoKeys[i]; break; }
 		if ( key == K_MOUSE1 ) return qtrue;
 	}
 	switch ( key ) {
@@ -2448,17 +2480,24 @@ qboolean CL_ReplayKey( int key, qboolean repeated ) {
 }
 
 qboolean CL_ReplayMouse( int dx, int dy ) {
-	if ( Demo_Active() && !clc.demoMenuHidden && !CL_VideoRecording() && !Key_GetCatcher() ) {
+	if (!clc.demoplaying && !liveReplay.confirm && !film.open && !replay.cursor) return qfalse;
+	if ( Demo_Active() && !clc.demoMenuHidden && !CL_VideoRecording() ) {
 		clc.demoCursorX = Com_Clamp( 0, 639, clc.demoCursorX + dx * 640.f / MAX(1,cls.glconfig.vidWidth) );
 		clc.demoCursorY = Com_Clamp( 0, 479, clc.demoCursorY + dy * 480.f / MAX(1,cls.glconfig.vidHeight) );
 		return qtrue;
 	}
-	if ( CL_HighlightDialog() && !Key_GetCatcher() ) {
-		film.x = Com_Clamp( 0, 639, film.x + dx * 640.0f / MAX(1,cls.glconfig.vidWidth) );
+	if (liveReplay.confirm && liveReplay.rank) {
+        liveReplay.choiceX=Com_Clamp(0,639,liveReplay.choiceX+dx*640.f/MAX(1,cls.glconfig.vidWidth));
+        liveReplay.choiceY=Com_Clamp(0,479,liveReplay.choiceY+dy*480.f/MAX(1,cls.glconfig.vidHeight));
+        { int hit=Film_ChoiceHit(); if (hit>=0) liveReplay.decline=hit!=0; }
+        return qtrue;
+    }
+    if ( CL_HighlightDialog() ) {
+        film.x = Com_Clamp( 0, 639, film.x + dx * 640.0f / MAX(1,cls.glconfig.vidWidth) );
 		film.y = Com_Clamp( 0, 479, film.y + dy * 480.0f / MAX(1,cls.glconfig.vidHeight) );
 		return qtrue;
 	}
-	if ( replay.live || !replay.started || !replay.cursor || Key_GetCatcher() ) return qfalse;
+	if ( replay.live || !replay.started || !replay.cursor ) return qfalse;
 	replay.cursorX = Com_Clamp( 0.0f, 639.0f, replay.cursorX + dx * 640.0f / MAX(1, cls.glconfig.vidWidth) );
 	replay.cursorY = Com_Clamp( 0.0f, 479.0f, replay.cursorY + dy * 480.0f / MAX(1, cls.glconfig.vidHeight) );
 	return qtrue;

@@ -31,10 +31,10 @@ static void OVA_VoteMapLayout(void) {
     OVA_VoteMapBounds(&s_votemenu_map.type.generic,260,94,189,28);s_votemenu_map.type.generic.ownerdraw=OVA_VoteMapOptionDraw;
     OVA_VoteMapBounds(&s_votemenu_map.sort.generic,461,94,126,28);s_votemenu_map.sort.generic.ownerdraw=OVA_VoteMapOptionDraw;
     for(i=0;i<MAX_MAPSPERPAGE;i++){
-        int left=53+(i%MAX_MAPCOLS)*134,top=128+(i/MAX_MAPCOLS)*122;
+        int left=OVA_CARD_X(i),top=OVA_CARD_Y(i);
         menubitmap_s *pic=&s_votemenu_map.mappics[i],*hit=&s_votemenu_map.mapbuttons[i];
-        pic->generic.x=left;pic->generic.y=top;pic->width=130;pic->height=118;
-        OVA_VoteMapBounds(&hit->generic,left,top,130,118);hit->width=130;hit->height=118;hit->generic.ownerdraw=OVA_VoteMapHitDraw;
+        pic->generic.x=left;pic->generic.y=top;pic->width=OVA_CARD_WIDTH;pic->height=OVA_CARD_HEIGHT;
+        OVA_VoteMapBounds(&hit->generic,left,top,OVA_CARD_WIDTH,OVA_CARD_HEIGHT);hit->width=OVA_CARD_WIDTH;hit->height=OVA_CARD_HEIGHT;hit->generic.ownerdraw=OVA_VoteMapHitDraw;
     }
     s_votemenu_map.arrows.generic.flags|=QMF_HIDDEN|QMF_INACTIVE;
     s_votemenu_map.mapname.generic.flags|=QMF_HIDDEN|QMF_INACTIVE;s_votemenu_map.page.generic.flags|=QMF_HIDDEN|QMF_INACTIVE;
@@ -43,17 +43,6 @@ static void OVA_VoteMapLayout(void) {
     s_votemenu_map.go.generic.flags&=~QMF_GRAYED;
     if(!filtered_list.num_maps)s_votemenu_map.go.generic.flags|=QMF_GRAYED|QMF_INACTIVE;
 }
-static void OVA_VoteMapName(int left,int top,const char *name) {
-    const unsigned char *p=(const unsigned char*)name,*begin;char line[MAX_MAPNAME_LENGTH+4];int length=0,row=0,n;
-    while(*p){
-        begin=p;OVA_UINextTextCode(&p);n=(int)(p-begin);if(length+n>=(int)sizeof(line))return;
-        memcpy(line+length,begin,n);line[length+n]=0;
-        if(length&&UI_OVASizedLabelWidth(line,9)>122){line[length]=0;UI_OVADrawSizedLabel(left,top+row++*10,line,122,9,color_white);length=0;memcpy(line,begin,n);line[n]=0;}
-        length+=n;
-    }
-    if(length)UI_OVADrawSizedLabel(left,top+row*10,line,122,9,color_white);
-}
-
 static int OVA_VoteMapLastRow(void) {
     int rows=(filtered_list.num_maps+MAX_MAPCOLS-1)/MAX_MAPCOLS;
     return rows>MAX_MAPROWS ? rows-MAX_MAPROWS : 0;

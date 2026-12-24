@@ -73,7 +73,9 @@ static sfxHandle_t OVA_VideoKey(int key);
 
 static int OVA_EffectSection(int effect) {
     switch(effect) {
-    case OVA_NEAT_SKY: case OVA_FAST_SKY: case OVA_NEAT_WEAPONS: case OVA_WEAPON_ENHANCEMENT:
+    case OVA_NEAT_WEAPONS: case OVA_WEAPON_ENHANCEMENT:
+        return OVA_GRAPHICS_MATERIALS;
+    case OVA_NEAT_SKY: case OVA_FAST_SKY:
     case OVA_IMAGE_UPSAMPLE: case OVA_UPSAMPLE_TYPE: case OVA_UPSAMPLE_LIMIT:
         return OVA_GRAPHICS_QUALITY;
     case OVA_FLOAT_LIGHTMAP: case OVA_SCREEN_SPACE_REFLECTIONS: case OVA_SUN_RAYS:
@@ -148,7 +150,17 @@ static void OVA_VideoCatalogLayout(void) {
     }
 #undef GRAPHICS
 #undef DISPLAY
-    UI_OVAScrollConfigure(&s_graphicsoptions.menu,rows,count,ovaDisplayPage?132:174,394,24);
+    s_graphicsoptions.menu.scrollSplit=0;
+    if(!ovaDisplayPage) {
+        int split=(count+1)/2;
+        if(ovaGraphicsSection==OVA_GRAPHICS_QUALITY)split=7;
+        else if(ovaGraphicsSection==OVA_GRAPHICS_LIGHTING)split=5;
+        else if(ovaGraphicsSection==OVA_GRAPHICS_MOTION)split=2;
+        for(i=0;i<OVA_EFFECT_COUNT && split<count;i++)
+            if(rows[split]==OVA_EffectItem(i) && OVA_EffectStrengthToggle(i)>=0) {split++;break;}
+        if(split<count)s_graphicsoptions.menu.scrollSplit=split;
+    }
+    UI_OVAScrollConfigure(&s_graphicsoptions.menu,rows,count,174,395,OVA_DENSE_STEP);
 }
 
 static void OVA_GraphicsTabEvent(void *ptr,int event) {
@@ -208,7 +220,7 @@ static void OVA_VideoCatalogFooter(void) {
         HELP(lighting,"Choose baked lightmaps or vertex lighting.","r_vertexLight","0 or 1"),
         HELP(texturebits,"Choose the bit depth of textures.","r_texturebits","0 / 16 / 32"),
         HELP(filter,"Set how textures are filtered at a distance.","r_textureMode","bilinear / trilinear"),
-        HELP(aniso,"Keep textures sharp when viewed at an angle.","r_ext_max_anisotropy","Off / 2x / 4x / 6x / 8x"),
+        HELP(aniso,"Keep textures sharp when viewed at an angle.","r_ext_max_anisotropy","Off / 2x / 4x / 6x / 8x / 16x"),
         HELP(flares,"Add halos around bright lights.","r_flares","0 or 1"),
         HELP(fps,"Limit how many frames the client renders per second.","com_maxfps","30 to 1000 / 0 unlimited"),
         HELP(frameWait,"Choose how the CPU waits between frames.","com_busyWait",NULL),

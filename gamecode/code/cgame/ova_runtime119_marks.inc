@@ -372,20 +372,11 @@ static int OVA_ImpactMark( qhandle_t markShader, const vec3_t origin, const vec3
      * happens once per impact, never during mark drawing. */
     if(blood) {
         unsigned int sample=(unsigned int)rand();
-        /* Large deposits form below resting pieces. Impacts break up at
-         * the rim instead of stamping a dense round pool onto a wall. */
-        const unsigned int shape=physicalContact && !ovaPoolProjection ? 1+sample%6 : sample%8;
+        /* Compact silhouettes, varied by the existing impact rotation. */
+        static const unsigned int shapes[3]={0,5,7};
+        const unsigned int shape=shapes[sample%3];
         qhandle_t selected=ovaUserBloodMarks[shape];
-        /* Keep the shape and coverage while constraining the colour range.
-         * Highlights baked into wet textures use a darker base than splashes. */
-        static const float wine[8][3]={
-            {0.49f,0.082f,0.088f},{0.57f,0.099f,0.105f},
-            {0.43f,0.068f,0.074f},{0.62f,0.116f,0.121f},
-            {0.39f,0.059f,0.066f},{0.54f,0.088f,0.095f},
-            {0.46f,0.072f,0.081f},{0.59f,0.104f,0.112f}
-        };
         const int wet=ovaPoolProjection || ovaBloodRunProjection;
-        unsigned int tone=(sample/8)%8;
         /* Only these three round textures have matching coverage tables.
          * Do not pick a new splatter shape for every bead of one rivulet. */
         if(wet)selected=ovaWetBloodMarks[ovaBloodRunProjection?flowGeneration%3:sample%3];
@@ -400,11 +391,11 @@ static int OVA_ImpactMark( qhandle_t markShader, const vec3_t origin, const vec3
         if(wet) {
             /* Wet masks have neutral RGB near 210, dry marks near 50.
              * Match reflected light, including when many pools overlap. */
-            red=ovaBloodRunProjection?.154f:.142f+.004f*tone;
+            red=ovaBloodRunProjection?.154f:.15f;
             green=.020f;blue=.026f;
             alpha=ovaBloodRunProjection?.75f:.88f;
         } else {
-            red=wine[tone][0];green=wine[tone][1];blue=wine[tone][2];
+            red=.52f;green=.073f;blue=.079f;
             alpha=.80f;
         }
         radius*=ovaPoolProjection ? OVA_POOL_SCALE : OVA_BLOOD_DECAL_SCALE;

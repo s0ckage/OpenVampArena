@@ -3675,15 +3675,19 @@ void CL_PacketEvent( const netadr_t *from, msg_t *msg ) {
 CL_CheckTimeout
 ==================
 */
-qboolean CL_MatchIntermission( void ) {
+static qboolean CL_IntermissionPhase( int phase ) {
 	/* The stock game protocol uses slot 22 for intermission. */
-	return Cvar_VariableIntegerValue("cl_ovaMatchRecordPhase") >= 2 ||
+	return phase >= 2 ||
 		atoi(cl.gameState.stringData + cl.gameState.stringOffsets[22]) != 0;
+}
+
+qboolean CL_MatchIntermission( void ) {
+    return CL_IntermissionPhase(Cvar_VariableIntegerValue("cl_ovaMatchRecordPhase"));
 }
 
 static qboolean CL_MatchRecordingActive( void ) {
 	const int phase = Cvar_VariableIntegerValue("cl_ovaMatchRecordPhase");
-	if ( CL_MatchIntermission() ) return qfalse;
+	if ( CL_IntermissionPhase( phase ) ) return qfalse;
 	if ( phase >= 0 ) return phase == 1;
 	/* Stock Q3 game uses slot 5 for warm-up. OVA elimination uses its
 	 * reliable recording phase so round transitions do not split a demo. */
@@ -3904,11 +3908,15 @@ int64_t CL_ServiceDeadline( int64_t now ) {
 	return due;
 }
 
-// Independent service deadlines are opt-in and confined to live remote play.
+// Service packet deadlines only during active, focused remote play.
 // Keep local simulation, replay capture, focus changes and UI on the normal clock.
 int CL_ServiceRate( int renderRate ) {
 #if defined(_WIN32) || defined(__linux__)
-	if ( cl_inputHz && cl_inputHz->integer == 2000 && renderRate >= 125 && renderRate <= 500 &&
+	if ( cl_inputHz && cl_inputHz->integer == 2000 &&
+#ifdef _WIN32
+         Com_UseInputDeadline() &&
+#endif
+         renderRate >= 125 && renderRate <= 500 &&
 	     cls.state == CA_ACTIVE && !clc.demoplaying && !com_sv_running->integer &&
 	     clc.netchan.remoteAddress.type != NA_LOOPBACK && !*clc.downloadTempName &&
 	     gw_active && !gw_minimized && !Key_GetCatcher() && !CL_VideoRecording() &&
@@ -4093,8 +4101,11 @@ void CL_Frame( int msec, int realMsec ) {
 		CL_SetCGameTime();
 	}
 
+	// Keep presentation on the original frame clock. Remote packet checks
+	// use the time after downloads and snapshot processing, just before send.
 	draw = !inputServiceOnly && CL_RenderDue( frameTimeUs );
-	CL_SendCmd( frameTimeUs, draw );
+	CL_SendCmd( cls.state == CA_ACTIVE && !clc.demoplaying &&
+		clc.netchan.remoteAddress.type != NA_LOOPBACK ? Sys_Microseconds() : frameTimeUs, draw );
 	if ( !draw ) {
 		serviceMsec += msec;
 		serviceRealMsec += realMsec;
@@ -5101,7 +5112,11 @@ void CL_Init( qboolean interactiveStartup ) {
 
 	cls.realtime = 0;
 
-	cl_inputHz = Cvar_Get( "cl_inputHz", "0", CVAR_TEMP );
+	#ifdef _WIN32
+    cl_inputHz = Cvar_Get( "cl_inputHz", "2000", CVAR_TEMP );
+#else
+    cl_inputHz = Cvar_Get( "cl_inputHz", "0", CVAR_TEMP );
+#endif
 	Cvar_SetDescription( cl_inputHz, "0 follows frames, 2000 services online attack edges and packet deadlines between frames at 125-500 FPS. On Windows cl_inputWait 1 enables event-driven waits." );
 	CL_InitInput();
 	Cvar_Get( "ova_mvpPreviewApi", "1", CVAR_ROM | CVAR_PROTECTED );

@@ -336,7 +336,7 @@ static void OVA_ControlsMouseDraw(void *ptr) {
     vec4_t fill={.075f,.075f,.085f,1};
     if(focus){fill[0]=.20f;fill[1]=.07f;fill[2]=.09f;style|=UI_PULSE;}
     UI_OVADrawRowPlate(&f->generic);
-    UI_DrawOptionLabel(OVA_UI_CONTENT_LEFT+10,f->generic.y,f->generic.name,UI_LEFT|UI_SMALLFONT,color);
+    UI_OVADrawSizedLabel(OVA_UI_CONTENT_LEFT+5,f->generic.y+2,f->generic.name,260,10,color);
     if(length+1>f->field.widthInChars) {
         if(f->field.scroll+f->field.widthInChars>length+1)f->field.scroll=length+1-f->field.widthInChars;
         prestep=f->field.scroll;
@@ -880,12 +880,12 @@ static void Controls_DrawKeyBinding( void *self ) {
     UI_OVADrawRowPlate(&a->generic);
     UI_FillRect(321,y,128,16,focus?active:cell);
     UI_FillRect(455,y,126,16,focus?active:cell);
-    UI_DrawOptionLabel(OVA_UI_CONTENT_LEFT+10,y,g_bindings[a->generic.id].label,UI_LEFT|UI_SMALLFONT,color);
+    UI_OVADrawSizedLabel(OVA_UI_CONTENT_LEFT+5,y+2,g_bindings[a->generic.id].label,255,10,color);
     /* Full API key names fit independent160-unit columns using the original
      * proportional atlas. The existing draw path supplies its normal fallback. */
-    if(!UI_OVADisplayString(385,y+.8f,first,color,12.8f,120,1))
+    if(!UI_OVADisplayString(385,y+2,first,color,10,120,1))
         UI_DrawString(385,y,first,UI_CENTER|UI_SMALLFONT,color);
-    if(!UI_OVADisplayString(518,y+.8f,second,color,12.8f,118,1))
+    if(!UI_OVADisplayString(518,y+2,second,color,10,118,1))
         UI_DrawString(518,y,second,UI_CENTER|UI_SMALLFONT,color);
     if(focus && s_controls.waitingforkey)
         UI_DrawSmallText(OVA_UI_CONTENT_LEFT+10,154,"Press key; ESC to cancel",colorWhite);

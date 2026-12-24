@@ -56,6 +56,15 @@ struct {
 } clc;
 struct { int64_t nextCommandPacket; struct { int p_realtime; } outPackets[32]; } linkState;
 #define cl linkState
+#ifdef _WIN32
+/* Baseline clock without platform phase correction. */
+#define Com_UseInputDeadline() 0
+#define Com_ClientFpsLimit() 250
+#define Sys_ClockPhaseUs(t) (-1)
+#define CL_ServiceRate(r) (r)
+#endif
+''' + body("code/client/cl_input.c", "int64_t CL_FirstSendSlot(") + '''
+''' + body("code/client/cl_input.c", "static qboolean CL_PacketSlotDue(") + '''
 ''' + body("code/client/cl_input.c", "static qboolean CL_ReadyToSendPacket(") + '''
 static void deadlines(void) {
     const int64_t start = 1000000;
@@ -73,6 +82,19 @@ static void deadlines(void) {
     assert(CL_ReadyToSendPacket(62008000));
     clc.demoplaying = 1;
     assert(!CL_ReadyToSendPacket(63000000));
+    const int rates[] = {125,144,165,200,240,250,360,500,1000};
+    clc.demoplaying = 0;
+    for (int j = 0; j < 9; ++j) {
+        int fps = rates[j], count = 0;
+        cl.nextCommandPacket = 0;
+        for (int i = 0; i < 20*fps; ++i) {
+            int64_t stamp = start + 1000000LL*i/fps + (i*143)%201 - 100;
+            if (CL_ReadyToSendPacket(stamp)) ++count;
+        }
+        assert(count == 20*OVA_NET_CLIENT_PACKETS);
+        assert(CL_ReadyToSendPacket(22000000));
+        assert(!CL_ReadyToSendPacket(22000001));
+    }
 }
 '''
 src += 'int main(void) { angles(); deadlines(); puts("PASS"); return 0; }'

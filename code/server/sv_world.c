@@ -552,10 +552,9 @@ static void SV_ClipMoveToEntities( moveclip_t *clip ) {
 		}
 
         if (clip->capsule && touchlist[i]<sv_maxclients->integer &&
-            (touch->r.contents & CONTENTS_BODY) && !touch->r.bmodel &&
-            VectorCompare(clip->mins,vec3_origin) && VectorCompare(clip->maxs,vec3_origin)) {
-            OVA_PlayerShot(&trace,clip->start,clip->end,touch->r.currentOrigin,
-                           touch->r.mins,touch->r.maxs);
+            (touch->r.contents & CONTENTS_BODY) && !touch->r.bmodel) {
+            OVA_WeaponHull(&trace,clip->start,clip->end,touch->r.currentOrigin,
+                           touch->r.mins,touch->r.maxs,clip->mins,clip->maxs);
         } else {
 			// might intersect, so do an exact clip
 			clipHandle = SV_ClipHandleForEntity (touch);

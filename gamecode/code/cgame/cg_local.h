@@ -1882,7 +1882,7 @@ typedef struct {
     movement_t	movement;
     qboolean ovaVanilla;
     qboolean ovaClanArenaProfile;
-    qboolean ovaQlPhysics;
+    qboolean ovaQlPhysics, ovaPlayerCylinders;
     qboolean ovaPreRoundShooting;
     ovaMovementConfig_t ovaMovement;
     char ovaMovementWire[40],ovaMovementHash[65];

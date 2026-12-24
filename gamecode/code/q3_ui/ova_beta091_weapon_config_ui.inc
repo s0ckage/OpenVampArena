@@ -94,7 +94,7 @@ void UI_WeaponConfigMenu(void) {
     {
         menucommon_s *rows[OVA_WEAPON_CONFIG_COUNT];
         for(i=0;i<=WP_PLASMAGUN;i++)rows[i]=&ovaWeaponMenu.config[i].generic;
-        UI_OVAScrollConfigure(&ovaWeaponMenu.menu,rows,WP_PLASMAGUN+1,174,394,26);
+        UI_OVAScrollConfigure(&ovaWeaponMenu.menu,rows,WP_PLASMAGUN+1,174,395,OVA_DENSE_STEP);
     }
     UI_PushMenu(&ovaWeaponMenu.menu);
 }

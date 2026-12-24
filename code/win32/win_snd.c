@@ -715,7 +715,9 @@ static const char *DSoundError( int error ) {
 SNDDMA_Shutdown
 ==================
 */
+static qboolean filmAudio;
 void SNDDMA_Shutdown( void ) {
+    if (filmAudio) return;
 	Com_DPrintf( "Shutting down sound system\n" );
 #if USE_WASAPI
 	if ( wasapi_init ) {
@@ -778,6 +780,9 @@ Initialize direct sound
 Returns false if failed
 ==================
 */
+/* An export mixes PCM for the encoder only. Never open an output endpoint. */
+static short filmPCM[32768];
+
 qboolean SNDDMA_Init( void ) {
 
 #if USE_WASAPI
@@ -797,6 +802,20 @@ qboolean SNDDMA_Init( void ) {
 #endif
 
 	memset( &dma, 0, sizeof( dma ) );
+    filmAudio = getenv("OVA_EXPORT_CLIP") && getenv("OVA_LAUNCHER_PREVIEW");
+    if (filmAudio) {
+        memset(filmPCM,0,sizeof(filmPCM));
+        dma.driver = "Offline PCM";
+        dma.channels = 2;
+        dma.samplebits = 16;
+        dma.speed = 48000;
+        dma.samples = ARRAY_LEN(filmPCM);
+        dma.fullsamples = dma.samples / dma.channels;
+        dma.submission_chunk = 1;
+        dma.buffer = (byte *)filmPCM;
+        return qtrue;
+    }
+
 
 	dsound_init = qfalse;
 #if USE_WASAPI
@@ -983,6 +1002,7 @@ how many sample are required to fill it up.
 ===============
 */
 int SNDDMA_GetDMAPos( void ) {
+    if (filmAudio) return 0;
 #if USE_WASAPI
 	if ( wasapi_init ) {
 		// restart sound system if needed
@@ -1016,6 +1036,7 @@ Makes sure dma.buffer is valid
 ===============
 */
 void SNDDMA_BeginPainting( void ) {
+    if (filmAudio) return;
 	int		reps;
 	DWORD	dwSize2;
 	DWORD	*pbuf, *pbuf2;
@@ -1076,6 +1097,7 @@ Also unlocks the dsound buffer
 ===============
 */
 void SNDDMA_Submit( void ) {
+    if (filmAudio) return;
 #if USE_WASAPI
 	if ( wasapi_init ) {
 		LeaveCriticalSection( &cs );
@@ -1097,6 +1119,7 @@ When we change windows we need to do this
 =================
 */
 void SNDDMA_Activate( void ) {
+    if (filmAudio) return;
 #if USE_WASAPI
 	if ( wasapi_init ) {
 		if ( inPlay == 0 ) {

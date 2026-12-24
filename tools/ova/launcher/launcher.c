@@ -41,7 +41,7 @@
 #endif
 
 #define MAX_OSPATH 1024
-#define VERSION "1.0.2"
+#define VERSION "1.0.3"
 typedef int qboolean;
 enum { qfalse, qtrue };
 #define Q_stricmp strcasecmp
@@ -521,6 +521,7 @@ static int browsePath(char *path,int selection,const char *initial) {
 
 static SDL_Renderer *screen;
 static SDL_Texture *font,*smallFont;
+static int glyphW,glyphH;
 static int pointerX=-1,pointerY=-1;
 static int inside(SDL_Rect r,int x,int y){return x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h;}
 static void fill(SDL_Rect box,Uint8 r,Uint8 g,Uint8 b) {
@@ -541,7 +542,7 @@ static unsigned int atlasGlyph(unsigned int c) {
 }
 
 static void drawGlyph(SDL_Texture *atlas,unsigned int c,int x,int y,const float *rgba) {
-    const SDL_Rect src={(int)(c%16)*24,(int)(c/16)*26,24,26};
+    const SDL_Rect src={(int)(c%16)*glyphW,(int)(c/16)*glyphH,glyphW,glyphH};
     const SDL_Rect dst={x,y,24,26};
 
     SDL_SetTextureColorMod(atlas,(Uint8)(rgba[0]*255),(Uint8)(rgba[1]*255),(Uint8)(rgba[2]*255));
@@ -616,6 +617,9 @@ static void button(SDL_Rect box,const char *label,int selected,int enabled,int f
         if(inside(box,pointerX,pointerY))fill(box,251,100,75);
         else fill(box,238,83,62);
         if(focused&&pointerX<0)fill((SDL_Rect){box.x,box.y+box.h-2,box.w,2},255,161,143);
+    } else if(box.y==104) {
+        if(inside(box,pointerX,pointerY)||focused)fill(box,36,39,46);
+        if(selected)fill((SDL_Rect){box.x,box.y+box.h-3,box.w,3},238,83,62);
     } else controlPlate(box,selected,enabled,focused);
     int width=0;
     const char *glyph=label;
@@ -745,28 +749,6 @@ static SDL_Surface *readBitmap(const char *base,const char *file) {
     return SDL_LoadBMP(path);
 }
 
-static SDL_Texture *loadBitmap(const char *base,const char *file,int transparent) {
-    SDL_Surface *image=readBitmap(base,file);
-    if(!image)return NULL;
-    if(transparent) {
-        SDL_Surface *alpha=SDL_ConvertSurfaceFormat(image,SDL_PIXELFORMAT_RGBA32,0);
-        SDL_FreeSurface(image);image=alpha;
-        if(!image)return NULL;
-        if(SDL_LockSurface(image)<0){SDL_FreeSurface(image);return NULL;}
-        for(int y=0;y<image->h;++y) {
-            Uint8 *pixel=(Uint8 *)image->pixels+y*image->pitch;
-            for(int x=0;x<image->w;++x,pixel+=4) {
-                pixel[3]=pixel[0];
-                pixel[0]=pixel[1]=pixel[2]=255;
-            }
-        }
-        SDL_UnlockSurface(image);
-        SDL_SetSurfaceBlendMode(image,SDL_BLENDMODE_BLEND);
-    }
-    SDL_Texture *tx=SDL_CreateTextureFromSurface(screen,image);
-    SDL_FreeSurface(image);
-    return tx;
-}
 /* SDL software rendering may scale bitmaps with nearest-neighbour. Keep
  * source pixels and build a filtered texture only when display scale changes. */
 typedef struct {
@@ -775,6 +757,7 @@ typedef struct {
     SDL_Rect box;
     int w,h;
 } headerArt_t;
+static headerArt_t textSource,smallSource;
 static headerArt_t wordmark={.box={20,36,222,33}};
 static headerArt_t rocket={.box={LAUNCHER_WIDTH-527,0,527,214}};
 
@@ -786,9 +769,9 @@ static void loadHeader(headerArt_t *art,const char *base,const char *name) {
     SDL_FreeSurface(bmp);
 }
 
-static SDL_Texture *filterHeader(const headerArt_t *art,int w,int h) {
+static SDL_Texture *filterArtwork(const headerArt_t *art,int w,int h) {
     SDL_Surface *src=art->source;
-    int weapon=art==&rocket;
+    int weapon=art==&rocket,mask=art==&textSource||art==&smallSource;
     const float dx=(weapon?1120:src->w)/(float)w;
     const float dy=weapon?dx:src->h/(float)h;
     SDL_Surface *dst=SDL_CreateRGBSurfaceWithFormat(0,w,h,32,SDL_PIXELFORMAT_RGBA32);
@@ -812,14 +795,36 @@ static SDL_Texture *filterHeader(const headerArt_t *art,int w,int h) {
             float gain=(weapon?.15f:1.0f)/(dx*dy);
             if(weapon&&top>560)gain*=SDL_max(0.0f,(670-top)/110);
             for(int c=0;c<3;++c)out[c]=(Uint8)SDL_min(255.0f,rgb[c]*gain+.5f);
-            out[3]=255;
+            if(mask){
+                out[3]=out[0];
+                out[0]=out[1]=out[2]=255;
+            } else out[3]=255;
         }
     }
     SDL_Texture *tx=SDL_CreateTextureFromSurface(screen,dst);
     SDL_FreeSurface(dst);
-    if(tx)SDL_SetTextureBlendMode(tx,SDL_BLENDMODE_NONE);
+    if(tx)SDL_SetTextureBlendMode(tx,mask?SDL_BLENDMODE_BLEND:SDL_BLENDMODE_NONE);
     return tx;
 }
+/* Align each atlas cell to the physical pixels of the scaled SDL
+ * destination. Rebuild only when its integer dimensions change. */
+static void refreshFonts(void) {
+    float sx,sy;
+    SDL_RenderGetScale(screen,&sx,&sy);
+    int w=SDL_max(1,SDL_min((int)(24*sx),72)),h=SDL_max(1,SDL_min((int)(26*sy),78));
+    if((glyphW==w && glyphH==h)||!textSource.source||!smallSource.source)return;
+    SDL_Texture *normal=filterArtwork(&textSource,w*16,h*16);
+    SDL_Texture *compactAtlas=filterArtwork(&smallSource,w*16,h*16);
+    if(!normal||!compactAtlas){
+        if(normal)SDL_DestroyTexture(normal);
+        if(compactAtlas)SDL_DestroyTexture(compactAtlas);
+        return;
+    }
+    if(font)SDL_DestroyTexture(font);
+    if(smallFont)SDL_DestroyTexture(smallFont);
+    font=normal;smallFont=compactAtlas;glyphW=w;glyphH=h;
+}
+
 static void drawHeader(headerArt_t *art) {
     if(!art->source)return;
     float scale;
@@ -827,7 +832,7 @@ static void drawHeader(headerArt_t *art) {
     scale=SDL_min(3.0f,SDL_max(scale,.5f));
     const int w=(int)(art->box.w*scale),h=(int)(art->box.h*scale);
     if(art->w!=w||art->h!=h) {
-        SDL_Texture *tx=filterHeader(art,w,h);
+        SDL_Texture *tx=filterArtwork(art,w,h);
         if(tx) {
             if(art->texture)SDL_DestroyTexture(art->texture);
             art->texture=tx;
@@ -838,37 +843,39 @@ static void drawHeader(headerArt_t *art) {
 }
 
 enum { SELECT_OA,SELECT_QL,SELECT_VK,SELECT_GL2,SELECT_GL1,
-    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_BALANCED,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,EDIT_PLAYER,EDIT_HUD,EDIT_WEAPONS,EDIT_AIM,EDIT_EFFECTS,EDIT_GUIDE,EDIT_PREVIEW,EDIT_GRAPHICS,EDIT_INPUT,EDIT_EXPORT,EDIT_RESTORE,EDIT_CONFIG,EDIT_AUTOEXEC,EDIT_DEMOS,EDIT_SYMBOLS,TAB_HOME,TAB_NAME,TAB_BROWSER,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,HEAD_NAME,HEAD_MAP,HEAD_MODE,HEAD_PLAYERS,HEAD_PING,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,RUN_SEARCH,CLEAR_SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
+    FIELD_STEAM,DETECT_STEAM,BROWSE,FIELD_NAME,PLAY,QUALITY,QUALITY_BALANCED,QUALITY_VISIBILITY,QUALITY_NORMAL,QUALITY_CINEMA,QUALITY_CUSTOM,UPDATE_CLIENT,OPEN_CONFIG,OPEN_SITE,IMPORT_QL_CONFIG,BROWSE_QL_CONFIG,EDIT_PLAYER,EDIT_HUD,EDIT_WEAPONS,EDIT_AIM,EDIT_EFFECTS,EDIT_GUIDE,EDIT_PREVIEW,EDIT_GRAPHICS,EDIT_INPUT,EDIT_EXPORT,EDIT_RESTORE,EDIT_CONFIG,EDIT_AUTOEXEC,EDIT_DEMOS,EDIT_SYMBOLS,TAB_HOME,TAB_CUSTOM,TAB_FILES,TAB_NAME,REFRESH,JOIN,DIRECT_IP,FAVORITE,FILTER,SORT,HEAD_NAME,HEAD_MAP,HEAD_MODE,HEAD_PLAYERS,HEAD_PING,SAVE_NAME,PREV_PAGE,NEXT_PAGE,SEARCH,CLEAR_SEARCH,IMPORT_PROFILE,ROW_0,ROW_1,ROW_2,ROW_3,ROW_4,ROW_5,
     NAME_COLOR_0, NAME_COLOR_9=NAME_COLOR_0+9, NAME_RGB, NAME_FACE, NAME_SHADE, NAME_BACKGROUND,
     NAME_CLEAR_BG, NAME_CLEAR_STYLE, NAME_STEADY, NAME_FLASH_B=NAME_STEADY+4, CONTROL_COUNT };
 static const SDL_Rect boxes[CONTROL_COUNT]={
     [SELECT_OA]={37,191,175,33}, [SELECT_QL]={216,191,175,33},
     [FIELD_STEAM]={37,228,229,33}, [DETECT_STEAM]={270,228,80,33}, [BROWSE]={354,228,37,33},
     [FIELD_NAME]={PAGE_MARGIN,170,PAGE_WIDTH,42},
-    [QUALITY]={37,292,115,33},[QUALITY_BALANCED]={156,292,116,33},[QUALITY_VISIBILITY]={276,292,115,33},
-    [QUALITY_NORMAL]={37,329,115,33},[QUALITY_CINEMA]={156,329,116,33},[QUALITY_CUSTOM]={276,329,115,33},
-    [SELECT_VK]={37,393,115,33},[SELECT_GL2]={156,393,116,33},[SELECT_GL1]={276,393,115,33},
+    [QUALITY]={37,311,114,37},[QUALITY_BALANCED]={157,311,114,37},[QUALITY_VISIBILITY]={277,311,114,37},
+    [QUALITY_NORMAL]={37,354,114,37},[QUALITY_CINEMA]={157,354,114,37},[QUALITY_CUSTOM]={277,354,114,37},
+    [SELECT_VK]={37,506,114,38},[SELECT_GL2]={157,506,114,38},[SELECT_GL1]={277,506,114,38},
+    [TAB_CUSTOM]={225,104,199,38},
+    [TAB_FILES]={840,104,199,38},
     [EDIT_SYMBOLS]={658,431,145,40},
-    [EDIT_DEMOS]={291,107,72,33},
-    [EDIT_INPUT]={598,107,88,33},
-    [EDIT_EXPORT]={691,107,94,33},
-    [EDIT_RESTORE]={790,107,84,33},
-    [EDIT_CONFIG]={879,107,58,33},
-    [EDIT_AUTOEXEC]={942,107,98,33},
+    [EDIT_DEMOS]={635,104,199,38},
+    [EDIT_INPUT]={37,327,174,49},
+    [EDIT_EXPORT]={37,207,174,46},
+    [EDIT_RESTORE]={217,207,174,46},
+    [EDIT_CONFIG]={37,264,174,46},
+    [EDIT_AUTOEXEC]={217,264,174,46},
     [EDIT_GUIDE]={652,36,125,34},
-    [EDIT_GRAPHICS]={272,262,119,26}, [EDIT_PREVIEW]={37,433,143,33}, [IMPORT_QL_CONFIG]={184,433,166,33}, [BROWSE_QL_CONFIG]={354,433,37,33},
-    [EDIT_PLAYER]={37,495,175,33}, [EDIT_WEAPONS]={216,495,175,33},
-    [EDIT_HUD]={37,532,116,33}, [EDIT_AIM]={156,532,116,33}, [EDIT_EFFECTS]={275,532,116,33},
+    [EDIT_GRAPHICS]={37,397,174,38}, [EDIT_PREVIEW]={217,397,174,38}, [IMPORT_QL_CONFIG]={37,432,301,44}, [BROWSE_QL_CONFIG]={344,432,47,44},
+    [EDIT_PLAYER]={37,207,174,49}, [EDIT_WEAPONS]={217,207,174,49},
+    [EDIT_HUD]={37,267,174,49}, [EDIT_AIM]={217,267,174,49}, [EDIT_EFFECTS]={217,327,174,49},
     [HEAD_NAME]={437,212,245,32}, [HEAD_MAP]={682,212,111,32}, [HEAD_MODE]={793,212,92,32},
     [HEAD_PLAYERS]={885,212,79,32}, [HEAD_PING]={964,212,59,32},
-    [OPEN_CONFIG]={368,107,116,33},[OPEN_SITE]={489,107,104,33},[UPDATE_CLIENT]={910,648,130,33},
+    [OPEN_CONFIG]={37,321,174,46},[OPEN_SITE]={217,321,174,46},[UPDATE_CLIENT]={910,648,130,33},
     [PLAY]={37,PRIMARY_ACTION_Y,354,40},
-    [TAB_HOME]={20,107,76,33}, [TAB_NAME]={101,107,108,33}, [TAB_BROWSER]={214,107,72,33},
+    [TAB_HOME]={20,104,199,38}, [TAB_NAME]={430,104,199,38},
     [REFRESH]={929,168,94,33}, [JOIN]={915,PRIMARY_ACTION_Y,108,40},
     [DIRECT_IP]={SERVER_COLUMN,PRIMARY_ACTION_Y,472,40},
     [FAVORITE]={SERVER_COLUMN,510,116,33}, [FILTER]={707,168,112,33}, [SORT]={824,168,100,33},
     [SAVE_NAME]={35,519,230,44}, [PREV_PAGE]={945,510,37,33}, [NEXT_PAGE]={986,510,37,33},
-    [SEARCH]={37,221,223,38}, [RUN_SEARCH]={264,221,88,38}, [CLEAR_SEARCH]={356,221,35,38}, [IMPORT_PROFILE]={276,519,254,44},
+    [SEARCH]={SERVER_COLUMN,168,228,33}, [CLEAR_SEARCH]={669,168,33,33}, [IMPORT_PROFILE]={276,519,254,44},
     [ROW_0]={SERVER_COLUMN,244,SERVER_WIDTH,42}, {SERVER_COLUMN,286,SERVER_WIDTH,42},
     {SERVER_COLUMN,328,SERVER_WIDTH,42}, {SERVER_COLUMN,370,SERVER_WIDTH,42},
     {SERVER_COLUMN,412,SERVER_WIDTH,42}, {SERVER_COLUMN,454,SERVER_WIDTH,42},
@@ -1301,13 +1308,15 @@ static int visibleControl(int control,int tab,int portable,setupStep_t setup,int
     if(control==EDIT_GUIDE)return setup==SETUP_DONE;
     if(control==EDIT_SYMBOLS)return tab==TAB_NAME;
     if(control==SELECT_QL&&!qlReady)return 0;
-    if((control>=EDIT_INPUT&&control<=EDIT_DEMOS)||(control>=TAB_HOME&&control<=TAB_BROWSER)||control==OPEN_CONFIG||control==OPEN_SITE||control==UPDATE_CLIENT)
+    if((control>=TAB_HOME&&control<=TAB_NAME)||control==EDIT_DEMOS||control==UPDATE_CLIENT)
         return setup==SETUP_DONE;
     if(tab==TAB_NAME)
         return control==FIELD_NAME||control==SAVE_NAME||(portable&&setup==SETUP_DONE&&control==IMPORT_PROFILE)||control>=NAME_COLOR_0;
     if(control==SAVE_NAME||control==IMPORT_PROFILE||control>=NAME_COLOR_0)return 0;
-    if(control==SEARCH||control==RUN_SEARCH||control==CLEAR_SEARCH)return tab==TAB_BROWSER;
-    if(control>=REFRESH)return 1;
+    if(control>=REFRESH||control==PLAY)return 1;
+    if(control==EDIT_INPUT||(control>=EDIT_PLAYER&&control<=EDIT_EFFECTS))return tab==TAB_CUSTOM;
+    if((control>=EDIT_EXPORT&&control<=EDIT_AUTOEXEC)||control==OPEN_CONFIG||control==OPEN_SITE||
+       control==IMPORT_QL_CONFIG||control==BROWSE_QL_CONFIG)return tab==TAB_FILES;
     return tab==TAB_HOME&&control!=FIELD_NAME;
 }
 
@@ -1361,7 +1370,6 @@ static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint
         [BROWSE_QL_CONFIG]="Choose the exact game CFG file to import.",
         [TAB_HOME]="Choose your assets, renderer and graphics profile.",
         [TAB_NAME]="Edit your player name, colors and animation.",
-        [TAB_BROWSER]="Search servers by name, map, mode or asset provider.",
         [REFRESH]="Request current map, player count and ping for each server.",
         [JOIN]="Connect to the selected server or address. Grey is playable. Red requires Quake Live.",
         [DIRECT_IP]="Enter host or IP and port, for example localhost:27960.",
@@ -1371,7 +1379,6 @@ static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint
         [SAVE_NAME]="Save your player name and its formatting.",
         [PREV_PAGE]="Show the previous page of servers.",
         [NEXT_PAGE]="Show the next page of servers.",
-        [RUN_SEARCH]="Apply all words together. Enter also filters the list.",
         [CLEAR_SEARCH]="Clear the server search.",
         [SEARCH]="Type a name, map, mode or provider to narrow the list.",
         [IMPORT_PROFILE]="Copy and verify settings from a previous portable profile.",
@@ -1829,6 +1836,9 @@ int main(int argc,char **argv) {
         return 1;
     }
 #endif
+#ifdef _WIN32
+    SetProcessDPIAware();
+#endif
     SDL_SetMainReady();
     if(SDL_Init(SDL_INIT_VIDEO)<0) {
         const char *error=SDL_GetError();
@@ -1895,10 +1905,12 @@ int main(int argc,char **argv) {
     if(window)screen=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
     if(!screen){SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"OpenVampArena",SDL_GetError(),window);return 1;}
     SDL_RenderSetLogicalSize(screen,LAUNCHER_WIDTH,LAUNCHER_HEIGHT);
-    SDL_SetWindowMinimumSize(window,620,480);
+    SDL_SetWindowMinimumSize(window,731,480);
     loadHeader(&wordmark,base,"logo.bmp");
     loadHeader(&rocket,base,"rocket.bmp");
-    font=loadBitmap(base,"text.bmp",1);smallFont=loadBitmap(base,"small.bmp",1);
+    loadHeader(&textSource,base,"text.bmp");
+    loadHeader(&smallSource,base,"small.bmp");
+    refreshFonts();
     if(!wordmark.source||!font||!smallFont){SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"OpenVampArena","Missing launcher artwork in runtime/launcher/assets.",window);return 1;}
     const SDL_Rect consentPanel={170,247,720,202};
     const SDL_Rect consentYes={194,369,215,42};
@@ -2046,12 +2058,17 @@ int main(int argc,char **argv) {
                 servers[count++]=server->status;
             }
         }
+        if(strcmp(search,queryDraft)) {
+            Q_strncpyz(search,queryDraft,sizeof(search));
+            page=0;
+            selected=-1;
+        }
         int visibleCount=0;
         for(int i=0;i<count;++i) {
             const OvaServerStatus *server=&servers[i];
             if(!server->provider)continue;
             if(filtered&&!isFavorite(&state,i,addresses[i],server->port))continue;
-            if(tab==TAB_BROWSER && *search && !matchesServer(server,search,addresses[i]))continue;
+            if(*search && !matchesServer(server,search,addresses[i]))continue;
             order[visibleCount++]=i;
         }
         if(sortColumn)for(int i=1;i<visibleCount;++i)for(int j=i;j>0;--j) {
@@ -2066,6 +2083,16 @@ int main(int argc,char **argv) {
         int consentChoice=-1;
         while(wake||SDL_PollEvent(&ev)) {
             wake=0;
+            if(ev.type==SDL_WINDOWEVENT && ev.window.event==SDL_WINDOWEVENT_RESIZED &&
+               !(SDL_GetWindowFlags(window)&(SDL_WINDOW_MINIMIZED|SDL_WINDOW_MAXIMIZED))) {
+                static int lastW=LAUNCHER_WIDTH,lastH=LAUNCHER_HEIGHT;
+                int w=ev.window.data1,h=ev.window.data2;
+                if(SDL_abs(w-lastW)*LAUNCHER_HEIGHT>=SDL_abs(h-lastH)*LAUNCHER_WIDTH)
+                    h=(w*LAUNCHER_HEIGHT+LAUNCHER_WIDTH/2)/LAUNCHER_WIDTH;
+                else w=(h*LAUNCHER_WIDTH+LAUNCHER_HEIGHT/2)/LAUNCHER_HEIGHT;
+                lastW=w;lastH=h;
+                if(w!=ev.window.data1 || h!=ev.window.data2) SDL_SetWindowSize(window,w,h);
+            }
             interactiveUntil=now+400;
             if(ev.type==SDL_QUIT){
                 if(state.minimizeClose && !running && setup==SETUP_DONE){SDL_MinimizeWindow(window);continue;}
@@ -2233,7 +2260,7 @@ int main(int argc,char **argv) {
                     do{focus=(focus+CONTROL_COUNT+step)%CONTROL_COUNT;}while(!visibleControl(focus,tab,portable,setup,qlReady));
                 }
                 if(key==SDLK_ESCAPE)done=1;
-                if(!ev.key.repeat&&(key==SDLK_RETURN||key==SDLK_KP_ENTER))activate=focus==SEARCH?RUN_SEARCH:focus==DIRECT_IP?JOIN:focus==FIELD_NAME&&setup==SETUP_NAME?SAVE_NAME:focus;
+                if(!ev.key.repeat&&(key==SDLK_RETURN||key==SDLK_KP_ENTER))activate=focus==DIRECT_IP?JOIN:focus==FIELD_NAME&&setup==SETUP_NAME?SAVE_NAME:focus;
                 if(field && key==SDLK_BACKSPACE){eraseText(field);if(focus==FIELD_NAME)nameChanged=1;if(focus==SEARCH && !queryDraft[0])activate=CLEAR_SEARCH;}
                 if(field && key==SDLK_v && (ev.key.keysym.mod&KMOD_CTRL)) {
                     char *clip=SDL_GetClipboardText();if(clip){if(focus==DIRECT_IP)selected=-1;appendText(field,size,clip);SDL_free(clip);if(focus==FIELD_NAME)nameChanged=1;if(focus==SEARCH && !queryDraft[0])activate=CLEAR_SEARCH;}
@@ -2286,7 +2313,7 @@ int main(int argc,char **argv) {
                 editRequest=activate;
                 activate=-1;
             }
-            if(activate>=TAB_HOME&&activate<=TAB_BROWSER)tab=activate;
+            if(activate>=TAB_HOME&&activate<=TAB_NAME)tab=activate;
             if(activate==REFRESH) {
                 OVA_MasterBrowserStop(master);
                 master=OVA_MasterBrowserStart(NULL,0,0);
@@ -2295,8 +2322,8 @@ int main(int argc,char **argv) {
                 selected=-1;
                 page=0;
             }
-            if(activate==RUN_SEARCH || activate==CLEAR_SEARCH) {
-                if(activate==CLEAR_SEARCH)queryDraft[0]=0;
+            if(activate==CLEAR_SEARCH) {
+                queryDraft[0]=0;
                 Q_strncpyz(search,queryDraft,sizeof(search));
                 page=0;selected=-1;focus=SEARCH;
                 continue; /* Recompute the visible rows before handling a join. */
@@ -2501,7 +2528,7 @@ int main(int argc,char **argv) {
                     tab=TAB_NAME;
                     focus=FIELD_NAME;
                 } else if(!allowPlay()) {
-                    Q_strncpyz(status,"Installation in progress.",sizeof(status));
+                    Q_strncpyz(status,"Finish the update dialog first.",sizeof(status));
                 } else if(launch(base,argv+1,argc-1,&gameSettings,install,nameChanged,endpoint,assetReceipt(qlAssets),demo,&child)) {
                     if(gameSettings.provider==OA)OVA_QLWorkerCancel(&qlWorker);
                     running=1;
@@ -2534,6 +2561,7 @@ int main(int argc,char **argv) {
         }
         SDL_SetRenderDrawColor(screen,0,0,0,255);
         SDL_RenderClear(screen);
+        refreshFonts();
         drawHeader(&wordmark);
         drawHeader(&rocket);
         text(smallFont,258,44,VERSION,76,207,211,219);
@@ -2595,17 +2623,11 @@ int main(int argc,char **argv) {
         if(setup==SETUP_NAME)text(font,PAGE_MARGIN,115,"Player Name",455,240,240,243);
         else {
             button(boxes[TAB_HOME],"Overview",tab==TAB_HOME,1,focus==TAB_HOME);
+            button(boxes[TAB_CUSTOM],"Customize",tab==TAB_CUSTOM,1,focus==TAB_CUSTOM);
+            button(boxes[TAB_FILES],"Profiles & files",tab==TAB_FILES,1,focus==TAB_FILES);
             button(boxes[TAB_NAME],"Player Name",tab==TAB_NAME,1,focus==TAB_NAME);
-            button(boxes[TAB_BROWSER],"Servers",tab==TAB_BROWSER,1,focus==TAB_BROWSER);
-            button(boxes[OPEN_CONFIG],"Config folder",0,1,focus==OPEN_CONFIG);
-            button(boxes[EDIT_GUIDE],"Cvar Guide",0,!profileCopy.process,focus==EDIT_GUIDE);
             button(boxes[EDIT_DEMOS],"Demos",0,!profileCopy.process,focus==EDIT_DEMOS);
-            button(boxes[EDIT_INPUT],"Input",0,!profileCopy.process,focus==EDIT_INPUT);
-            button(boxes[EDIT_EXPORT],"Save as...",0,!profileCopy.process,focus==EDIT_EXPORT);
-            button(boxes[EDIT_RESTORE],"Load...",0,!profileCopy.process,focus==EDIT_RESTORE);
-            button(boxes[EDIT_CONFIG],"CFG",0,!profileCopy.process,focus==EDIT_CONFIG);
-            button(boxes[EDIT_AUTOEXEC],"Autoexec",0,!profileCopy.process,focus==EDIT_AUTOEXEC);
-            button(boxes[OPEN_SITE],"OVA Website",0,1,focus==OPEN_SITE);
+            button(boxes[EDIT_GUIDE],"Cvar Guide",0,!profileCopy.process,focus==EDIT_GUIDE);
             button(boxes[UPDATE_CLIENT],"Update client",0,1,focus==UPDATE_CLIENT);
         }
         if(tab==TAB_NAME) {
@@ -2646,18 +2668,12 @@ int main(int argc,char **argv) {
             if(portable&&setup==SETUP_DONE)button(boxes[IMPORT_PROFILE],"Import Portable Profile",0,!profileCopy.process,focus==IMPORT_PROFILE);
         } else if(tab==TAB_HOME) {
             section(37,165,"GAME ASSETS");
-            section(37,265,"GRAPHICS PROFILE");
+            section(37,282,"GRAPHICS PROFILE");
             button(boxes[EDIT_GRAPHICS],"My profiles",0,!profileCopy.process,focus==EDIT_GRAPHICS);
             button(boxes[EDIT_PREVIEW],"Graphics preview",0,!profileCopy.process,focus==EDIT_PREVIEW);
-            section(37,366,"RENDERER");
-            section(37,470,"PERSONALISE");
+            section(37,477,"RENDERER");
             button(boxes[SELECT_OA],providerNames[OA],playProvider==OA,1,focus==SELECT_OA);
             button(boxes[SELECT_QL],providerNames[QL],playProvider==QL,qlReady,focus==SELECT_QL);
-            button(boxes[EDIT_EFFECTS],"Effects",0,!profileCopy.process,focus==EDIT_EFFECTS);
-            button(boxes[EDIT_AIM],"Crosshair",0,!profileCopy.process,focus==EDIT_AIM);
-            button(boxes[EDIT_PLAYER],"Player",0,!profileCopy.process,focus==EDIT_PLAYER);
-            button(boxes[EDIT_HUD],"HUD Editor",0,!profileCopy.process,focus==EDIT_HUD);
-            button(boxes[EDIT_WEAPONS],"Weapons",0,!profileCopy.process,focus==EDIT_WEAPONS);
             const char *shown=(focus==FIELD_STEAM||*qlDraft)?qlDraft:"No Quake Live installation found";
             const int width=boxes[FIELD_STEAM].w-15;
             char shortened[MAX_OSPATH];
@@ -2672,27 +2688,32 @@ int main(int argc,char **argv) {
             folderButton(BROWSE,1,focus);
             for(int i=0;i<=GL1;++i)button(boxes[SELECT_VK+i],renderers[i],state.renderer==i,1,focus==SELECT_VK+i);
             qualityButtons(state.quality,focus);
+        } else if(tab==TAB_CUSTOM) {
+            section(37,172,"PERSONALISE");
+            button(boxes[EDIT_PLAYER],"Player",0,!profileCopy.process,focus==EDIT_PLAYER);
+            button(boxes[EDIT_WEAPONS],"Weapons",0,!profileCopy.process,focus==EDIT_WEAPONS);
+            button(boxes[EDIT_AIM],"Crosshair",0,!profileCopy.process,focus==EDIT_AIM);
+            button(boxes[EDIT_HUD],"HUD Editor",0,!profileCopy.process,focus==EDIT_HUD);
+            button(boxes[EDIT_EFFECTS],"Effects",0,!profileCopy.process,focus==EDIT_EFFECTS);
+            button(boxes[EDIT_INPUT],"Input",0,!profileCopy.process,focus==EDIT_INPUT);
+        } else if(tab==TAB_FILES) {
+            section(37,172,"Profiles & files");
+            button(boxes[EDIT_EXPORT],"Save as...",0,!profileCopy.process,focus==EDIT_EXPORT);
+            button(boxes[EDIT_RESTORE],"Load...",0,!profileCopy.process,focus==EDIT_RESTORE);
+            button(boxes[EDIT_CONFIG],"CFG",0,!profileCopy.process,focus==EDIT_CONFIG);
+            button(boxes[EDIT_AUTOEXEC],"Autoexec",0,!profileCopy.process,focus==EDIT_AUTOEXEC);
+            button(boxes[OPEN_CONFIG],"Config folder",0,1,focus==OPEN_CONFIG);
+            button(boxes[OPEN_SITE],"OVA Website",0,1,focus==OPEN_SITE);
+            section(37,397,"Quake Live");
             button(boxes[IMPORT_QL_CONFIG],profileCopy.process&&importingConfig?"Importing config...":*selectedConfig?"Import selected CFG":"Import CFG",
                    0,!profileCopy.process,focus==IMPORT_QL_CONFIG);
             folderButton(BROWSE_QL_CONFIG,!profileCopy.process,focus);
-            button(boxes[PLAY],"Play",2,!profileCopy.process&&assetsReady(playProvider,oaReady,qlAssets,&qlWorker),focus==PLAY);
         }
+        if(tab!=TAB_NAME)
+            button(boxes[PLAY],"Play",2,!profileCopy.process&&assetsReady(playProvider,oaReady,qlAssets,&qlWorker),focus==PLAY);
         if(tab!=TAB_NAME) {
-            text(font,SERVER_COLUMN,171,"Active Servers",260,244,244,246);
-            if(tab==TAB_BROWSER) {
-                text(font,PAGE_MARGIN,172,"OpenVampArena servers",455,240,240,243);
-                inputBox(boxes[SEARCH],queryDraft,"Filter by name, map, mode or provider",focus==SEARCH);
-                button(boxes[RUN_SEARCH],"Filter",strcmp(queryDraft,search)!=0,1,focus==RUN_SEARCH);
-                button(boxes[CLEAR_SEARCH],"X",0,*queryDraft||*search,focus==CLEAR_SEARCH);
-                char matches[112];
-                snprintf(matches,sizeof(matches),"%d / %d  %s",visibleCount,count,search);
-                rawText(smallFont,PAGE_MARGIN,266,matches,350,190,201,216);
-                text(smallFont,PAGE_MARGIN,296,masterComplete?(discovered.received_directory?
-                    "Masterserver directory checked.":"Masterserver did not respond."):"Checking masterserver directory.",455,160,159,168);
-                text(smallFont,PAGE_MARGIN,333,"Select a server to check its required assets.",455,160,159,168);
-                text(smallFont,PAGE_MARGIN,361,"For a direct address, enter a host and port.",455,160,159,168);
-                text(smallFont,PAGE_MARGIN,389,"Direct connections use your Home asset selection.",455,160,159,168);
-            }
+            inputBox(boxes[SEARCH],queryDraft,"Search servers",focus==SEARCH);
+            button(boxes[CLEAR_SEARCH],"X",0,*queryDraft||*search,focus==CLEAR_SEARCH);
             button(boxes[FILTER],filtered?"Favourites":"All servers",filtered,1,focus==FILTER);
             button(boxes[SORT],sortColumn==HEAD_PING?"By ping":sortColumn==HEAD_MODE?"By mode":"Sort",sortColumn!=0,1,focus==SORT);
             button(boxes[REFRESH],"Refresh",0,1,focus==REFRESH);
@@ -2708,7 +2729,7 @@ int main(int argc,char **argv) {
                     fill((SDL_Rect){head.x+head.w-7-d,224+(reverseOrder?3-d:d),1+2*d,1},255,135,109);
             }
             if(!visibleCount) {
-                const char *empty=tab==TAB_BROWSER&&*search?"No matching servers":filtered?"No favourite servers":
+                const char *empty=*search?"No matching servers":filtered?"No favourite servers":
                     masterComplete?"No servers found":"Looking for servers...";
                 text(smallFont,449,252,empty,520,171,177,189);
             }
@@ -2822,6 +2843,8 @@ int main(int argc,char **argv) {
     OVA_QLWorkerPoll(&profileCopy);
     OVA_MasterBrowserStop(master);
     SDL_StopTextInput();
+    SDL_FreeSurface(textSource.source);
+    SDL_FreeSurface(smallSource.source);
     SDL_FreeSurface(wordmark.source);
     SDL_FreeSurface(rocket.source);
     SDL_DestroyRenderer(screen);SDL_DestroyWindow(window);

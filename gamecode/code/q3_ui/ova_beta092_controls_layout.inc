@@ -14,7 +14,7 @@ static void OVA_ControlsArrange(menucommon_s **controls) {
     }
     ovaControlsBindingHeader=options?0:155;
     s_controls.menu.scrollCapture=s_controls.waitingforkey;
-    UI_OVAScrollConfigure(&s_controls.menu,rows,count,174,394,24);
+    UI_OVAScrollConfigure(&s_controls.menu,rows,count,174,395,OVA_DENSE_STEP);
 }
 /* Existing Controls_MenuKey calls this before its binding capture. Capture
  * must retain every key, including wheel and arrows, as valid bindings. */

@@ -12,90 +12,10 @@ enum { GFX_VK=1, GFX_GL2=2, GFX_GL1=4, GFX_ALL=7 };
 typedef struct {
     const char *name;
     int paths;
-    const char *competitive, *normal, *cinema;
+    const char *competitive, *balanced, *visibility, *normal, *cinema, *vkCinema;
 } gfxOption_t;
 static const gfxOption_t gfxOptions[] = {
-    { "r_neatWeapons", GFX_ALL, "1", "1", "1" },
-    { "r_intensity", GFX_ALL, "1", "1", "1" },
-    { "r_nomip", GFX_VK|GFX_GL1, "0", "0", "0" },
-    { "r_picmip", GFX_ALL, "16", "0", "0" },
-    { "r_lodbias", GFX_ALL, "-3", "-3", "-3" },
-    { "r_ignorehwgamma", GFX_ALL, "1", "1", "1" },
-    { "r_gamma", GFX_ALL, "1.75", "1.38", "1.32" },
-    { "r_mapOverBrightBits", GFX_ALL, "2", "2", "2" },
-    { "r_overBrightBits", GFX_ALL, "0", "1", "1" },
-    { "r_vertexLight", GFX_ALL, "0", "0", "0" },
-    { "r_fastsky", GFX_ALL, "0", "0", "0" },
-    { "r_ext_texture_filter_anisotropic", GFX_ALL, "1", "1", "1" },
-    { "r_ext_max_anisotropy", GFX_ALL, "8", "8", "16" },
-    /* Vulkan checks depth resolve support and the memory budget before enabling MSAA. */
-    { "r_ext_multisample", GFX_VK|GFX_GL1, "0", "0", "4" },
-    { "r_ext_framebuffer_multisample", GFX_GL2, "0", "0", "4" },
-    { "r_fbo", GFX_VK|GFX_GL1, "1", "1", "1" },
-    { "r_ext_framebuffer_object", GFX_GL2, "1", "1", "1" },
-    { "r_dynamicLight", GFX_ALL, "1", "1", "1" },
-    { "cg_muzzleFlash", GFX_ALL, "0", "1", "1" },
-    { "cg_marks", GFX_ALL, "0", "1", "1" },
-    { "r_hdr", GFX_VK|GFX_GL2, "0", "1", "1" },
-    { "r_bloom", GFX_VK|GFX_GL1, "0", "1", "1" },
-    { "r_bloom_threshold", GFX_VK|GFX_GL1, "1", "1", "0.88" },
-    { "r_bloom_intensity", GFX_VK|GFX_GL1, "0.14", "0.15", "0.16" },
-    { "r_flares", GFX_ALL, "0", "1", "1" },
-    { "r_postProcess", GFX_GL2, "0", "1", "1" },
-    { "r_depthPrepass", GFX_GL2, "0", "1", "1" },
-    { "r_toneMap", GFX_GL2, "0", "1", "1" },
-    { "r_autoExposure", GFX_GL2, "0", "0", "0" },
-    { "r_cameraExposure", GFX_GL2, "0", "0", "0" },
-    { "r_ssao", GFX_GL2, "0", "1", "1" },
-    { "r_drawSunRays", GFX_GL2, "0", "1", "1" },
-    { "r_normalMapping", GFX_GL2|GFX_VK, "0", "1", "1" },
-    { "r_specularMapping", GFX_GL2|GFX_VK, "0", "1", "1" },
-    { "r_deluxeMapping", GFX_GL2|GFX_VK, "0", "1", "1" },
-    { "r_parallaxMapping", GFX_GL2|GFX_VK, "0", "1", "1" },
-    { "r_vkDepthOfField", GFX_VK, "0", "1", "1" },
-    { "r_vkScreenSpaceReflections", GFX_VK, "0", "1", "1" },
-    { "r_vkSSAO", GFX_VK, "0", "1", "1" },
-    { "r_vkSunRays", GFX_VK, "0", "1", "1" },
-    { "r_depthOfFieldStrength", GFX_VK|GFX_GL2, "16", "20", "35" },
-    { "r_dofFocusDistance", GFX_VK|GFX_GL2, "960", "660", "340" },
-    { "r_dofTransitionDistance", GFX_VK|GFX_GL2, "1150", "920", "1220" },
-    { "r_screenSpaceReflectionStrength", GFX_VK|GFX_GL2, "28", "38", "66" },
-    { "r_ssaoStrength", GFX_VK|GFX_GL2, "22", "28", "100" },
-    { "r_sunRayStrength", GFX_VK|GFX_GL2, "25", "32", "65" },
-    { "r_flareStrength", GFX_VK|GFX_GL2, "22", "26", "70" },
-    { "r_cinemaStrength", GFX_VK|GFX_GL2, "60", "72", "100" },
-    { "r_colorGrade", GFX_VK|GFX_GL2, "0", "3", "4" },
-    { "r_pbr", GFX_VK, "0", "1", "1" },
-    { "r_vkToneMap", GFX_VK, "0", "1", "1" },
-    { "r_vkMotionBlur", GFX_VK, "0", "1", "1" },
-    { "r_vkSSRMaterialData", GFX_VK, "0", "1", "1" },
-    { "r_vkSSRMaterialRoughness", GFX_VK, "0", "1", "1" },
-    { "r_materialAO", GFX_VK, "0", "1", "1" },
-    { "r_vkContactShadows", GFX_VK, "0", "1", "1" },
-    { "r_vkContactShadowStrength", GFX_VK, "16", "20", "30" },
-    { "r_motionBlurStrength", GFX_VK|GFX_GL2, "10", "12", "24" },
-    { "r_adaptiveSharpening", GFX_VK|GFX_GL2, "0", "0", "1" },
-    { "r_motionBlur", GFX_GL2, "0", "1", "1" },
-    { "r_screenSpaceReflections", GFX_GL2, "0", "1", "1" },
-    { "r_depthOfField", GFX_GL2, "0", "1", "1" },
-    { "r_depthHaze", GFX_GL2, "0", "0", "0" },
-    { "r_vkDepthHaze", GFX_VK, "0", "0", "0" },
-    /* Keep the historical slot for renderer-specific Custom snapshots only. */
-    { "r_mapGreyScale", GFX_ALL, "", "", "" },
-    { "r_enablePostProcess", GFX_VK, "0", "1", "1" },
-    { "r_enableColorCorrect", GFX_VK, "0", "1", "1" },
-    { "r_contrast", GFX_VK, "1", "1", "1" },
-    { "r_bloomSceneIntensity", GFX_VK, "1", "1", "1" },
-    { "r_vkHalfDof", GFX_VK, "1", "1", "0" },
-    { "r_baseParallax", GFX_VK|GFX_GL2, "0", "0.002", "0.003" },
-    { "r_depthHazeStrength", GFX_VK, "14", "18", "24" },
-    { "r_cubeMapping", GFX_VK, "0", "1", "1" },
-    { "r_weaponEnhancement", GFX_VK, "1", "1", "1" },
-    { "r_dlightMode", GFX_VK, "0", "1", "2" },
-    { "r_ext_supersample", GFX_VK, "0", "0", "0" },
-    /* Append only. Older per-renderer slots keep their positional indices. */
-    { "r_dofFocalLength", GFX_VK|GFX_GL2, "50", "50", "50" },
-    { "r_dofFStop", GFX_VK|GFX_GL2, "4", "4", "4" },
+#include "graphics_profiles.def"
 };
 static int Gfx_Backend(void) {
     const cvar_t *renderer=Cvar_FindVar("cl_renderer");
@@ -104,47 +24,17 @@ static int Gfx_Backend(void) {
     if (!Q_stricmp(s,"opengl") || !Q_stricmp(s,"opengl1") || !Q_stricmp(s,"gl1")) return GFX_GL1;
     return GFX_VK;
 }
-static const char *Gfx_Value(const gfxOption_t *o, int id) {
-    if (!*o->normal) return "";
-    /* Preserve the previous Competitive column as Balanced. Only the
-     * FPS profile suppresses the optional rendering and lighting passes. */
-    /* Visibility keeps bright lighting without temporal blur or reflected
-     * detail obscuring silhouettes. Normal retains depth and materials. */
-    if (id==GFX_VISIBILITY && !Q_stricmp(o->name,"r_cinemaStrength")) return "60";
-    if (id==GFX_VISIBILITY || id==GFX_NORMAL) {
-        if (!Q_stricmp(o->name,"r_vkMotionBlur") || !Q_stricmp(o->name,"r_motionBlur") ||
-            !Q_stricmp(o->name,"r_vkDepthOfField") ||
-            !Q_stricmp(o->name,"r_depthOfField") || !Q_stricmp(o->name,"r_vkDepthHaze") ||
-            !Q_stricmp(o->name,"r_depthHaze")) return "0";
-        if (id==GFX_VISIBILITY && (!Q_stricmp(o->name,"r_vkScreenSpaceReflections") ||
-            !Q_stricmp(o->name,"r_screenSpaceReflections") || !Q_stricmp(o->name,"r_flares") ||
-            !Q_stricmp(o->name,"r_vkSunRays") || !Q_stricmp(o->name,"r_drawSunRays") ||
-            !Q_stricmp(o->name,"r_vkSSAO") || !Q_stricmp(o->name,"r_ssao") ||
-            !Q_stricmp(o->name,"r_oqContactShadows") || !Q_stricmp(o->name,"r_vkContactShadows"))) return "0";
+/* Keep persisted IDs independent of column order and renderer. */
+static const char *Gfx_Value(const gfxOption_t *o, int id, int path) {
+    switch (id) {
+    case GFX_COMPETITIVE: return o->competitive;
+    case GFX_BALANCED: return o->balanced;
+    case GFX_VISIBILITY: return o->visibility;
+    case GFX_CINEMA: return path==GFX_VK && o->vkCinema ? o->vkCinema : o->cinema;
+    default: return o->normal;
     }
-    if (id==GFX_COMPETITIVE) {
-        if (!Q_stricmp(o->name,"r_lodbias") || !Q_stricmp(o->name,"r_weaponEnhancement")) return "0";
-        if (!Q_stricmp(o->name,"r_ext_max_anisotropy")) return "1";
-        if (!Q_stricmp(o->name,"r_contrast")) return "1";
-        if (!Q_stricmp(o->name,"r_fastsky")) return "1";
-        if (!Q_stricmp(o->name,"r_neatWeapons") ||
-            !Q_stricmp(o->name,"r_ext_texture_filter_anisotropic") ||
-            !Q_stricmp(o->name,"r_dynamicLight") || !Q_stricmp(o->name,"r_dlightMode") ||
-            !Q_stricmp(o->name,"r_enableColorCorrect") || !Q_stricmp(o->name,"r_vkHalfDof") ||
-            !Q_stricmp(o->name,"r_fbo") || !Q_stricmp(o->name,"r_ext_framebuffer_object")) return "0";
-        return o->competitive;
-    }
-    if (id==GFX_BALANCED && !Q_stricmp(o->name,"r_picmip")) return "1";
-    if (id==GFX_VISIBILITY) {
-        if (!Q_stricmp(o->name,"r_picmip")) return "2";
-        if (!Q_stricmp(o->name,"r_gamma")) return "1.5";
-        if (!Q_stricmp(o->name,"r_mapOverBrightBits") || !Q_stricmp(o->name,"r_overBrightBits")) return "3";
-        if (!Q_stricmp(o->name,"r_contrast")) return "0.9";
-        if (!Q_stricmp(o->name,"r_bloomSceneIntensity")) return "0.2";
-        /* Postprocessing, color correction, bloom and threshold inherit Normal (1). */
-    }
-    return id==GFX_BALANCED ? o->competitive : id==GFX_CINEMA ? o->cinema : o->normal;
 }
+
 static int Gfx_Id(const char *s) {
     if (!Q_stricmp(s,"match") || !Q_stricmp(s,"competitive")) return GFX_COMPETITIVE;
     if (!Q_stricmp(s,"online") || !Q_stricmp(s,"normal")) return GFX_NORMAL;
@@ -259,7 +149,7 @@ void Com_GraphicsEdited(const cvar_t *var) {
         const gfxOption_t *opt=&gfxOptions[i];
         if (*opt->normal && (opt->paths & path) && !Q_stricmp(var->name,opt->name)) {
             const char *val=var->latchedString ? var->latchedString : var->string;
-            if (atof(val)!=atof(Gfx_Value(opt,id))) Cvar_Set(GFX_ID,"0");
+            if (atof(val)!=atof(Gfx_Value(opt,id,path))) Cvar_Set(GFX_ID,"0");
             return;
         }
     }
@@ -289,7 +179,7 @@ static void Gfx_Apply(int id, qboolean startup) {
             const gfxOption_t *o=gfxOptions+i;
             const char *v;
             if (!(o->paths & path)) continue;
-            v=id==GFX_CUSTOM ? values[i] : Gfx_Value(o,id);
+            v=id==GFX_CUSTOM ? values[i] : Gfx_Value(o,id,path);
             if (!*v) continue;
             if (startup) {
                 /* Pre-registration values must not replace the renderer's
@@ -385,7 +275,7 @@ static void Gfx_CheckCustom(void) {
             const char *current;
             if (!v) continue;
             current=v->latchedString ? v->latchedString : v->string;
-            if (atof(current)!=atof(Gfx_Value(o,id))) {
+            if (atof(current)!=atof(Gfx_Value(o,id,path))) {
                 Com_DPrintf("Graphics custom: %s=%s\n",o->name,current);
                 Cvar_Set(GFX_ID,"0");
                 Gfx_SaveCustom(path);

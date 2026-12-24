@@ -1,4 +1,14 @@
-# OVA-CVAR-Guide zum Entwicklungsstand 0.9.8.6
+# OVA-CVAR-Guide
+
+## Matchende und Export
+
+Unter Game → General lassen sich Match Highlights und Download Match Replay unabhängig voneinander schalten.
+Enter öffnet während eines Highlights die Auswahl. Links und rechts wechseln zwischen Ja und Nein, Enter bestätigt und Escape bricht die Auswahl ab. Ohne offene Auswahl führt die Leertaste direkt zur Rangliste mit den bisher gezeigten Clips. Escape beendet die Wiedergabe.
+
+Mit 1 bis 3 markierst du verfügbare Clips. Links und rechts ändern das Grafikprofil nur für den Export. Enter startet den Export ausgewählter Clips. Escape schließt das Fenster. Ein gestarteter Export läuft im Hintergrund weiter.
+
+- `cl_ovaAdvancedExport 0` zeigt die kompakte Auswahl. Das MP4 enthält den Spielton und läuft mit normaler Geschwindigkeit bei 1080p60 ohne HUD und Fadenkreuz. Mit `1` sind die zusätzlichen Exportoptionen verfügbar.
+- `g_playerCylinders 1` verwendet Zylinder und Kopf für direkte Waffentreffer. `0` verwendet die Q3E-Box. Die Bewegungskollision bleibt in beiden Fällen eine Box. Für die Abstimmung muss der Server `/hitbox/` in `g_voteNames` zulassen. Die Befehle sind `callvote hitbox ql` und `callvote hitbox q3e`.
 
 ## Netzwerk
 

@@ -10,6 +10,7 @@ static qhandle_t ovaFinalMain,ovaHeaderLogo,ovaHeaderBar;
 static int OVA_SettingsCategory(menuframework_s *menu) {
     int i,j;
     if(!menu || OVA_IsRootMenu(menu))return -1;
+    if(menu->settingsCategory)return menu->settingsCategory-1;
     for(i=0;i<menu->nitems;i++) {
         menucommon_s *item=menu->items[i];
         const char *title;
@@ -31,11 +32,15 @@ static void OVA_ConceptHeading(void *ptr) {
      * original logo and browser/scan controls below y60. */
     UI_DrawString(OVA_UI_RIGHT-12,OVA_UI_HEADER_TEXT_Y,category>=0?(category==5?"PLAYER SETTINGS":"SETTINGS"):item->string,UI_SMALLFONT|UI_RIGHT,color_white);
 }
-#define OVA_BUTTON_PLATE_SCOPE
-#define OVA_BUTTON_PLATE UI_OVADrawButtonPlate
+#define OVA_BUTTON_PLATE_SCOPE static
+#define OVA_BUTTON_PLATE OVA_TitleSelection
 #define OVA_BUTTON_ADJUST UI_AdjustFrom640
 #define OVA_BUTTON_FILL UI_FillRect
 #include "../qcommon/ova_button_plate.inc"
+void UI_OVADrawButtonPlate(float x,float y,float w,float h,const float *color) {
+    if(OVA_IsRootMenu(uis.activemenu))OVA_TitleSelection(x,y,w,h,color);
+    else UI_FillRect(x,y,w,h,color);
+}
 static void OVA_CacheHeader(void) {
     if(!ovaHeaderLogo)ovaHeaderLogo=trap_R_RegisterShaderNoMip("gfx/openvamparena/ui/final/header-logo");
     if(!ovaHeaderBar)ovaHeaderBar=trap_R_RegisterShaderNoMip("gfx/openvamparena/ui/final/header-bar");
@@ -180,12 +185,11 @@ static qboolean OVA_SettingsKey(menuframework_s *menu,int key) {
     int category=OVA_SettingsCategory(menu);
     if(category<0 || !menu->nitems)return qfalse;
     item=Menu_ItemAtCursor(menu);
-    if(item && item->type==MTYPE_FIELD)return qfalse;
-    /* Horizontal keys belong to existing page/text handlers. Escape belongs
-     * to the existing leave confirmation/menu stack, never a focus-only step.
-     * Enter activates the focused category through the usual item callback. */
-    if(key==K_UPARROW || key==K_DOWNARROW)
-        return OVA_SettingsFocusCategory(menu,((item && item->callback==OVA_CategoryEvent?item->id:category)+(key==K_UPARROW?5:1))%6);
+    if(!item)return qfalse;
+    if(item->callback==OVA_CategoryEvent && (key==K_LEFTARROW || key==K_RIGHTARROW))
+        return OVA_SettingsFocusCategory(menu,(item->id+(key==K_LEFTARROW?5:1))%6);
+    if(!menu->scrollEnabled && (key==K_UPARROW || key==K_DOWNARROW))
+        return OVA_SettingsFocusCategory(menu,(category+(key==K_UPARROW?5:1))%6);
     return qfalse;
 }
 qboolean UI_OVASettingsNavigate(menuframework_s *menu,int key) {
@@ -195,6 +199,7 @@ static void OVA_ConceptLayout(menuframework_s *menu) {
     int category=OVA_SettingsCategory(menu),i,j,dx,minY=480,rowOffset;
     qboolean attached=qfalse;
     if(category<0)return;
+    menu->settingsCategory=category+1;
     for(i=0;i<menu->nitems;i++) {
         menucommon_s *item=menu->items[i];
         if((item->type==MTYPE_SLIDER || item->type==MTYPE_SPINCONTROL || item->type==MTYPE_RADIOBUTTON) &&
@@ -251,12 +256,12 @@ static void OVA_ConceptDecorations(menuframework_s *menu) {
             UI_OVADrawButtonPlate(item->left, item->top, width, item->bottom - item->top,
                 item->id == category ? active : Menu_ItemAtCursor(menu) == item ? focus : nav);
             if (item->id == category)
-                UI_FillRect(item->left + width * .05f + 1, item->bottom - 2, width * .90f - 2, 1, marker);
+                UI_FillRect(item->left, item->bottom - 1, width, 1, marker);
         } else if(!(item->flags&QMF_INACTIVE) && !item->ownerdraw &&
                   !(item->y==OVA_UI_ACTION_Y && OVA_MenuAction(item))) {
             float left=item->left,top=item->top,width=item->right-left,height=item->bottom-top;
             if(category>=0 && (item->type==MTYPE_SPINCONTROL || item->type==MTYPE_RADIOBUTTON || item->type==MTYPE_SLIDER)) {
-                left=item->left;top=item->y-3;width=item->right-left;height=OVA_UI_ROW_HEIGHT;
+                left=item->left;top=item->top;width=item->right-left;height=item->bottom-top;
             }
             if(item->type==MTYPE_SCROLLLIST){top-=20;height+=20;}
             if(width>0 && height>0 && (item->type==MTYPE_SPINCONTROL || item->type==MTYPE_RADIOBUTTON ||
@@ -270,7 +275,7 @@ static void OVA_ConceptDecorations(menuframework_s *menu) {
 static qboolean OVA_ConceptOption(menucommon_s *item) {
     vec4_t focus={.53f,.53f,.53f,1};
     float *color=(item->flags&QMF_GRAYED)?text_color_disabled:text_color_normal;
-    char value[128];
+    char value[128],label[128];
     int i;
     int category=OVA_SettingsCategory(item->parent);
     qboolean settings=category>=0 || OVA_UniformOption(item);
@@ -290,7 +295,11 @@ static qboolean OVA_ConceptOption(menucommon_s *item) {
     }
     if(!settings && Menu_ItemAtCursor(item->parent)==item)
         UI_FillRect(item->left,item->y-3,item->right-item->left,24,focus);
-    UI_DrawOptionLabel(settings?item->left+10:item->x-SMALLCHAR_WIDTH,item->y,item->name,
+    if(OVA_DENSE(item)) {
+        UI_MenuOptionText(item->name,label,sizeof(label));
+        UI_OVADrawSizedLabel(item->left+5,item->y+2,label,OVA_RESET_X(item)-item->left-8,10,color);
+    }
+    else UI_DrawOptionLabel(settings?item->left+10:item->x-SMALLCHAR_WIDTH,item->y,item->name,
         (settings?UI_LEFT:UI_RIGHT)|UI_SMALLFONT,color);
     if(item->type==MTYPE_SLIDER) {
         menuslider_s *s=(menuslider_s*)item;
@@ -310,7 +319,7 @@ static qboolean OVA_ConceptOption(menucommon_s *item) {
             return qtrue;
         }
         /* Device names can be very long; keep the full value internally. */
-        if(settings) {
+        if(settings && !OVA_DENSE(item)) {
             float room=item->right-38-(item->left+10+UI_OVATextWidth(item->name,UI_SMALLFONT)+16);
             int length=strlen(value);qboolean clipped=qfalse;
             if(room<64)room=64;
@@ -322,9 +331,12 @@ static qboolean OVA_ConceptOption(menucommon_s *item) {
                 for(i=0;i<3;i++){length--;while(length>0 && (value[length]&0xc0)==0x80)length--;}
                 value[length]=0;Q_strcat(value,sizeof(value),"...");
             }
-        }else if(strlen(value)>OVA_UI_VALUE_CHARS){int limit=OVA_UI_VALUE_CHARS;for(i=limit-3;i<limit;i++)value[i]='.';value[limit]=0;}
+        }else if(!settings && strlen(value)>OVA_UI_VALUE_CHARS){int limit=OVA_UI_VALUE_CHARS;for(i=limit-3;i<limit;i++)value[i]='.';value[limit]=0;}
         if(settings)UI_OVADrawAdjuster(UI_OVAOptionArrowX(item,-1),item->y,-1,!(item->flags&(QMF_GRAYED|QMF_INACTIVE)),color);
-        UI_DrawString(settings?item->right-38:item->x+8,item->y,value,(settings?UI_RIGHT:UI_LEFT)|UI_SMALLFONT,color);
+        if(OVA_DENSE(item)) {
+            float room=OVA_SPLIT(item)?105:item->right-OVA_RESET_X(item)-95;
+            UI_OVADrawSizedLabel(item->right-34-OVA_MIN(room,UI_OVASizedLabelWidth(value,10)),item->y+2,value,room,10,color);
+        } else UI_DrawString(settings?item->right-38:item->x+8,item->y,value,(settings?UI_RIGHT:UI_LEFT)|UI_SMALLFONT,color);
         if(settings)UI_OVADrawAdjuster(UI_OVAOptionArrowX(item,1),item->y,1,!(item->flags&(QMF_GRAYED|QMF_INACTIVE)),color);
     }
     return qtrue;

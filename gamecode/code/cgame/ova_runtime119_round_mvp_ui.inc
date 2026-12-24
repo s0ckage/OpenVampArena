@@ -80,10 +80,50 @@ static void OVA_DrawTopSnapshot(int phase,int start) {
 }
 
 
+#include "../../../code/qcommon/ova_replay.h"
+
+/* Keep the server snapshot on the left while the local export panel
+ * owns the right side. Never redraw scores between podium clips. */
+static void OVA_DrawFilmRank(void) {
+    struct ovaTopClient_s *s=&cgs.ovaTop;
+    int row;
+    vec4_t dark={.05f,.08f,.12f,.95f};
+    char label[80];
+    OVA_HudRect(16,56,390,401,dark);
+    OVA_ScoreText(36,72,"SERVER RANK",ovaWhite,16,336,0);
+    if (!s->complete[1] || !s->counts[1]) {
+        OVA_ScoreText(36,115,"NO SERVER RATINGS",ovaWhite,12,330,0);
+        return;
+    }
+    for (row=0;row<s->counts[1] && row<10;row++) {
+        int y=111+row*28;
+        Com_sprintf(label,sizeof(label),"%02i",row+1);
+        OVA_ScoreText(36,y,label,ovaWhite,12,32,0);
+        OVA_ScoreText(79,y,s->names[1][row],ovaWhite,12,218,0);
+        Com_sprintf(label,sizeof(label),"%i",s->ratings[1][row]);
+        OVA_ScoreText(380,y,label,ovaWhite,12,72,2);
+    }
+    if (cgs.ovaRankCardReady && cgs.ovaRankCard[0]==s->epoch && cgs.ovaRankCard[5]) {
+        Com_sprintf(label,sizeof(label),"YOUR RATING   %i  (%+i)",cgs.ovaRankCard[2],cgs.ovaRankCard[2]-cgs.ovaRankCard[1]);
+        OVA_ScoreText(36,413,label,ovaWhite,13,338,0);
+    }
+}
+
 static qboolean OVA_DrawRankEnd(void) {
-    vec4_t muted={.714f,.714f,.737f,1},panel={0,0,0,.72f};int elapsed;char text[128];
+    vec4_t panel={0,0,0,.72f};int elapsed;char text[128];
     const int epoch = cg.replayPlayback ? cgs.ovaMatchMvpStart : cgs.ovaTop.epoch;
-    if(!CG_OVAMatchPresentationActive())return qfalse;
+    if (!cg.replayPlayback && trap_OVA_GetEngineValue(text,sizeof(text),"ova.cgame.liveReplayReviewTime")) {
+        int phase=atoi(text);
+        if (phase==OVA_REVIEW_SCORE) return qfalse;
+        if (phase==OVA_REVIEW_DONE) return qtrue;
+        if (phase==OVA_REVIEW_SELECT) { OVA_DrawFilmRank(); return qtrue; }
+        if (phase==OVA_REVIEW_PLAYING) return qtrue;
+    }
+    if(!CG_OVAMatchPresentationActive()) {
+        if(!cg.replayPlayback && epoch && cg.time>=epoch && cg.time-epoch<OVA_MATCH_INTRO_MS && !cg.showScores)
+            return qtrue;
+        return qfalse;
+    }
     /* Use the frozen server epoch for both panels and late joins. */
     if(!cgs.ovaRankSequenceStart)cgs.ovaRankSequenceStart=epoch+OVA_MATCH_INTRO_MS;
     if(cg.time<cgs.ovaRankSequenceStart)return qfalse;
@@ -95,7 +135,10 @@ static qboolean OVA_DrawRankEnd(void) {
             OVA_DrawMvpCard(id,cgs.ovaMatchMvpName,&cgs.ovaMatchMvpDisplay,cgs.ovaMatchMvpValues,cgs.ovaRankSequenceStart,"MATCH MVP");
             OVA_DrawMvpWeaponRow();
         } else {
-            OVA_PanelHeader( "MATCH MVP", cgs.ovaRankSequenceStart, OVA_PANEL_MATCH );OVA_ScoreText(320,180,"NO MATCH MVP DATA",muted,14,568,1);
+            OVA_ScoreText(320,174,cgs.scores1==cgs.scores2?"DRAW":
+                (cgs.scores1>cgs.scores2?"RED TEAM WINS":"BLUE TEAM WINS"),ovaWhite,25,540,1);
+            Com_sprintf(text,sizeof(text),"BLUE   %i     -     %i   RED",cgs.scores2,cgs.scores1);
+            OVA_ScoreText(320,222,text,ovaWhite,18,540,1);
         }
     } else {
         OVA_DrawTopSnapshot( 1, cgs.ovaRankSequenceStart + OVA_MATCH_MVP_MS );

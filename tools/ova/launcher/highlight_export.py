@@ -42,6 +42,9 @@ def render(root, work, profile, config, update):
                         ova_launcherQLReady=config.pop('ova_launcherQLReady','full') or 'full')
     if profile!='current':
         settings['ova_launcherQuality']='!'+profile
+        # Never leak live graphics overrides or muted game volume into a preset.
+        config={k:v for k,v in config.items() if not k.startswith(('r_', 's_'))}
+        settings.update(s_volume='.8',s_musicvolume='0')
     else:
         # Use the current live values and skip first-run profile migration.
         config.update(ova_graphicsPreset='0',ova_graphicsSchema='3',

@@ -3004,6 +3004,11 @@
   "Configure ova import source (Client).\nDE  Konfigurieren Sie OVA-Importquelle.\nFR  Configurer la source d'importation OVA.\nIT  Configura sorgente di importazione OVA.\nES  Configurar la fuente de importación de OVA.",
   ""
  ],
+ "cl_ovaAdvancedExport": [
+  "Client",
+  "Show extra HUD and crosshair options in the MP4 dialog.\nDE  Zusätzliche HUD- und Fadenkreuzoptionen im MP4-Dialog anzeigen.\nFR  Options avancées du HUD et du viseur pour les MP4.\nIT  Opzioni avanzate per HUD e mirino nei video MP4.\nES  Opciones avanzadas de HUD y mira para MP4.",
+  "0"
+ ],
  "cl_ovaLiveHighlights": [
   "Replay",
   "1 requests up to three verified scenes from a compatible server. Playback counts down to first place. Save MP4 exports selected clips locally. A pending map or match start may close the dialog. Started jobs continue. Independent of arena panels.\nDE  1 fordert bis zu drei geprüfte Szenen von einem kompatiblen Server an. Platz 1 kommt zum Schluss. Save MP4 speichert markierte Clips lokal. Bei Kartenwechsel oder Matchstart schließt das Fenster. Gestartete Exporte laufen weiter. Die Arena-Anzeigen sind davon unabhängig.\nFR  1 demande jusqu’à trois extraits vérifiés à un serveur compatible. Le meilleur passe en dernier. Save MP4 enregistre les extraits cochés. Un changement de carte ou un début de match ferme la fenêtre. Les exports en cours continuent. Indépendant des écrans de l’arène.\nIT  1 richiede fino a tre scene verificate a un server compatibile. La migliore è l’ultima. Save MP4 salva i filmati selezionati. Al cambio mappa o all’inizio della partita la finestra si chiude e le esportazioni avviate proseguono. Indipendente dagli schermi dell’arena.\nES  1 solicita hasta tres escenas verificadas a un servidor compatible. La mejor se muestra al final. Save MP4 guarda las seleccionadas. La ventana se cierra al cambiar de mapa o empezar la partida. Las exportaciones iniciadas continúan. Independiente de las pantallas de la arena.",

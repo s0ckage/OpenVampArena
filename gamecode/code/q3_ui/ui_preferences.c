@@ -79,6 +79,7 @@ GAME OPTIONS MENU
 #define ID_ENDSHOT 161
 #define ID_REPLAYDOWNLOAD 2351
 #define ID_RACEGHOST 2352
+#define ID_LIVEHIGHLIGHTS 2353
 #define ID_MUZZLEFLASH 162
 #define ID_GIBSTYLE 163
 #define ID_HUDAWARDS 164
@@ -131,7 +132,7 @@ typedef struct {
     menuslider_s healthFeedbackSliders[2][4];
     menulist_s weaponDisplay,playerShadows,headAnimation[2],gibStyle;
     menuradiobutton_s gibbing,hitBlood,bloodDecals,weaponBlood,bloodMaterials,endShot,muzzleFlash,awards[2];
-    menuradiobutton_s autoRecording,replayDownload,raceGhost;
+    menuradiobutton_s autoRecording,replayDownload,liveHighlights,raceGhost;
     menuslider_s gunPosition[3];
     menulist_s cosmeticDensity[2];
     menuslider_s effectControl[EFFECT_CONTROL_COUNT];
@@ -295,7 +296,10 @@ static void Preferences_UpdatePage(void) {
         if (state.connState!=CA_ACTIVE && state.connState!=CA_DISCONNECTED)
             s_preferences.hudEditor.generic.flags |= QMF_GRAYED;
     }
-    UI_OVAScrollConfigure(&s_preferences.menu,rows,count,174,394,24);
+    s_preferences.menu.scrollSplit=group && count>7?(count+1)/2:0;
+    if(group==3)for(i=1;i<count;i++)
+        if(rows[i]->id==ID_GUNZ){s_preferences.menu.scrollSplit=i+1<count?i+1:0;break;}
+    UI_OVAScrollConfigure(&s_preferences.menu,rows,count,174,395,OVA_DENSE_STEP);
 }
 void UI_OVAAssetUnavailable(void) {
     s_preferences.assetUnavailable = qtrue;
@@ -340,6 +344,7 @@ static const ovaSettingHelp_t gameHelp[]={
             {ID_GUNY,"Move the view weapon sideways.","cg_gunY",NULL},
             {ID_GUNZ,"Move the view weapon up or down.","cg_gunZ",NULL},
             {ID_AUTODEMO,"Record your view on this computer.","cl_autoRecordDemo",NULL},
+            {ID_LIVEHIGHLIGHTS,"Watch up to three highlights after the match.","cl_ovaLiveHighlights",NULL},
             {ID_REPLAYDOWNLOAD,"Save a finished replay from a supporting server.","cl_replayAutoDownload",NULL},
             {ID_RACEGHOST,"Show your best run as a ghost during Race.","cg_raceGhost",NULL},
             {ID_ENDSHOT,"Save a screenshot of the final scoreboard.","cl_autoEndScoreboardShot",NULL}
@@ -448,7 +453,12 @@ static void Preferences_Event( void* ptr, int notification ) {
         trap_Cvar_SetValue("cl_autoRecordDemo",s_preferences.autoRecording.curvalue!=0);
         break;
     case ID_REPLAYDOWNLOAD:
-        trap_Cvar_SetValue("cl_replayAutoDownload",s_preferences.replayDownload.curvalue!=0);
+        trap_Cmd_ExecuteText(EXEC_APPEND,s_preferences.replayDownload.curvalue?
+            "set cl_replayAutoDownload 1\n":"set cl_replayAutoDownload 0\n");
+        break;
+    case ID_LIVEHIGHLIGHTS:
+        trap_Cmd_ExecuteText(EXEC_APPEND,s_preferences.liveHighlights.curvalue?
+            "set cl_ovaLiveHighlights 1\n":"set cl_ovaLiveHighlights 0\n");
         break;
     case ID_RACEGHOST:
         trap_Cvar_SetValue("cg_raceGhost",s_preferences.raceGhost.curvalue!=0);
@@ -1038,6 +1048,7 @@ static void Preferences_MenuInit( void ) {
     {
         menuradiobutton_s *record=&s_preferences.autoRecording;
         menuradiobutton_s *replay=&s_preferences.replayDownload;
+        menuradiobutton_s *clips=&s_preferences.liveHighlights;
         menuradiobutton_s *ghost=&s_preferences.raceGhost;
         menuradiobutton_s *shot=&s_preferences.endShot;
         record->generic.type=MTYPE_RADIOBUTTON;
@@ -1052,6 +1063,11 @@ static void Preferences_MenuInit( void ) {
         replay->generic.id=ID_REPLAYDOWNLOAD;
         replay->curvalue=trap_Cvar_VariableValue("cl_replayAutoDownload")!=0;
         Menu_AddItem(&s_preferences.menu,replay);
+        clips->generic=record->generic;
+        clips->generic.name="Match Highlights:";
+        clips->generic.id=ID_LIVEHIGHLIGHTS;
+        clips->curvalue=trap_Cvar_VariableValue("cl_ovaLiveHighlights")!=0;
+        Menu_AddItem(&s_preferences.menu,clips);
         trap_Cvar_Register(NULL,"cg_raceGhost","1",CVAR_ARCHIVE);
         ghost->generic=record->generic;
         ghost->generic.name="Race Record Ghost:";

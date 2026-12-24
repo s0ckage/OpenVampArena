@@ -62,6 +62,14 @@ static ID_INLINE int OVA_HighlightPairWindow( int kind ) {
 }
 
 #ifndef Q3_VM
+/* GAME already includes the opening shot of a combination. Keep six
+ * seconds before that setup and at least eight before the final hit. */
+static ID_INLINE void OVA_HighlightWindow( ovaHighlight_t *clip, int earliest ) {
+	int start = MIN( clip->start - 6000, clip->impact - 8000 );
+	clip->end = MAX( clip->end, clip->impact + 4000 );
+	clip->start = MAX( earliest, MAX( start, clip->end - OVA_HIGHLIGHT_MAX_MSEC ) );
+}
+
 static ID_INLINE qboolean OVA_HighlightMetricValid( int kind, int metric ) {
 	if ( !metric || metric > 65535 ) return qfalse;
 	if ( OVA_HighlightPairWindow( kind ) ) return metric == 2;

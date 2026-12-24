@@ -1304,6 +1304,7 @@ void CG_ParseServerinfo( void ) {
 	cgs.delagMissileMaxLatency = atoi( Info_ValueForKey( info, "g_delagMissileMaxLatency" ) );
 
 	cgs.predictedMissileNudge = atoi( Info_ValueForKey( info, "g_delagMissileBaseNudge" ) );
+    cgs.ovaPlayerCylinders = strcmp(Info_ValueForKey(CG_ConfigString(CS_SYSTEMINFO),"g_playerCylinders"),"0") != 0;
     cgs.ovaPreRoundShooting = atoi(Info_ValueForKey(info,"g_preroundShooting")) == 1;
 
 	cgs.ratFlags = atoi( Info_ValueForKey( info, "g_ratFlags" ) );

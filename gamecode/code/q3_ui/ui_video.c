@@ -306,8 +306,8 @@ static qboolean ovaPrioritySupported;
 static float ovaInitialBrightness,ovaInitialScreenSize,ovaInitialFOV;
 /* Existing renderer CVars; no duplicate persistent settings. */
 static const int ovaAAValues[]={0,2,4,8};
-static const char *ovaAANames[]={"Off","2x","4x","8x",NULL,NULL};
-static const char *ovaAnisoNames[]={"Off","2x","4x","6x","8x",NULL,NULL};
+static const char *ovaAANames[]={"Off","2x","4x","8x","16x",NULL,NULL};
+static const char *ovaAnisoNames[]={"Off","2x","4x","6x","8x","16x",NULL,NULL};
 static char ovaCustomAA[24],ovaCustomAniso[24];
 static const char *ovaSSAONames[]={"Off","On",NULL};
 static const char *ovaSSAOUnavailable[]={"VULKAN / OPENGL 2",NULL};
@@ -361,8 +361,8 @@ static void OVA_LowLatencyStatusDraw(void *ptr) {
     const menucommon_s *item=ptr;
     const int active=Com_Clamp(0, OVA_LATENCY_COUNT-1, trap_Cvar_VariableValue("r_lowLatencyActive"));
 
-    UI_DrawOptionLabel(OVA_UI_CONTENT_LEFT+10, item->y, "CURRENT LOW LATENCY", UI_LEFT|UI_SMALLFONT, text_color_normal);
-    UI_DrawString(OVA_UI_RIGHT-38, item->y, ovaActiveLatency[active], UI_RIGHT|UI_SMALLFONT, text_color_normal);
+    UI_OVADrawSizedLabel(item->left+5,item->y+2,"Active mode",100,10,text_color_disabled);
+    UI_OVADisplayString(item->right-5,item->y+2,ovaActiveLatency[active],text_color_normal,10,145,2);
 }
 
 static const char *OVA_LowLatencyReason(void) {
@@ -696,7 +696,7 @@ static void GraphicsOptions_ApplyChanges(void *unused,int notification) {
         if(s_ivo.aniso!=s_graphicsoptions.aniso.curvalue) {
             const int aniso=s_graphicsoptions.aniso.curvalue;
             trap_Cvar_SetValue("r_ext_texture_filter_anisotropic",aniso!=0);
-            if(aniso)trap_Cvar_SetValue("r_ext_max_anisotropy",aniso*2);
+            if(aniso)trap_Cvar_SetValue("r_ext_max_anisotropy",aniso==5?16:aniso*2);
             restart=qtrue;
         }
         if(s_graphicsoptions.aa.curvalue!=ovaInitialAA || (ovaSSAOAvailable && s_graphicsoptions.ssao.curvalue!=ovaInitialSSAO))restart=qtrue;
@@ -822,8 +822,6 @@ typedef struct {
 } ovaVideoDefault_t;
 
 static ovaVideoDefault_t ovaVideoDefaults[MAX_MENUITEMS];
-#define OVA_RESET_LEFT 343
-#define OVA_RESET_WIDTH 51
 
 static qboolean OVA_ResolveVideoDefault(menucommon_s *item, float *out) {
     static const struct { menucommon_s *item; const char *cvar; float factor; } rows[] = {
@@ -867,7 +865,7 @@ static qboolean OVA_ResolveVideoDefault(menucommon_s *item, float *out) {
     } else if(item==&s_graphicsoptions.aniso.generic &&
               OVA_VideoDefault("r_ext_texture_filter_anisotropic",value,sizeof(value)) &&
               OVA_VideoDefault("r_ext_max_anisotropy",alternate,sizeof(alternate))) {
-        *out=atoi(value)?(int)Com_Clamp(0,4,atof(alternate)/2):0;
+        *out=atoi(value)?(atoi(alternate)==16?5:(int)Com_Clamp(0,4,atof(alternate)/2)):0;
     } else if(item==&s_graphicsoptions.aa.generic &&
               OVA_VideoDefault(ovaEffectsGL2?"r_ext_framebuffer_multisample":"r_ext_multisample",value,sizeof(value))) {
         for(i=0;i<(int)(sizeof(ovaAAValues)/sizeof(ovaAAValues[0]));i++) if(ovaAAValues[i]==atoi(value)) {
@@ -910,7 +908,7 @@ static qboolean OVA_ChangedVideoRow(menucommon_s *item, float *baseline) {
     const ovaVideoDefault_t *entry;
     float current;
     if(!item || item->menuPosition<0 || item->menuPosition>=MAX_MENUITEMS ||
-       (item->flags & (QMF_INACTIVE | QMF_HIDDEN)) || !UI_OVAScrollVisible(item))return qfalse;
+       (item->flags & (QMF_INACTIVE | QMF_HIDDEN | QMF_GRAYED)) || !UI_OVAScrollVisible(item))return qfalse;
     if(item==&s_graphicsoptions.trailOpacity.generic) {
         const int index=OVA_TrailOpacityIndex();
         if(index<0)return qfalse;
@@ -943,11 +941,12 @@ static sfxHandle_t OVA_VideoKey(int key) {
     menuframework_s *menu=&s_graphicsoptions.menu;
     if(key==K_DEL)
         return OVA_ResetVideoRow(Menu_ItemAtCursor(menu))?menu_move_sound:menu_buzz_sound;
-    if(key==K_MOUSE1 && uis.cursorx>=OVA_RESET_LEFT && uis.cursorx<OVA_RESET_LEFT+OVA_RESET_WIDTH) {
+    if(key==K_MOUSE1) {
         int i;
         for(i=0;i<menu->nitems;i++) {
             menucommon_s *item=menu->items[i];
-            if(uis.cursory>=item->top && uis.cursory<item->bottom && OVA_ResetVideoRow(item))
+            if(uis.cursorx>=OVA_RESET_X(item) && uis.cursorx<OVA_RESET_X(item)+OVA_RESET_W(item) &&
+               uis.cursory>=item->top && uis.cursory<item->bottom && OVA_ResetVideoRow(item))
                 return menu_move_sound;
         }
     }
@@ -962,10 +961,12 @@ static void OVA_DrawVideoResets(void) {
         menucommon_s *item=menu->items[i];
         float baseline;
         if(OVA_ChangedVideoRow(item,&baseline)) {
-            const qboolean hover=uis.cursorx>=OVA_RESET_LEFT && uis.cursorx<OVA_RESET_LEFT+OVA_RESET_WIDTH &&
+            const qboolean hover=uis.cursorx>=OVA_RESET_X(item) && uis.cursorx<OVA_RESET_X(item)+OVA_RESET_W(item) &&
                 uis.cursory>=item->top && uis.cursory<item->bottom;
-            UI_OVADrawButtonPlate(OVA_RESET_LEFT,item->top+1,OVA_RESET_WIDTH,OVA_UI_ROW_HEIGHT-2,hover?focus:idle);
-            UI_DrawString(OVA_RESET_LEFT+OVA_RESET_WIDTH/2,item->y,"RESET",UI_CENTER|UI_SMALLFONT,color_white);
+            UI_OVADrawButtonPlate(OVA_RESET_X(item),item->top+1,OVA_RESET_W(item),item->bottom-item->top-2,hover?focus:idle);
+            if(OVA_DENSE(item))
+            UI_OVADrawSizedLabel(OVA_RESET_X(item)+OVA_RESET_W(item)/2-11,item->y+3,"RESET",22,8,color_white);
+        else UI_DrawString(OVA_RESET_X(item)+OVA_RESET_W(item)/2,item->y,"RESET",UI_CENTER|UI_SMALLFONT,color_white);
         }
     }
 }
@@ -1016,12 +1017,13 @@ static void GraphicsOptions_SetMenuItems( void )
 	s_graphicsoptions.allow_extensions.curvalue = trap_Cvar_VariableValue("r_allowExtensions");
         s_graphicsoptions.flares.curvalue = trap_Cvar_VariableValue("r_flares");
         s_graphicsoptions.bloom.curvalue = 0;
-    ovaAnisoNames[5]=NULL;
+    ovaAnisoNames[6]=NULL;
     if(trap_Cvar_VariableValue("r_ext_texture_filter_anisotropic")) {
         const float samples=trap_Cvar_VariableValue("r_ext_max_anisotropy");
         i=(int)Com_Clamp(0,4,samples/2);
-        if(i==0 || samples!=i*2) {
-            i=5;
+        if(samples==16)i=5;
+        else if(i==0 || samples!=i*2) {
+            i=6;
             Com_sprintf(ovaCustomAniso,sizeof(ovaCustomAniso),"Custom (%.1fx)",samples);
             ovaAnisoNames[i]=ovaCustomAniso;
         }
@@ -1511,6 +1513,10 @@ UI_GraphicsOptionsMenu
 void UI_GraphicsOptionsMenu(void) {
     ovaDisplayPage=qfalse;GraphicsOptions_MenuInit();UI_PushMenu(&s_graphicsoptions.menu);
     Menu_SetCursorToItem(&s_graphicsoptions.menu,&ovaGraphicsTabs[ovaGraphicsSection]);
+}
+void UI_OVAGraphicsSection(int section) {
+    ovaGraphicsSection=(int)Com_Clamp(0,OVA_GRAPHICS_SECTIONS-1,section);
+    UI_GraphicsOptionsMenu();
 }
 void UI_OVADisplayOptionsMenu(void) {
     ovaDisplayPage=qtrue;GraphicsOptions_MenuInit();UI_PushMenu(&s_graphicsoptions.menu);

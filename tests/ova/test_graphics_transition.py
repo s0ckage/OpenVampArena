@@ -11,16 +11,16 @@ UI = ROOT / "gamecode/code/q3_ui"
 class GraphicsTransition(unittest.TestCase):
     def test_preset_strengths(self):
         editor = runpy.run_path(str(ROOT / "tools/ova/launcher/desktop_editor.py"))
-        native = (ROOT / "code/qcommon/graphics_profile.inc").read_text()
-        rows = re.findall(r'\{ "(r_\w+Strength)", ([^,]+), "(\d+)", "(\d+)", "(\d+)"', native)
+        native = (ROOT / "code/qcommon/graphics_profiles.def").read_text()
+        rows = [line for line in native.splitlines() if 'Strength"' in line]
         self.assertGreaterEqual(len(rows), 9)
-        for key, paths, low, normal, cinema in rows:
+        for line in rows:
+            name, *values = re.findall(r'"([^"]*)"', line)
             for backend in ("VK", "GL2"):
-                if "GFX_" + backend in paths:
+                if "GFX_" + backend in line:
                     table = editor["graphics_slot"](True, backend)[0]
-                    visible = low if key == "r_cinemaStrength" else normal
-                    self.assertEqual(table[key], [low, low, visible, normal, cinema], key)
-                    self.assertTrue(all(float(value) > 0 for value in table[key]))
+                    self.assertEqual(table[name], values[:5], name)
+                    self.assertTrue(all(float(value) > 0 for value in table[name]))
 
     def test_graphics_apply_restart(self):
         self.assertIn("vid_restart ova_apply", (UI / "ui_video.c").read_text())
@@ -34,8 +34,14 @@ class GraphicsTransition(unittest.TestCase):
 
     def test_card_budget(self):
         vote = (UI / "ui_votemenu_map.c").read_text()
-        self.assertIn("!pic->shader && !ovaVoteLoadedShot", vote)
-        self.assertIn("ovaVoteLoadedShot ? -1 : UI_MapPreviewNeighbor", vote)
+        cache = (UI / "ova_rx0972_map_preview.inc").read_text()
+        self.assertIn("ovaGridDrawing && ovaShotLoads>=1", cache)
+        self.assertLess(cache.index("return ovaShots[key].shader"), cache.index("ovaShotLoads>=1"))
+        self.assertIn("return !ovaShotLoads && !ovaShotOnline;", cache)
+        self.assertNotIn("UI_GetArenaInfoByNumber", cache)
+        for picker in (vote, (UI / "ui_startserver.c").read_text()):
+            self.assertIn("UI_DrawMapGrid(", picker)
+            self.assertIn("!UI_MapGridCanPrefetch() ? -1 : UI_MapPreviewNeighbor", picker)
         self.assertNotIn("UI_MapPreview(picname[i])", vote)
 
 

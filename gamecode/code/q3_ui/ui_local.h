@@ -34,6 +34,13 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define OVA_UI_CONTENT_LEFT 53
 #define OVA_UI_ROW_Y 128
 #define OVA_UI_ROW_HEIGHT 22
+#define OVA_MIN(a,b) ((a)<(b)?(a):(b))
+#define OVA_MAX(a,b) ((a)>(b)?(a):(b))
+#define OVA_DENSE_STEP 17
+#define OVA_DENSE(item) ((item)->parent && (item)->parent->scrollStep == OVA_DENSE_STEP)
+#define OVA_SPLIT(item) ((item)->parent && (item)->parent->scrollSplit)
+#define OVA_RESET_X(item) (OVA_SPLIT(item) ? (item)->right-143 : 343)
+#define OVA_RESET_W(item) (OVA_SPLIT(item) ? 27 : 51)
 #define OVA_UI_ROW_STEP 26
 #define OVA_UI_ARROW_LEFT 420
 #define OVA_UI_ARROW_RIGHT 556
@@ -234,7 +241,7 @@ typedef struct _tag_menuframework
 	qboolean	showlogo;
     qboolean ovaDialog; /* Modal owns its panel, layout and cached text. */
     qboolean scrollEnabled,scrollDragging,scrollCapture;
-    int scrollCount,scrollOffset,scrollTop,scrollBottom,scrollStep,scrollRight;
+    int settingsCategory,scrollSplit,scrollCount,scrollOffset,scrollTop,scrollBottom,scrollStep,scrollRight;
     int scrollDragOffset;
     float scrollDragY;
     void *scrollRows[MAX_MENUITEMS];
@@ -251,7 +258,7 @@ typedef struct
 	int	right;
 	int	bottom;
 	menuframework_s *parent;
-	int menuPosition;
+	int menuPosition,scrollIndex;
 	unsigned flags;
 
 	void (*callback)( void *self, int event );
@@ -259,6 +266,7 @@ typedef struct
 	void (*ownerdraw)( void *self );
 	float resetValue;
 	qboolean resetKnown;
+    const char *actionLabel;
 } menucommon_s;
 
 typedef struct {
@@ -580,6 +588,7 @@ extern void ServerInfo_Cache( void );
 // ui_video.c
 //
 extern void UI_GraphicsOptionsMenu( void );
+void UI_OVAGraphicsSection(int section);
 extern void GraphicsOptions_Cache( void );
 extern void DriverInfo_Cache( void );
 
@@ -797,6 +806,14 @@ extern void			UI_Refresh( int realtime );
 extern qboolean		UI_ConsoleCommand( int realTime );
 extern float		UI_ClampCvar( float min, float max, float value );
 extern void			UI_DrawNamedPic( float x, float y, float width, float height, const char *picname );
+#define OVA_MAP_ROWS 3
+#define OVA_MAP_COLS 6
+#define OVA_CARD_WIDTH 86
+#define OVA_CARD_HEIGHT 78
+#define OVA_CARD_X(i) (53+((i)%OVA_MAP_COLS)*89)
+#define OVA_CARD_Y(i) (128+((i)/OVA_MAP_COLS)*81)
+qboolean UI_MapGridCanPrefetch(void);
+void UI_DrawMapGrid(menuframework_s *menu);
 qhandle_t UI_MapPreview(const char *path);
 qboolean UI_CanVoteRandomMap(int reason);
 void UI_DrawMapCardState(float x, float y, float width, float height, const menucommon_s *item, qboolean selected);

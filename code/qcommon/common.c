@@ -4382,7 +4382,7 @@ void Com_Init( char *commandLine ) {
 	Cvar_SetDescription( com_maxfpsMinimized, "Frame rate cap while minimized. 0 uses the normal cap." );
 	com_busyWait = Cvar_Get( "com_busyWait", "0", CVAR_ARCHIVE_ND );
 #ifdef _WIN32
-	cl_inputWait = Cvar_Get( "cl_inputWait", "0", CVAR_TEMP );
+	cl_inputWait = Cvar_Get( "cl_inputWait", "1", CVAR_TEMP );
 	Cvar_CheckRange( cl_inputWait, "0", "1", CV_INTEGER );
 	Cvar_SetDescription( cl_inputWait, "Online 2 kHz loop. 0 periodic, 1 wake for input and packet or display deadlines." );
 #endif
@@ -4830,9 +4830,15 @@ static int64_t Com_WaitClientFrame( int fps, int mode, netWaitTrace_t *trace ) {
 	const qboolean service = fps == 2000 && Com_UseInputDeadline() && Com_ClientFpsLimit() != fps;
 #ifdef _WIN32
 	// High-resolution Windows timers can still wake on the next timer tick.
-	const int initialMargin = 600, maxOversleep = 720;
+	// Reserve at most one fifth of the frame as a fixed guard. A late
+	// wake can widen it temporarily without changing the frame clock.
+	const qboolean guarded = gw_active && !gw_minimized && fps >= 125 && fps <= 500;
+	const int initialMargin = 600, maxOversleep = guarded ? 1100 : 720;
+	const int minMargin = guarded ? (fps <= 250 ? 800 : 200000 / fps) : (service ? initialMargin : 0);
 #else
+	const qboolean guarded = qfalse;
 	const int initialMargin = 80, maxOversleep = 370;
+	const int minMargin = service ? initialMargin : 0;
 #endif
 
 	if ( fps <= 0 ) {
@@ -4866,7 +4872,7 @@ static int64_t Com_WaitClientFrame( int fps, int mode, netWaitTrace_t *trace ) {
 			remaining = serverDue - now;
 
 		if ( mode == FRAME_WAIT_HYBRID )
-			remaining -= service && schedule->spinMargin < initialMargin ? initialMargin : schedule->spinMargin;
+			remaining -= schedule->spinMargin < minMargin ? minMargin : schedule->spinMargin;
 
 		if ( mode != FRAME_WAIT_ACTIVE && remaining > 0 ) {
 			// Keep pumping system input at very low caps. Polling here only
@@ -4895,7 +4901,7 @@ static int64_t Com_WaitClientFrame( int fps, int mode, netWaitTrace_t *trace ) {
 				if ( margin > schedule->spinMargin )
 					schedule->spinMargin = margin;
 				else
-					schedule->spinMargin += (margin - schedule->spinMargin) / 32;
+					schedule->spinMargin += (margin - schedule->spinMargin) / (guarded ? 128 : 32);
 			}
 		} else {
 			// Active waits keep UDP reads responsive without entering the kernel
