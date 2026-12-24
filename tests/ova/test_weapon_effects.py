@@ -19,7 +19,11 @@ class WeaponEffects(unittest.TestCase):
         self.assertIn(".16f*re.radius-le->blast.clearance[0]",local)
         self.assertIn("le->blast.normal[0],re.oldorigin",local)
         self.assertIn("VK_PackWeaponReflections",(vk/"weapon_fx.inc").read_text())
-        self.assertIn("depth+.25<emitter.z",(vk/"shaders/scene_effects.frag").read_text())
+        shader = (vk/"shaders/scene_effects.frag").read_text()
+        self.assertIn("depth+.25<emitter.z",shader)
+        self.assertIn("coverage=sourceRadius/radius",shader)
+        self.assertIn("segment ? .22*coverage : .68*coverage*coverage",shader)
+        self.assertIn("tint*energy*falloff",shader)
 
     def test_search_persistence(self):
         source = (LAUNCHER / "launcher.c").read_text()

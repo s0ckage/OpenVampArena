@@ -270,7 +270,7 @@ float reflectionSourceWeight(float peak, float chroma) {
 
 // Intersect the reflected view ray with the visible luminous segment.
 // Require an on-screen, depth-tested source and an unobstructed return.
-vec3 weaponReflection(vec3 origin, vec3 ray, vec2 inner) {
+vec3 weaponReflection(vec3 origin, vec3 ray, vec2 inner, float roughness) {
     vec3 light=vec3(0.);
 #ifndef OVA_HALF_DOF_GATHER
     for(int i=0;i<4;++i) {
@@ -285,7 +285,13 @@ vec3 weaponReflection(vec3 origin, vec3 ray, vec2 inner) {
         vec3 delta=emitter-origin;
         float reach=dot(ray,delta);
         if(reach<1. || reach>896. || emitter.z<max(16.,camera.projectionZ.z)) continue;
-        float radius=float(b.w>>24)*.125+min(6.,reach*.012);
+        // The direct bolt has a narrow core. Its wider reflected footprint
+        // must conserve energy, otherwise a distant reflection looks like
+        // a second, brighter shot. Points spread along both axes.
+        bool segment=dot(span,span)>.01;
+        float sourceRadius=float(b.w>>24)*.125;
+        float spread=min(14.,reach*(.008+.048*roughness*roughness));
+        float radius=sourceRadius+spread;
         float dist=length(delta-reach*ray)/radius;
         if(dist>2.5) continue;
         vec2 source=projectedUV(emitter);
@@ -299,8 +305,10 @@ vec3 weaponReflection(vec3 origin, vec3 ray, vec2 inner) {
         }
         if(visible) {
             vec3 tint=unpackUnorm4x8(b.w).rgb;
-            float falloff=exp2(-2.8*dist*dist)+.17*exp2(-.85*dist*dist);
-            light+=tint*falloff*(1.-smoothstep(480.,896.,reach));
+            float coverage=sourceRadius/radius;
+            float energy=segment ? .22*coverage : .68*coverage*coverage;
+            float falloff=exp2(-2.1*dist*dist)+.12*exp2(-.9*dist*dist);
+            light+=tint*energy*falloff*(1.-smoothstep(480.,896.,reach));
         }
     }
 #endif
@@ -374,10 +382,12 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 	vec3 ray = reflect(incident, normal);
     float reflectance=amount*receiverWeight*continuity;
 #ifdef OVA_SSR_MATERIAL
-    if(roughnessCode>0u)
-        reflectance*=1.-smoothstep(.30,.96,float(roughnessCode-1u)/62.);
+    float surfaceRoughness=roughnessCode>0u ? float(roughnessCode-1u)/62. : .56;
+#else
+    float surfaceRoughness=.56;
 #endif
-    base+=weaponReflection(start+geometricNormal*.75,ray,inner)*reflectance;
+    reflectance*=1.-smoothstep(.30,.96,surfaceRoughness);
+    base+=weaponReflection(start+geometricNormal*.75,ray,inner,surfaceRoughness)*reflectance;
 	float reach = min(896.0, receiverRange + 192.0);
 	float previous = 4.0;
 	bool inFront = false;
