@@ -115,7 +115,7 @@ static void OVA_DrawBlackOverlay(float alpha){
 static void OVA_StartMenuMusicOnce(void){
     static const char track[] = "sound/openvamparena/MainMenuIntro.ogg";
     if(ovaMenuMusicStarted || trap_Cvar_VariableValue("ova_startupIntroState")>=2.0f) return;
-    /* A skip click must work even during the runner's focus-settling delay.
+    /* Escape can skip during the launcher handoff.
      * State lives in the engine across UI reloads, never in the profile. */
     if(trap_FS_FOpenFile(track,NULL,FS_READ)<=0) {
         ovaMenuMusicStarted=qtrue;
@@ -158,7 +158,11 @@ static void OVA_MainMenu_Draw(void){
     if(!ovaIntroDone) {
         int delta=uis.realtime-introPrevious;
         introPrevious=uis.realtime;
-        if(OVA_StartupIntroFocused() && delta>0) introClock+=delta<66?delta:66;
+        /* A visible client must not stay black just because a launcher
+         * retained keyboard focus. The mixer still owns mute policy. */
+        if(delta>0 && (OVA_StartupIntroFocused() ||
+            (uis.realtime-ovaIntroStart>=1200 && !trap_Cvar_VariableValue("com_minimized"))))
+            introClock+=delta<66?delta:66;
         OVA_DrawBlackBackground();
         if(introClock<introHit) {
             IntroRunner();

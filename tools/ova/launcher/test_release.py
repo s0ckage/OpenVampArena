@@ -24,6 +24,7 @@ class ReleaseTests(unittest.TestCase):
         menu=(root/'gamecode/code/q3_ui/ui_menu.c').read_text()
         self.assertIn("uis.realtime-ovaIntroStart>=6000",menu)
         self.assertIn("introClock>0 &&",menu)
+        self.assertIn('ovaIntroStart>=1200 && !trap_Cvar_VariableValue("com_minimized")',menu)
 
     def test_distribution_filenames(self):
         for platform, ext in (("Windows", ".zip"), ("Linux", ".tar.gz")):
