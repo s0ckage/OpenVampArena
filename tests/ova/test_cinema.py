@@ -23,6 +23,11 @@ class Cinema(unittest.TestCase):
         self.assertNotIn("500, 1.0, 0.0, 0.0",runner)
         self.assertIn("500, 1.0, 0.0, 0.0",preview)
 
+    def test_competitive_lightmaps(self):
+        profiles = (ROOT / "code/qcommon/graphics_profiles.def").read_text()
+        self.assertIn('"r_picmip", GFX_ALL, "16", "0", "3"',profiles)
+        self.assertIn('"r_ovaSoftLightmaps", GFX_VK, "-1"',profiles)
+
     def test_stock_vent_backing(self):
         from unittest.mock import patch
         from types import SimpleNamespace

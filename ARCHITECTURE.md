@@ -652,3 +652,5 @@ Check Vulkan Cinema with r_lodbias -3 and SSR 94 on Campgrounds and Overkill and
 Check reflected bolts against the direct beam from both player perspectives. Reduce energy with reflected footprint, using area falloff for point sources. Keep opaque grenade SSR separate.
 
 Keep the neutral title key and cool rim separate from preview lights. Check the running, turning and taunt frames on Keel in Cinema and Normal. After importing QL controls, verify mouse settings and binds survive an explicit graphics choice.
+
+Competitive uses picmip 16 and automatic Vulkan lightmap smoothing. Verify the effective values on Campgrounds after a controls import. Preserve all other presets.
