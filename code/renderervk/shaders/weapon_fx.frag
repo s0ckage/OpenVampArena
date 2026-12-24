@@ -33,6 +33,21 @@ void main() {
     float w=particle.y;
     float opacity=clamp(fx.tint.a,0.,1.);
     float rr=dot(uv,uv);
+    if(type==9) {
+        // Filled core and advected corona share the premultiplied owner tint.
+        if(rr>=1. || z<32. || z<eyeZ) discard;
+        float phase=fx.clock.x*24.543693;
+        float eddy=noise(uv*4.+vec2(cos(phase),sin(phase)));
+        float core=exp2(-12.*rr);
+        float shell=sqrt(1.-rr);
+        float filaments=noise(uv*6.+vec2(eddy*2.+phase*.032,2.4*shell));
+        float rim=exp2(-48.*pow(abs(shell-.79+.15*(eddy-.5)),2.));
+        float corona=exp2(-4.*rr)*(.48+.98*eddy)*(1.-smoothstep(.48,1.,rr));
+        vec3 tint=fx.tint.rgb;
+        vec3 hot=mix(tint,vec3(max(tint.r,max(tint.g,tint.b))),.64);
+        result=vec4((hot*core*1.48+tint*(corona+.56*rim*filaments))*smoothstep(0.,.5*w,z-eyeZ+w*.42),0.);
+        return;
+    }
     if(type==8) {
         if(rr>=1. || z<32.) discard;
         float u=particle.z;
@@ -42,6 +57,12 @@ void main() {
         vec3 fire=mix(vec3(1.,.17,.012),vec3(1.,.89,.54),smoothstep(.18,.93,hot));
         float a=opacity*soft*(1.-rr)*(1.-rr)*(1.-.84*u)*(.32+.92*flow);
         result=vec4(fire*a*(.68+.8*hot),a*.37);
+        if(fx.clock.y==1. && u>.42 && z>eyeZ+w && a>.018) {
+            vec2 shift=clamp(st+texel*vec2(flow-.5,hot-.5)*2.2,.5*texel,1.-.5*texel);
+            float weight=min(.18,a*.35)*(1.-smoothstep(.01,.08,abs(z-depthAt(shift))/z));
+            result.rgb+=weight*(textureLod(sceneColor,shift,0.).rgb-textureLod(sceneColor,st,0.).rgb);
+            result.rgb=max(vec3(0.),result.rgb);
+        }
         return;
     }
     if(type>=4) {
@@ -56,6 +77,13 @@ void main() {
         float center=exp2(-d*d/(width*width))*(.085/width);
         float halo=exp2(-9.*d*d)*(1.-smoothstep(.7,1.,d));
         float energy=type==6?.94:type==4?1.08:.54;
+        if(fx.clock.y==6. && type==4)
+            {
+                // A connected core, a thin ionized sheath and a quiet halo.
+                float pulse=.5+.5*sin(fx.clock.x*71.90535);
+                energy*=1.12+.12*pulse;
+                halo+=exp2(-62.*(d-.19)*(d-.19))*(.66+.26*pulse);
+            }
         if(type>=6) {
             // Reaching the weapon's maximum range is not a surface hit.
             vec3 end=fx.endType.xyz;

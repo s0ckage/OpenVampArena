@@ -23,7 +23,7 @@ static void OVA_LightningWallContact(int owner,const vec3_t origin,const vec3_t 
     OVA_OwnerColor(owner,color);
     CG_EnergyContactMark((color[0] || color[1] || color[2])?cgs.media.ovaSoftEnergyContactShader:cgs.media.ovaPlasmaMarkShader,
         origin,normal,0,color[0]/255.0f,color[1]/255.0f,color[2]/255.0f,
-        2.5f*CG_RaceActorVisualScale(owner),OVA_OPACITY_LIGHTNING);
+        (cg_modernWeaponEffects.integer?3.75f:2.5f)*CG_RaceActorVisualScale(owner),OVA_OPACITY_LIGHTNING);
     state->time=cg.time;state->roundId=ovaVisualLifecycle.roundId;
     state->active=ovaVisualLifecycle.active;state->valid=qtrue;
 }
@@ -40,6 +40,7 @@ static void OVA_EnergyWallContact(int weapon,int owner,const vec3_t origin,const
     if(weapon!=WP_RAILGUN && weapon!=WP_PLASMAGUN)return;
     OVA_OwnerColor(owner,color);
     radius=(weapon==WP_RAILGUN?8.0f:OVA_PLASMA_MARK_RADIUS)*CG_RaceActorVisualScale(owner);
+    if(cg_modernWeaponEffects.integer) radius*=1.18f;
     shader=weapon==WP_RAILGUN?cgs.media.ovaSoftEnergyContactShader:cgs.media.ovaPlasmaContactShader;
     if(!color[0] && !color[1] && !color[2])shader=cgs.media.ovaPlasmaMarkShader;
     CG_EnergyContactMark(shader,origin,normal,random()*360,color[0]/255.0f,color[1]/255.0f,

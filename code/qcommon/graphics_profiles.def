@@ -17,7 +17,7 @@
     { "r_ext_framebuffer_multisample", GFX_GL2, "0", "0", "0", "0", "4", "4", "2" },
     { "r_fbo", GFX_VK|GFX_GL1, "0", "1", "0", "1", "1" },
     { "r_ext_framebuffer_object", GFX_GL2, "0", "1", "0", "1", "1" },
-    { "r_dynamicLight", GFX_ALL, "0", "1", "1", "1", "1" },
+    { "r_dynamicLight", GFX_ALL, "0", "1", "1", "1", "1", "2", "1" },
     { "cg_muzzleFlash", GFX_ALL, "0", "1", "1", "1", "1" },
     { "cg_marks", GFX_ALL, "0", "1", "1", "1", "1" },
     { "r_hdr", GFX_VK|GFX_GL2, "0", "1", "0", "0", "1" },

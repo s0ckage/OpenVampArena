@@ -1037,7 +1037,7 @@
  "cg_explosionSize": [
   "Effects",
   "Size of rocket and grenade explosions, 0 to 100. 50 is original size. Zero size or opacity hides the effect.\nDE  Größe für Raketen- und Granatenexplosionen von 0 bis 100. 50 ist die Originalgröße. Größe oder Deckkraft 0 blendet den Effekt aus.\nFR  Explosions de roquettes et de grenades. Taille de 0 à 100. 50 correspond à la taille d’origine. Une taille ou une opacité nulle masque l’effet.\nIT  Esplosioni di razzi e granate. Dimensione da 0 a 100. 50 è la dimensione originale. Dimensione o opacità a zero nasconde l’effetto.\nES  Explosiones de cohetes y granadas. Tamaño de 0 a 100. 50 es el tamaño original. Un tamaño o una opacidad de cero oculta el efecto.",
-  "50"
+  "100"
  ],
  "cg_fontScale": [
   "Game",
@@ -1224,10 +1224,20 @@
   "Configure gibs rotation factor (Game).\nDE  Konfigurieren Sie den Drehfaktor für Gibs.\nFR  Configurer le facteur de rotation des gibs.\nIT  Configura il fattore di rotazione gibs.\nES  Configurar el factor de rotación de gibs.",
   ""
  ],
+ "cg_modernBlood": [
+  "Game",
+  "Blood effects. 0 classic, 1 modern.\\nDE  Blut. 0 klassisch, 1 modern.\\nFR  Sang. 0 classique, 1 moderne.\\nIT  Sangue. 0 classico, 1 moderno.\\nES  Sangre. 0 clásica, 1 moderna.",
+  "1"
+ ],
+ "cg_rocketHeat": [
+  "Effects",
+  "Heat shimmer in modern rocket exhaust.\\nDE  Hitzeflimmern im modernen Raketenstrahl.\\nFR  Distorsion thermique des roquettes modernes.\\nIT  Distorsione termica dei razzi moderni.\\nES  Distorsión térmica de los cohetes modernos.",
+  "0"
+ ],
  "cg_gibStyle": [
   "Game",
   "Choose the gib appearance.\nDE  Wählen Sie das Aussehen des Gib.\nFR  Choisissez l'apparence gib.\nIT  Scegliere l'aspetto gib.\nES  Elige la apariencia de gib.",
-  "1"
+  "0"
  ],
  "cg_gibsVelocityFromExplosionFraction": [
   "Game",
@@ -2091,8 +2101,8 @@
  ],
  "cg_rocketFlameSize": [
   "Effects",
-  "Rocket flame size in flight. 0 hides it, 50 is normal, 100 doubles it. Works with both styles.\nDE  Größe der Flamme im Flug. 0 blendet sie aus, 50 ist normal, 100 verdoppelt sie. Gilt für beide Stile.\nFR  Taille de la flamme en vol. 0 la masque, 50 est la taille normale, 100 la double. Pour les deux styles.\nIT  Dimensione della fiamma in volo. 0 la nasconde, 50 è normale, 100 la raddoppia. Vale per entrambi gli stili.\nES  Tamaño de la llama en vuelo. 0 la oculta, 50 es el tamaño normal y 100 lo duplica. Se aplica a ambos estilos.",
-  "50"
+  "Rocket flame size in flight. 0 hides it, 50 is original, 100 doubles it. Works with both styles.\nDE  Größe der Flamme im Flug. 0 blendet sie aus, 50 ist Originalgröße, 100 verdoppelt sie. Gilt für beide Stile.\nFR  Taille de la flamme en vol. 0 la masque, 50 est la taille d’origine, 100 la double. Pour les deux styles.\nIT  Dimensione della fiamma in volo. 0 la nasconde, 50 è normale, 100 la raddoppia. Vale per entrambi gli stili.\nES  Tamaño de la llama en vuelo. 0 la oculta, 50 es el tamaño original y 100 lo duplica. Se aplica a ambos estilos.",
+  "100"
  ],
  "cg_rocketStyle": [
   "Game",
@@ -6251,7 +6261,7 @@
  ],
  "r_dynamicLight": [
   "Graphics",
-  "Enable moving light sources such as rockets and muzzle flashes. See cg_weaponLight.\nDE  Aktiviert bewegliche Lichtquellen wie Raketen und Mündungsfeuer. Stärke über cg_weaponLight.\nFR  Active les lumières mobiles des roquettes et des tirs. Voir cg_weaponLight.\nIT  Attiva le luci dinamiche di razzi e spari. Vedi cg_weaponLight.\nES  Activa las luces dinámicas de cohetes y disparos. Consulta cg_weaponLight.",
+  "Weapon lighting. 0 off, 1 classic, 2 modern. See cg_weaponLight.\nDE  Waffenlicht. 0 aus, 1 klassisch, 2 modern. Stärke über cg_weaponLight.\nFR  Éclairage des armes. 0 désactivé, 1 classique, 2 moderne. Voir cg_weaponLight.\nIT  Luci delle armi. 0 disattivate, 1 classiche, 2 moderne. Vedi cg_weaponLight.\nES  Luz de armas. 0 apagada, 1 clásica, 2 moderna. Consulta cg_weaponLight.",
   "1"
  ],
  "r_emissiveMapping": [

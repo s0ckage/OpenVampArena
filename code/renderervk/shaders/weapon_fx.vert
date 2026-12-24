@@ -24,6 +24,7 @@ vec3 node(int i,vec3 origin,vec3 path,float width,float t) {
     float u=float(i)/24.;
     float envelope=4.*u*(1.-u);
     vec3 arc=animated(uint(i),t)*.45+animated(uint(i/4+60),t)*.36;
+    if(fx.clock.y==6.) arc*=.105;
     return origin+path*u+view(arc)*(envelope*width);
 }
 void main() {
@@ -69,6 +70,10 @@ void main() {
         particle=vec4(float(type),size,age,1.);
         p.xy+=uv*size;
         if(size<.001 || p.z<=fx.clock.w) p.z=-1.;
+    } else if(fx.endType.w>4.5) {
+        particle=vec4(9.,w,age,1.);
+        p.xy+=uv*w;
+        if(p.z<=fx.clock.w) p.z=-1.;
     } else if(fx.endType.w>3.5) {
         // The nozzle is attached to the interpolated projectile, even on
         // predicted frames. Turbulence increases towards the free end.
@@ -95,12 +100,13 @@ void main() {
             int start=4+branch*5;
             vec3 anchor=node(start,p,path,width,time);
             vec3 dir=animated(uint(300+branch),time);
-            vec3 tip=path*.076+view(dir)*width*2.6;
+            vec3 tip=fx.clock.y==6.?path*.038+view(dir)*width*1.14:path*.076+view(dir)*width*2.6;
             float t=float(k)*.2;
             a=anchor+t*tip+view(animated(uint(i),time))*width*t*.5;
             b=anchor+(t+.2)*tip+view(animated(uint(i+1),time))*width*(t+.2)*.5;
             gain=(1.-t*.85)*smoothstep(.18,.84,length(dir));
-            width*=.38;
+            width*=fx.clock.y==6.?.32:.38;
+            if(fx.clock.y==6.) gain*=.72*smoothstep(.46,.88,length(dir));
         } else if(i<50) {
             type=7;
             int arc=(i-44)/2;

@@ -1046,7 +1046,27 @@ This is the only way any image_t are created
 Picture data may be modified in-place during mipmap processing
 ================
 */
+static int LM_Protected(const char *s);
+
 image_t *R_CreateImage( const char *name, const char *name2, byte *pic, int width, int height, imgFlags_t flags ) {
+    /* Grade only the final map colour upload. Cached albedo used to skip
+     * the correction. Do not change the source for normal or gloss maps. */
+    if (pic && tr.mapLoading && r_colorGrade->integer==4 && r_cinemaStrength->integer>0 &&
+        !(flags & (IMGFLAG_LIGHTMAP|IMGFLAG_CLAMPTOEDGE)) &&
+        (!Q_stricmpn(name,"textures/",9) || !Q_stricmpn(name,"ova/ql/textures/",16)) &&
+        !LM_Protected(name) && !Q_stristr(name,"_n.") && !Q_stristr(name,"_s.") &&
+        !Q_stristr(name,"_m.") && !Q_stristr(name,"_orm.")) {
+        float amount = r_cinemaStrength->integer*.01f;
+        for (int i=0; i<width*height; ++i) {
+            byte *p=pic+4*i;
+            int y=(54*p[0]+183*p[1]+19*p[2]+128)>>8;
+            int range=MAX(p[0],MAX(p[1],p[2]))-MIN(p[0],MIN(p[1],p[2]));
+            int mix=(int)(amount*(40+MIN(68,range)));
+            if (p[3]!=255) continue;
+            for (int c=0;c<3;++c)
+                p[c]=(byte)((p[c]*(256-mix)+mix*y+128)>>8);
+        }
+    }
 	image_t		*image;
 	long		hash;
 #ifndef USE_VULKAN

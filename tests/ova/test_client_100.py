@@ -96,7 +96,7 @@ class Graphics(unittest.TestCase):
         self.assertEqual(len(editor["EFFECTS"]), 6)
         self.assertIn(("rocketFlame", "Rocket flame", -1), editor["EFFECTS"])
         for name, label, index in editor["EFFECTS"]:
-            self.assertEqual(entries["cg_"+name+"Size"][2], "50")
+            self.assertEqual(entries["cg_"+name+"Size"][2], "100" if name in ("rocketFlame","explosion") else "50")
             self.assertIn("cg_"+name+"Opacity", entries)
             for sz, alpha in ((0,100), (50,0)):
                 self.assertIsNone(editor["effect_sprite"](None,index,sz,alpha,None,0,0))

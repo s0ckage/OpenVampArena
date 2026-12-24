@@ -26,6 +26,11 @@ static int OVA_GoreHoldTime(localEntity_t *le,float approach,float shear,float n
     height=(maxs[1]-mins[1])*le->ovaGoreScale[1];
     depth=(maxs[2]-mins[2])*le->ovaGoreScale[2];
     duration=OVA_AdhesionTime(width,height,depth,le->ovaGoreMass,approach,shear,nz,&slip);
+    if(cg_modernBlood.integer && duration>0) {
+        // Vary adhesion within the physical upper bound, once per contact.
+        unsigned int h=le->ovaGoreSeed*1664525u+1013904223u;
+        duration=MAX(1,(int)(duration*(.81f+.19f*((h>>16)/65535.f))));
+    }
     le->ovaGoreSlideDistance=MIN(52.0f,MIN(3.5f*le->ovaGibRadius,.044f*duration))*slip;
     return duration;
 }

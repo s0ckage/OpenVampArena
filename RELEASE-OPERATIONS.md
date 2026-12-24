@@ -492,3 +492,9 @@ Check reflected bolts against the direct beam from both player perspectives. Red
 Keep the neutral title key and cool rim separate from preview lights. Check the running, turning and taunt frames on Keel in Cinema and Normal. After importing QL controls, verify mouse settings and binds survive an explicit graphics choice.
 
 Competitive uses picmip 16 and automatic Vulkan lightmap smoothing. Verify the effective values on Campgrounds after a controls import. Preserve all other presets.
+
+Check both rocket recesses against the adjacent barrel UVs. Apply Vulkan map chroma correction at final colour upload for cached and ordinary walls, excluding protected textures. Preserve texture alpha and separate model materials.
+
+Check Campgrounds from the bridge at level and upward pitch, then inspect both rocket vents and the first-person weapon on Overkill. Keep Classic and Modern FX independent from Off, Classic and Modern lighting. Preserve existing overrides. New profiles use normal gibs and flame and explosion size 100. Check opacity at zero, half and full, wet drops and simultaneous weapons in first person and spectator views.
+
+Verify cg_modernBlood on and off near steps, walls and ceilings. Test the local profile after changing dynamic light mode alone. Check projectile trails through a bounce, compare multiple emitter opacity and verify the spectator view.

@@ -268,15 +268,43 @@ float reflectionSourceWeight(float peak, float chroma) {
 	return 1.0 - max(0.65 * hot, 0.68 * vivid);
 }
 
+// Short-range diffuse light also reaches matte receivers. Only illuminate
+// a visible part of the trajectory with an unobstructed path back to it.
+vec3 weaponIllumination(vec3 origin, vec2 inner) {
+    vec3 light=vec3(0.);
+#ifndef OVA_HALF_DOF_GATHER
+    for(int i=0;i<6;++i) {
+        int k=SCENE_LAMPS-2-2*i;
+        uvec4 a=screenLights[k], b=screenLights[k+1];
+        if(a.w>=256u || b.w==0u) break;
+        vec3 p=uintBitsToFloat(a.xyz);
+        vec3 span=uintBitsToFloat(b.xyz)-p;
+        if(a.w>0u) {
+            float u=clamp(dot(origin-p,span)/max(.001,dot(span,span)),0.,1.);
+            vec3 nearPoint=p+span*u;
+            float power=1.-smoothstep(0.,124.,length(nearPoint-origin));
+            if(power>0. && nearPoint.z>16.) {
+                vec2 loc=projectedUV(nearPoint);
+                vec3 mid=mix(nearPoint,origin,.5);
+                if(all(greaterThan(loc,inner)) && all(lessThan(loc,1.-inner)) &&
+                   viewDistance(loc)+.25>=nearPoint.z && viewDistance(projectedUV(mid))+.5>=mid.z)
+                    light+=unpackUnorm4x8(b.w).rgb*(.0026*float(a.w)*power*power);
+            }
+        }
+    }
+#endif
+    return min(light,vec3(.56));
+}
+
 // Intersect the reflected view ray with the visible luminous segment.
 // Require an on-screen, depth-tested source and an unobstructed return.
 vec3 weaponReflection(vec3 origin, vec3 ray, vec2 inner, float roughness) {
     vec3 light=vec3(0.);
 #ifndef OVA_HALF_DOF_GATHER
-    for(int i=0;i<4;++i) {
+    for(int i=0;i<6;++i) {
         int k=SCENE_LAMPS-2-2*i;
         uvec4 a=screenLights[k], b=screenLights[k+1];
-        if(a.w!=0u || b.w==0u) break;
+        if(a.w>=256u || b.w==0u) break;
         vec3 p=uintBitsToFloat(a.xyz);
         vec3 span=uintBitsToFloat(b.xyz)-p;
         vec3 side=span-ray*dot(span,ray);
@@ -290,6 +318,7 @@ vec3 weaponReflection(vec3 origin, vec3 ray, vec2 inner, float roughness) {
         // a second, brighter shot. Points spread along both axes.
         bool segment=dot(span,span)>.01;
         float sourceRadius=float(b.w>>24)*.125;
+        if(sourceRadius<=0.) continue;
         float spread=min(14.,reach*(.008+.048*roughness*roughness));
         float radius=sourceRadius+spread;
         float dist=length(delta-reach*ray)/radius;
@@ -306,7 +335,7 @@ vec3 weaponReflection(vec3 origin, vec3 ray, vec2 inner, float roughness) {
         if(visible) {
             vec3 tint=unpackUnorm4x8(b.w).rgb;
             float coverage=sourceRadius/radius;
-            float energy=segment ? .22*coverage : .68*coverage*coverage;
+            float energy=segment ? .33*coverage : .83*coverage*coverage;
             float falloff=exp2(-2.1*dist*dist)+.12*exp2(-.9*dist*dist);
             light+=tint*energy*falloff*(1.-smoothstep(480.,896.,reach));
         }
@@ -387,7 +416,7 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
     float surfaceRoughness=.56;
 #endif
     reflectance*=1.-smoothstep(.30,.96,surfaceRoughness);
-    base+=weaponReflection(start+geometricNormal*.75,ray,inner,surfaceRoughness)*reflectance;
+    base+=weaponReflection(start+geometricNormal*.75,reflect(incident,geometricNormal),inner,surfaceRoughness)*reflectance;
 	float reach = min(896.0, receiverRange + 192.0);
 	float previous = 4.0;
 	bool inFront = false;
@@ -938,7 +967,7 @@ void main() {
 		vec3 lampGlow = vec3(0.0);
 		for (int source = 0; source < SCENE_LAMPS; ++source) {
 			uvec4 packedLight = screenLights[source];
-			if (packedLight.w == 0u)
+			if (packedLight.w < 256u)
 				break;
 			vec4 radiance = unpackUnorm4x8(packedLight.w);
 			vec4 screenLight = vec4(uintBitsToFloat(packedLight.xyz), radiance.a);
@@ -982,12 +1011,12 @@ void main() {
         vec2 uv = frag_tex_coord;
         // Wide skylines should not light the whole arena like a shaft.
         // Preserve narrow apertures, fading scattered light below the lintel.
-        float openSkyFade = 1.-.96*smoothstep(.105,.44,sunCoverage.z);
+        float openSkyFade = 1.-.55*smoothstep(.105,.56,sunCoverage.z);
         float opening = smoothstep(0.,.038,sunCoverage.z)*openSkyFade;
-        float fade = smoothstep(80.,440.,distance) * exp(-4.6*uv.y*uv.y);
+        float fade = smoothstep(80.,440.,distance) * exp(-2.7*uv.y*uv.y);
         float weight = fade*opening*(1.-sunCoverage.x);
         // Below half a display level, even a fully open beam is invisible.
-        float peak = .24*rays*weight;
+        float peak = .067*rays*weight;
         if (peak > .0019 && !isSkyDepth(centerDepth)) {
             // Diffuse skylight follows world up. An off-screen sun must
             // not pull a secondary shaft across a wall from the frame edge.
@@ -1078,6 +1107,12 @@ void main() {
             }
 		}
 	}
+#endif
+	bool illuminate=false;
+#ifndef OVA_HALF_DOF_GATHER
+    illuminate=screenLights[SCENE_LAMPS-2].w<256u && screenLights[SCENE_LAMPS-1].w!=0u &&
+        distance>=32. && distance<1400.;
+    if(illuminate) out_color.rgb+=weaponIllumination(eyePosition(frag_tex_coord,distance),texel*1.5);
 #endif
 	bool reflectScene = camera.projectionZ.w != 0.0 && distance >= 40.0 && distance < 1400.0;
 	float aoStrength = float(camera.atmosphere & 255) * 0.01;

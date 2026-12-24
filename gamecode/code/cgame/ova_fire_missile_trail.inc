@@ -50,7 +50,7 @@ static void CG_DrawFireMissileTrail(const ovaFireTrail_t *trail, float opacity) 
     const qboolean grenade = trail->grenade;
     const int impact = trail->stopped ? trail->endTime : 0;
     vec3_t positions[OVA_FIRE_TRAIL_MAX_SEGMENTS + 1], across, previousAcross, velocity;
-    polyVert_t sides[OVA_FIRE_TRAIL_MAX_SEGMENTS + 1][2], quads[OVA_FIRE_TRAIL_MAX_SEGMENTS][4];
+    polyVert_t sides[OVA_FIRE_TRAIL_MAX_SEGMENTS + 1][2], quads[2*OVA_FIRE_TRAIL_MAX_SEGMENTS][4];
     qboolean dry[OVA_FIRE_TRAIL_MAX_SEGMENTS + 1];
     float scale, speed, radius;
     int first, last, segments, duration, count = 0, i, j;
@@ -82,7 +82,7 @@ static void CG_DrawFireMissileTrail(const ovaFireTrail_t *trail, float opacity) 
     VectorClear(previousAcross);
     for (i = 0; i <= segments; ++i) {
         const float t = (float)i / segments;
-        const float width = radius * (.24f + .76f * t * (2.f-t));
+        float width = radius * (.24f + .76f * t * (2.f-t));
         vec3_t tangent, toEye;
         int alpha;
         VectorSubtract(positions[MIN(i + 1, segments)], positions[MAX(i - 1, 0)], tangent);
@@ -96,6 +96,12 @@ static void CG_DrawFireMissileTrail(const ovaFireTrail_t *trail, float opacity) 
             PerpendicularVector(across, tangent);
         if (DotProduct(across, previousAcross) < 0) VectorNegate(across, across);
         VectorCopy(across, previousAcross);
+        if(cg_modernWeaponEffects.integer) {
+            float phase=(cg.time&65535)*.01917476f+trail->entityNum*1.62f;
+            float swirl=sin(phase+7.f*t)+.4f*sin(phase*2.f-11.f*t);
+            width*=1.f+.16f*swirl*(1.f-t);
+            VectorMA(positions[i],radius*.58f*swirl*(1.f-t),across,positions[i]);
+        }
         alpha = (int)(255.0f * opacity * (grenade ? .68f : .58f) * t * t * (3.f - 2.f*t) *
             Com_Clamp(0.0f, 1.0f, (last - first) / 110.0f));
         for (j = 0; j < 2; ++j) {
@@ -106,6 +112,10 @@ static void CG_DrawFireMissileTrail(const ovaFireTrail_t *trail, float opacity) 
             side->modulate[0] = 255;
             side->modulate[1] = 255;
             side->modulate[2] = 255;
+            if(cg_modernWeaponEffects.integer) {
+                side->modulate[1]=(byte)(116+139*t);
+                side->modulate[2]=(byte)(68+160*t*t);
+            }
             side->modulate[3] = alpha;
         }
     }
@@ -118,11 +128,32 @@ static void CG_DrawFireMissileTrail(const ovaFireTrail_t *trail, float opacity) 
         quads[count][2] = sides[i + 1][1];
         quads[count][3] = sides[i + 1][0];
         ++count;
+        if(cg_modernWeaponEffects.integer) {
+            // Share the original ribbon batch and exactly the same end
+            // positions. Do not join the pre-bounce and post-bounce paths.
+            for(j=0;j<4;++j) {
+                int n=j<2?i:i+1;
+                polyVert_t *hot=&quads[count][j];
+                vec3_t delta;
+                *hot=quads[count-1][j];
+                VectorSubtract(hot->xyz,positions[n],delta);
+                VectorMA(positions[n],.31f,delta,hot->xyz);
+                hot->modulate[1]=hot->modulate[2]=255;
+                hot->modulate[3]=(byte)(.52f*hot->modulate[3]);
+            }
+            ++count;
+        }
     }
     if (!count) return;
     if (!cgs.media.ovaFireTrailShader)
         cgs.media.ovaFireTrailShader = trap_R_RegisterShader("ova/weapon/fire_missile_trail");
     trap_R_AddPolysToScene(cgs.media.ovaFireTrailShader, 4, quads[0], count);
+    if(cg_modernWeaponEffects.integer && dry[segments/2] && cg_ovaLighting.integer==2 &&
+       cg_weaponLight.integer>0) {
+        float glow=.28f*opacity*Com_Clamp(0,1,cg_weaponLight.integer*.01f)*
+            Com_Clamp(0,1,(last-first)/165.f);
+        trap_R_AddLightToScene(positions[segments/2],68.f*scale,glow,.37f*glow,.08f*glow);
+    }
 }
 
 void CG_AddFireMissileTrails(void) {

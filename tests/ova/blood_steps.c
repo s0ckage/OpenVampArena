@@ -7,7 +7,7 @@
 #include "ova_runtime119_live_gore_settings.h"
 cg_t cg;
 cgs_t cgs;
-vmCvar_t cg_gore,cg_bloodDecals;
+vmCvar_t cg_gore,cg_bloodDecals,cg_modernBlood;
 ovaVisualLifecycle_t ovaVisualLifecycle;
 static qhandle_t ovaUserBloodMarks[8],ovaWetBloodMarks[3]={1,2,3};
 static struct {const markPoly_t *mark;unsigned int generation;} ovaPoolFragments[1];
@@ -83,6 +83,7 @@ static void exercise(int shader,int wall,int recycle,int step) {
     OVA_StopBloodRunsForMark(&m);
 }
 int main(void){
+    for(cg_modernBlood.integer=0;cg_modernBlood.integer<=1;++cg_modernBlood.integer)
     for(int i=1;i<=3;i++){
         exercise(i,1,0,7);exercise(i,1,0,33);
         exercise(i,0,0,10);exercise(i,2,0,10);exercise(i,1,1,10);

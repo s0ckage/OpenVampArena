@@ -138,7 +138,10 @@ static void OVA_UpdateBloodRuns(void) {
         }
         updated++;run->next=cg.time+100;
         VectorSet(down,0,0,-1);VectorMA(down,run->normal[2],run->normal,down);
-        VectorMA(run->point,run->speed*.1f,down,next);
+        if(cg_modernBlood.integer) {
+            float bead=.88f+.12f*sin((run->end-cg.time)*.008f+run->orientation);
+            VectorMA(run->point,run->speed*.1f*bead,down,next);
+        } else VectorMA(run->point,run->speed*.1f,down,next);
         VectorMA(run->point,.2f,run->normal,a);VectorMA(next,.2f,run->normal,b);
         CG_Trace(&travel,a,NULL,NULL,b,-1,CONTENTS_SOLID);
         if(travel.startsolid || travel.allsolid){run->end=0;continue;}
@@ -158,7 +161,8 @@ static void OVA_UpdateBloodRuns(void) {
         VectorCopy(wall.endpos,run->point);VectorCopy(wall.plane.normal,run->normal);
         ovaBloodRunProjection=1;ovaBloodRunParent=run->parent;
         ovaBloodRunPaints++;
-        CG_ImpactMark(cgs.media.bloodMarkShader,run->point,run->normal,run->orientation,1,1,1,.65f,qtrue,run->width,qfalse);
+        CG_ImpactMark(cgs.media.bloodMarkShader,run->point,run->normal,run->orientation,1,1,1,.65f,qtrue,
+            cg_modernBlood.integer ? run->width*(1.f+.19f*sin((run->end-cg.time)*.012f)) : run->width,qfalse);
         ovaBloodRunProjection=0;ovaBloodRunParent=NULL;
     }
 }

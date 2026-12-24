@@ -350,6 +350,11 @@ void CG_GoreMark( localEntity_t *le, trace_t *trace ) {
 
         radius=(le->leFlags&LEF_OVA_BLOOD_PARTICLE)?
             (int)Com_Clamp(2,8,1.0f+le->radius*.47f+random()*1.35f):6+(rand()&16);
+        if(cg_modernBlood.integer && (le->leFlags & LEF_OVA_DRIP)) {
+            vec3_t velocity;
+            BG_EvaluateTrajectoryDelta(&le->pos,cg.time,velocity);
+            radius=(int)Com_Clamp(2,8,radius*(.76f+.0011f*MAX(0.f,-DotProduct(velocity,trace->plane.normal))));
+        }
         CG_ImpactMark( (le->leFlags & LEF_OVA_DRIP) ? cgs.media.bloodMarkShader : cgs.media.lbldShader2,
             trace->endpos, trace->plane.normal, random()*360,
             1,1,1,1, qtrue, radius, qfalse );
@@ -423,6 +428,14 @@ void CG_ReflectVelocity( localEntity_t *le, trace_t *trace ) {
 	VectorMA( velocity, -2*dot, trace->plane.normal, le->pos.trDelta );
 
 	VectorScale( le->pos.trDelta, le->bounceFactor, le->pos.trDelta );
+    if(cg_modernWeaponEffects.integer && (le->leFlags & LEF_OVA_BRASS)) {
+        vec3_t now;
+        BG_EvaluateTrajectory(&le->angles,cg.time,now);
+        VectorCopy(now,le->angles.trBase);
+        le->angles.trTime=cg.time;
+        VectorScale(le->angles.trDelta,.44f,le->angles.trDelta);
+        le->angles.trDelta[2]*=1.36f;
+    }
 
 	VectorCopy( trace->endpos, le->pos.trBase );
 	le->pos.trTime = cg.time;
@@ -526,6 +539,26 @@ void CG_AddFragment( localEntity_t *le ) {
 
 			BG_EvaluateTrajectory( &le->angles, cg.time, angles );
 			AnglesToAxis( angles, le->refEntity.axis );
+            if(cg_modernWeaponEffects.integer && (le->leFlags & LEF_OVA_BRASS) &&
+               cg.time-le->startTime<270 && cgs.media.ovaImpactSparkShader) {
+                vec3_t view;
+                float glint;
+                VectorSubtract(cg.refdef.vieworg,newOrigin,view);
+                if(VectorNormalize(view)<240.f) {
+                    glint=1.f-7.f*fabs(DotProduct(view,le->refEntity.axis[0]));
+                    if(glint>0.f) {
+                        refEntity_t flash;
+                        memset(&flash,0,sizeof(flash));
+                        flash.reType=RT_SPRITE;
+                        VectorMA(newOrigin,.65f,view,flash.origin);
+                        flash.radius=.82f;
+                        flash.customShader=cgs.media.ovaImpactSparkShader;
+                        flash.shaderRGBA[0]=185; flash.shaderRGBA[1]=148; flash.shaderRGBA[2]=80;
+                        flash.shaderRGBA[3]=(byte)(glint*125.f);
+                        trap_R_AddRefEntityToScene(&flash);
+                    }
+                }
+            }
 		}
 
 		if(le->leFlags&LEF_OVA_CORPSE) OVA_DrawCorpse(le); else trap_R_AddRefEntityToScene(&le->refEntity);
@@ -574,6 +607,14 @@ void CG_JustSplat( localEntity_t *le, trace_t *trace ) {
 	VectorMA( velocity, -2*dot, trace->plane.normal, le->pos.trDelta );
 
 	VectorScale( le->pos.trDelta, le->bounceFactor, le->pos.trDelta );
+    if(cg_modernWeaponEffects.integer && (le->leFlags & LEF_OVA_BRASS)) {
+        vec3_t now;
+        BG_EvaluateTrajectory(&le->angles,cg.time,now);
+        VectorCopy(now,le->angles.trBase);
+        le->angles.trTime=cg.time;
+        VectorScale(le->angles.trDelta,.44f,le->angles.trDelta);
+        le->angles.trDelta[2]*=1.36f;
+    }
 
 	VectorCopy( trace->endpos, le->pos.trBase );
 	le->pos.trTime = cg.time;
@@ -589,6 +630,56 @@ void CG_JustSplat( localEntity_t *le, trace_t *trace ) {
 	}
 }
 
+// Close drops use a short, velocity-aligned double cone. Submit one
+// triangle batch per droplet. Far spray keeps its low-cost projected shape.
+static qboolean CG_WetDrop(const refEntity_t *ent,const vec3_t velocity) {
+    static int frame,submitted;
+    static const float ring[6][2]={{1,0},{.5f,.866f},{-.5f,.866f},{-1,0},{-.5f,-.866f},{.5f,-.866f}};
+    polyVert_t v[8],tri[12][3];
+    vec3_t axis,side,up,view,ambient,direct,sun,halfway,n;
+    float length,radius,brightness,glint;
+    int i,j;
+    if(frame!=cg.clientFrame){frame=cg.clientFrame;submitted=0;}
+    if(submitted>=16 || ent->radius<.74f)return qfalse;
+    VectorSubtract(cg.refdef.vieworg,ent->origin,view);
+    if(VectorLengthSquared(view)>MIN(240.f*240.f,12000.f*ent->radius*ent->radius))return qfalse;
+    if(VectorNormalize(view)<3.f || DotProduct(view,cg.refdef.viewaxis[0])>-.18f)return qfalse;
+    VectorCopy(velocity,axis);
+    length=VectorNormalize(axis);
+    if(length<.1f)VectorSet(axis,0,0,-1);
+    PerpendicularVector(side,axis);
+    CrossProduct(axis,side,up);
+    radius=ent->radius*.52f;
+    length=radius*(1.18f+Com_Clamp(0,1.18f,length*.003f));
+    VectorSet(sun,.21f,.36f,.91f);
+    VectorSet(ambient,64,64,64);VectorSet(direct,96,96,96);
+    trap_R_LightForPoint((float *)ent->origin,ambient,direct,sun);
+    VectorAdd(sun,view,halfway);VectorNormalize(halfway);
+    for(i=0;i<8;i++) {
+        if(i<6) {
+            VectorScale(side,ring[i][0],n);
+            VectorMA(n,ring[i][1],up,n);
+            VectorMA(ent->origin,radius,n,v[i].xyz);
+        } else {
+            VectorScale(axis,i==6?1.f:-1.f,n);
+            VectorMA(ent->origin,i==6?length*.79f:length,n,v[i].xyz);
+        }
+        brightness=Com_Clamp(.32f,1.32f,.22f+(ambient[0]+MAX(0.f,DotProduct(n,sun))*direct[0])*.005f);
+        glint=Com_Clamp(0,1,DotProduct(n,halfway));
+        glint*=glint;glint*=glint;glint*=glint;
+        glint*=MIN(82.f,direct[0]*.55f);
+        for(j=0;j<3;j++)v[i].modulate[j]=(byte)Com_Clamp(0,255,ent->shaderRGBA[j]*brightness+glint);
+        v[i].modulate[3]=ent->shaderRGBA[3];v[i].st[0]=v[i].st[1]=.5f;
+    }
+    for(i=0;i<6;i++) {
+        tri[i][0]=v[6];tri[i][1]=v[i];tri[i][2]=v[(i+1)%6];
+        tri[i+6][0]=v[7];tri[i+6][1]=v[(i+1)%6];tri[i+6][2]=v[i];
+    }
+    trap_R_AddPolysToScene(ent->customShader,3,tri[0],12);
+    submitted++;
+    return qtrue;
+}
+
 static void CG_DrawAirBloodDrop(const localEntity_t *drop) {
     static const float corners[4][2] = {{1, 1}, {1, -1}, {-1, -1}, {-1, 1}};
     const refEntity_t *ent = &drop->refEntity;
@@ -600,6 +691,7 @@ static void CG_DrawAirBloodDrop(const localEntity_t *drop) {
 
     if (!ent->shaderRGBA[3]) return;
     BG_EvaluateTrajectoryDelta(&drop->pos, cg.time, velocity);
+    if(cg_modernBlood.integer && CG_WetDrop(ent,velocity))return;
     VectorMA(velocity, -DotProduct(velocity, forward), forward, length);
     speed = VectorNormalize(length);
     if (speed < 20.0f) {
@@ -1145,6 +1237,9 @@ static void CG_AddSpriteExplosion( localEntity_t *le ) {
 		vec3_t center;
 
 		gain *= energy * energy * (3.0f - 2.0f * energy) * cg_effectOpacity[OVA_OPACITY_EXPLOSION];
+		if(!cg_ovaLighting.integer) return;
+        if(cg_ovaLighting.integer==2)
+            gain*=.88f+.38f*energy;
 		if ( gain <= 0.0f )
 			return;
 		VectorCopy(le->refEntity.origin, center);

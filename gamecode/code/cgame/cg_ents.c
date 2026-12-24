@@ -595,10 +595,15 @@ static float CG_LightFade(float t) {
 
 void CG_ProjectileLight(const vec3_t origin, int weapon, float radius, const vec3_t rgb) {
     float gain=CG_LightFade(cg_weaponLight.integer*.01f);
-    if(radius<=0 || gain<=0)return;
+    if(!cg_ovaLighting.integer || radius<=0 || gain<=0)return;
     if(weapon==WP_ROCKET_LAUNCHER) {
         float t=CG_LightFade((Distance(origin,cg.refdef.vieworg)-12.f)/116.f);
         gain*=.28f+.72f*t;
+        if(cg_ovaLighting.integer==2) {
+            float pulse=.94f+.06f*sin((cg.time&65535)*.0625f);
+            gain*=pulse*cg_effectOpacity[OVA_OPACITY_ROCKET_FLAME]*1.65f;
+            radius*=1.14f;
+        }
         trap_R_AddLightToScene(origin,radius*(.68f+.38f*t),gain,.62f*gain,.26f*gain);
     } else trap_R_AddLightToScene(origin,radius,rgb[0]*gain,rgb[1]*gain,rgb[2]*gain);
 }
@@ -610,6 +615,9 @@ void CG_MuzzleLight(const vec3_t origin,int weapon,int age,qboolean local,float 
     if(weapon==WP_LIGHTNING || weapon==WP_GAUNTLET)fade=.65f;
     if(weapon==WP_PLASMAGUN)radius=local?95.f:126.f;
     if(weapon==WP_ROCKET_LAUNCHER)radius=local?150.f:202.f;
+    if(!cg_ovaLighting.integer)return;
+    if(cg_ovaLighting.integer==2 && weapon==WP_LIGHTNING)
+        fade*=cg_effectOpacity[OVA_OPACITY_LIGHTNING]*(1.f+.24f*sin((cg.time&65535)*.072f));
     gain*=fade*(local?.78f:1.f);
     if(gain<=0 || scale<=0)return;
     trap_R_AddLightToScene(origin,radius*scale*(.76f+.24f*fade),
@@ -644,6 +652,7 @@ void CG_AddRocketFireball(refEntity_t *rocket, qhandle_t shader, float scale) {
 	memset(&fireball, 0, sizeof(fireball));
 	VectorMA(rocket->origin, nozzle * scale, rocket->axis[0], fireball.origin);
 	fireball.reType = RT_SPRITE;
+    if(cg_modernWeaponEffects.integer && cg_rocketHeat.integer) fireball.rotation=1.f;
 	fireball.radius = (7.6f + 0.6f * sin(cg.time * 0.063f)) * scale * cg_effectScale[OVA_OPACITY_ROCKET_FLAME];
     VectorMA(fireball.origin, -fireball.radius, rocket->axis[0], fireball.oldorigin);
     fireball.shaderRGBA[3] = (byte)(255*alpha+.5f);

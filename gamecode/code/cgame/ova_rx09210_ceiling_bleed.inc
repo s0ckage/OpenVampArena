@@ -150,6 +150,11 @@ static void OVA_UpdateCeilingBleed(void) {
         drop->pos.trDelta[0]=((int)(sample>>16&15)-7)*.32f;
         drop->pos.trDelta[1]=((int)(sample>>20&15)-7)*.32f;
         drop->pos.trDelta[2]=-6.0f-(sample>>24&15);
+        if(cg_modernBlood.integer) {
+            // Begin close to rest at the lip, then let the existing gravity
+            // and segment trace handle the entire fall, including low rooms.
+            VectorScale(drop->pos.trDelta,.36f,drop->pos.trDelta);
+        }
         drop->leMarkType=LEMT_BURN;
         /* The existing floor-contact handler dispatches only blood drops. */
         drop->leBounceSoundType=LEBS_BLOOD;

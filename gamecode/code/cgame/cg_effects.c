@@ -840,6 +840,12 @@ void CG_GibPlayer(vec3_t playerOrigin) {
         count=cg_gibQuantity.integer==1?(count+1)/2:MIN(count,4);
     else if(OVA_GS(COUNT)==5 && OVA_GS(PIECES_KB)==0)
         ++count;
+    // Keep the existing primary quota. Distribute the bonus volume over
+    // smaller pieces at high impulse instead of adding a second large torso.
+    if(cg_modernBlood.integer && count>ovaBetter.pieces && ovaBetter.radial) {
+        count=MIN(48,count+1);
+        ovaBetter.pieces=count;
+    }
     for(i=0;i<3;i++)ovaSpawnSeed=ovaSpawnSeed*1664525u+(unsigned int)((int)(playerOrigin[i]*8));
     VectorCopy(playerOrigin,ovaSpawnCenter);ovaSpawnEvent=qtrue;
     models[0]=cgs.media.gibSkull;models[1]=cgs.media.gibAbdomen;

@@ -117,7 +117,7 @@ typedef struct {
         menuradiobutton_s	alwaysweaponbar;
 	menuradiobutton_s	brass;
 	menuradiobutton_s	wallmarks;
-	menuradiobutton_s	dynamiclights;
+	menulist_s	dynamiclights;
     menulist_s identifytarget,lagometer,fpsDisplay,latencyStats,incomingDamage;
 	menuradiobutton_s	synceveryframe;
 	menuradiobutton_s	forcemodel;
@@ -149,8 +149,8 @@ static preferences_t s_preferences;
 #include "../qcommon/ova_runtime119_player_palette.h"
 #include "ova_damage_options.inc"
 static const struct {const char *cvar,*label,*initial;} effectControls[EFFECT_CONTROL_COUNT]={
-    {"cg_explosionSize","Explosion size (%)","50"}, {"cg_explosionOpacity","Explosion opacity","50"},
-    {"cg_rocketFlameSize","Rocket flame size (%)","50"}, {"cg_rocketFlameOpacity","Rocket flame opacity","50"},
+    {"cg_explosionSize","Explosion size (%)","100"}, {"cg_explosionOpacity","Explosion opacity","50"},
+    {"cg_rocketFlameSize","Rocket flame size (%)","100"}, {"cg_rocketFlameOpacity","Rocket flame opacity","50"},
     {"cg_railSize","Rail beam size (%)","50"}, {"cg_railOpacity","Rail beam opacity","50"},
     {"cg_plasmaSize","Plasma ball size (%)","50"}, {"cg_plasmaOpacity","Plasma ball opacity","50"},
     {"cg_lightningSize","Lightning size (%)","50"}, {"cg_lightningOpacity","Lightning opacity","50"},
@@ -194,7 +194,7 @@ static void Preferences_SetMenuItems( void ) {
     s_preferences.latencyStats.curvalue=trap_Cvar_VariableValue("r_latencyStats")>0;
     s_preferences.fpsDisplay.curvalue=(int)Com_Clamp(0,3,trap_Cvar_VariableValue("cg_drawFPS"));
     s_preferences.incomingDamage.curvalue=(int)Com_Clamp(0,3,trap_Cvar_VariableValue("cg_hudDamageIndicator"));
-	s_preferences.dynamiclights.curvalue	= trap_Cvar_VariableValue( "r_dynamiclight" ) != 0;
+	s_preferences.dynamiclights.curvalue	= Com_Clamp(0,2,trap_Cvar_VariableValue( "r_dynamiclight" ));
 	s_preferences.synceveryframe.curvalue	= trap_Cvar_VariableValue( "r_finish" ) != 0;
 	s_preferences.forcemodel.curvalue		= trap_Cvar_VariableValue( "cg_forcemodel" ) != 0;
 	s_preferences.drawteamoverlay.curvalue	= Com_Clamp( 0, 4, trap_Cvar_VariableValue( "cg_drawTeamOverlay" ) );
@@ -330,7 +330,7 @@ static const ovaSettingHelp_t gameHelp[]={
             {ID_HUDAWARDS,"Show your medals on the HUD.","cg_drawRewards",NULL},
             {ID_PLAYERAWARDS,"Show medals above players.","cg_drawPlayerAwards",NULL},
             {ID_WALLMARKS,"Show impact marks on walls and floors.","cg_marks",NULL},
-            {ID_DYNAMICLIGHTS,"Let moving lights illuminate nearby surfaces.","r_dynamiclight",NULL},
+            {ID_DYNAMICLIGHTS,"Light nearby surfaces with weapon fire.","r_dynamiclight","0 off, 1 classic, 2 modern"},
             {ID_EJECTINGBRASS,"Show ejected shell casings.","cg_brassTime","0 / duration in ms"},
             {ID_WEAPON_EFFECTS,"Modern uses Vulkan depth effects. Other render paths stay classic.","r_weaponEffects","0 or 1"},
             {ID_MUZZLEFLASH,"Show the flash when a weapon fires.","cg_muzzleFlash",NULL},
@@ -724,7 +724,11 @@ static void Preferences_MenuInit( void ) {
 	s_preferences.brass.generic.y	              = y;
 
 	y += BIGCHAR_HEIGHT+2;
-	s_preferences.dynamiclights.generic.type      = MTYPE_RADIOBUTTON;
+	{
+        static const char *modes[]={"OFF","CLASSIC","MODERN",NULL};
+        s_preferences.dynamiclights.itemnames=modes;
+    }
+    s_preferences.dynamiclights.generic.type      = MTYPE_SPINCONTROL;
 	s_preferences.dynamiclights.generic.name	  = "Dynamic Lights:";
 	s_preferences.dynamiclights.generic.flags     = QMF_PULSEIFFOCUS|QMF_SMALLFONT;
 	s_preferences.dynamiclights.generic.callback  = Preferences_Event;
@@ -962,7 +966,7 @@ static void Preferences_MenuInit( void ) {
         s_preferences.gibStyle.generic.callback=Preferences_Event;
         s_preferences.gibStyle.generic.x=360;s_preferences.gibStyle.generic.y=350;
         s_preferences.gibStyle.itemnames=gibStyles;
-        trap_Cvar_Register(NULL,"cg_gibStyle","1",CVAR_ARCHIVE);
+        trap_Cvar_Register(NULL,"cg_gibStyle","0",CVAR_ARCHIVE);
         s_preferences.gibStyle.curvalue=trap_Cvar_VariableValue("cg_gibStyle")==1;
         Menu_AddItem(&s_preferences.menu,&s_preferences.gibStyle);
     }

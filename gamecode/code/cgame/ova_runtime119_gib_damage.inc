@@ -254,7 +254,9 @@ static int OVA_SpawnGibChildren(const ovaGibReaction_t *hit) {
     for(i=0;i<count && ovaGibChildren<OVA_GIB_CHILD_BUDGET;i++) {
         /* Cycle through distinct chunks, organ and bone fragments per split. */
         const qhandle_t mesh=cgs.media.ovaGoreMini[((seed>>16)+i*5)%6];
-        const float radius=hit->radius*(ratios[i]+.035f*random());
+        const float jitter=cg_modernBlood.integer ?
+            ((seed>>(i*8))&255u)/255.f : random();
+        const float radius=hit->radius*(ratios[i]+.035f*jitter);
         const float angle=phase+i*(6.2831853f/count);
         const float x=cos(angle),y=sin(angle);
         vec3_t desired,angles,fan;

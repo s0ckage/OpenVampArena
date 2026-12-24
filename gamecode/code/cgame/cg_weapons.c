@@ -93,6 +93,10 @@ static void CG_MachineGunEjectBrass( centity_t *cent ) {
 	le->angles.trDelta[0] = 180 + crandom()*180;
 	le->angles.trDelta[1] = 180 + crandom()*180;
 	le->angles.trDelta[2] = 0;
+    if(cg_modernWeaponEffects.integer) {
+        le->angles.trDelta[0]+=360.f*waterScale;
+        le->angles.trDelta[2]=(520.f+le->angles.trBase[1]*13.f)*waterScale;
+    }
 
 	le->leFlags = LEF_TUMBLE | LEF_OVA_BRASS;
         OVA_SetPhysicalLifetime(le);
@@ -174,6 +178,10 @@ static void CG_ShotgunEjectBrass( centity_t *cent ) {
 		le->angles.trDelta[0] = 180 + crandom()*180;
 		le->angles.trDelta[1] = 180 + crandom()*180;
 		le->angles.trDelta[2] = 0;
+        if(cg_modernWeaponEffects.integer) {
+            le->angles.trDelta[0]+=195.f*waterScale;
+            le->angles.trDelta[2]=(-355.f-le->angles.trBase[1]*8.f)*waterScale;
+        }
 
 		le->leFlags = LEF_TUMBLE | LEF_OVA_BRASS;
         OVA_SetPhysicalLifetime(le);
@@ -1133,6 +1141,15 @@ static void CG_OVAMissileTrail( centity_t *ent, int mode, qboolean grenade ) {
 		}
 		VectorScale( drift, grenade ? -0.04f : -0.025f, drift );
 		drift[2] += grenade ? 14 : 7;
+        if(cg_modernWeaponEffects.integer) {
+            float phase=(sample&65535)*.01725728f+ent->currentState.number;
+            drift[0]+=7.f*sin(phase);
+            drift[1]+=6.f*cos(phase);
+            drift[2]+=4.f+3.f*sin(phase*2.f);
+            CG_SmokePuff(point,drift,(grenade?3.f:4.5f)*visualScale,.55f,.48f,.42f,grenade?.27f:.34f,
+                         grenade?530:610,sample,0,0,cgs.media.smokePuffShader);
+            continue;
+        }
 		CG_SmokePuff( point, drift, (grenade ? 3.0f : 4.5f) * visualScale,
 			grenade ? 0.72f : 0.92f, grenade ? 0.74f : 0.64f, grenade ? 0.70f : 0.38f,
 			grenade ? 0.27f : 0.34f, grenade ? 530 : 610, sample, 0, 0, cgs.media.smokePuffShader );
@@ -1880,6 +1897,7 @@ static void CG_LightningBolt( centity_t *cent, vec3_t origin ) {
         beam.radius=8.0f*raceScale*cg_effectScale[OVA_OPACITY_LIGHTNING];
         OVA_OwnerColor(cent->currentState.clientNum,beam.shaderRGBA);
         if(style==5) {
+            beam.rotation=6.f; /* Distinguish thin lightning from rail in the modern pass. */
             beam.reType=RT_RAIL_CORE;beam.radius=cg_railBaseWidth.value*raceScale*cg_effectScale[OVA_OPACITY_LIGHTNING];beam.shaderRGBA[3]=96;
         } else if (opacity < 1) {
             beam.customShader=cgs.media.opacityLightning[style<5?style:0];beam.shaderRGBA[3]=255;
@@ -1887,12 +1905,13 @@ static void CG_LightningBolt( centity_t *cent, vec3_t origin ) {
         if (opacity < 1) beam.shaderRGBA[3] *= opacity;
         if(beam.shaderRGBA[0] || beam.shaderRGBA[1] || beam.shaderRGBA[2]) {
             trap_R_AddRefEntityToScene(&beam);
-            if (cg_modernWeaponEffects.integer && cg_weaponLight.integer>0 &&
+            if (cg_ovaLighting.integer==2 && cg_weaponLight.integer>0 &&
                 cent->currentState.number==cg.predictedPlayerState.clientNum &&
                 trace.fraction<1.f && !trace.startsolid && !trace.allsolid &&
                 !(trace.contents & CONTENTS_BODY) && !(trace.surfaceFlags & (SURF_NOIMPACT|SURF_SKY|SURF_NODRAW))) {
                 vec3_t light;
                 float gain=(cg_weaponLight.integer>100 ? 1.f : cg_weaponLight.integer*.01f)*opacity;
+                gain*=.84f+.16f*sin((cg.time&65535)*.072f);
                 VectorMA(beam.oldorigin,5.f,trace.plane.normal,light);
                 trap_R_AddLightToScene(light,115.f*raceScale,
                     gain*beam.shaderRGBA[0]/255.f,gain*beam.shaderRGBA[1]/255.f,gain*beam.shaderRGBA[2]/255.f);
@@ -2231,6 +2250,18 @@ void CG_AddPlayerWeapon( refEntity_t *parent, playerState_t *ps, centity_t *cent
     enemyFlash=!ps && cg.snap && cent->currentState.clientNum!=cg.snap->ps.clientNum &&
         cg.snap->ps.persistant[PERS_TEAM]!=TEAM_SPECTATOR &&
         (!CG_IsTeamGametype() || team!=cg.snap->ps.persistant[PERS_TEAM]);
+    if(cg_modernWeaponEffects.integer && cg_muzzleFlash.integer &&
+       (weaponNum==WP_MACHINEGUN || weaponNum==WP_SHOTGUN || weaponNum==WP_ROCKET_LAUNCHER ||
+        weaponNum==WP_PLASMAGUN || weaponNum==WP_RAILGUN)) {
+        float age=Com_Clamp(0,1,(cg.time-cent->muzzleFlashTime)/(float)MUZZLE_FLASH_TIME);
+        float heat=(1.f-age)*(1.f-age);
+        flash.radius*=(weaponNum==WP_SHOTGUN?1.35f:1.f)*(.82f+.48f*heat);
+        flash.shaderRGBA[3]=(byte)(210.f*heat);
+        if(weaponNum!=WP_PLASMAGUN) {
+            flash.shaderRGBA[1]=(byte)(145.f+92.f*heat);
+            flash.shaderRGBA[2]=(byte)(54.f+123.f*heat);
+        }
+    }
     if(enemyFlash && cg_muzzleFlash.integer) {
         float farFactor=Com_Clamp(0,1,(Distance(cg.refdef.vieworg,flash.origin)-48)/232.0f);
         float energy=.48f+.32f*farFactor;
@@ -4423,7 +4454,7 @@ int CG_WeaponSparkCount(int weapon, int highCount) {
     remainder[weapon] = amount & 3u;
     return amount >> 2;
 }
-static void OVA_WallSpark(vec3_t origin, vec3_t normal, qboolean blue) {
+static void OVA_WallSpark(vec3_t origin, vec3_t normal, qboolean blue, qboolean metal) {
     localEntity_t *le;
     vec3_t n,side,tangent;
     VectorCopy(normal,n);
@@ -4431,6 +4462,15 @@ static void OVA_WallSpark(vec3_t origin, vec3_t normal, qboolean blue) {
     PerpendicularVector(side,n); CrossProduct(n,side,tangent);
     le=CG_AllocLocalEntity(); le->leType=LE_FRAGMENT; le->leFlags=LEF_OVA_SPARK;
     le->startTime=cg.time; le->endTime=cg.time+2200+(rand()%601);
+    if(cg_modernWeaponEffects.integer && !metal && cg_addMarks.integer &&
+       cg_effectOpacity[OVA_OPACITY_MARKS]>0.f && cgs.media.smokePuffShader) {
+        vec3_t drift;
+        VectorScale(n,23.f,drift);
+        drift[2]+=7.f;
+        CG_SmokePuff(le->pos.trBase,drift,4.2f,.59f,.52f,.43f,
+            .18f*cg_effectOpacity[OVA_OPACITY_MARKS],215,cg.time,0,0,cgs.media.smokePuffShader);
+    }
+    if(cg_modernWeaponEffects.integer) le->endTime=cg.time+260+(le->endTime-cg.time-2200)/3;
     le->bounceFactor=0.48f; le->pos.trType=TR_GRAVITY; le->pos.trTime=cg.time;
     VectorMA(origin,1.8f,n,le->pos.trBase); VectorCopy(le->pos.trBase,le->refEntity.origin);
     VectorScale(n,150.0f+random()*90.0f,le->pos.trDelta);
@@ -4439,8 +4479,15 @@ static void OVA_WallSpark(vec3_t origin, vec3_t normal, qboolean blue) {
     le->pos.trDelta[2]+=55.0f;
     le->refEntity.reType=RT_SPRITE; le->refEntity.radius=(1.15f+random()*0.3f)*(blue?0.60f:0.75f);
     le->refEntity.customShader=cgs.media.ovaImpactSparkShader;
-    le->refEntity.shaderRGBA[0]=blue?95:210; le->refEntity.shaderRGBA[1]=blue?195:130;
+    le->refEntity.shaderRGBA[0]=blue?95:(cg_modernWeaponEffects.integer?255:210); le->refEntity.shaderRGBA[1]=blue?195:(cg_modernWeaponEffects.integer?188:130);
     le->refEntity.shaderRGBA[2]=blue?255:42; le->refEntity.shaderRGBA[3]=255;
+    if(metal && cg_modernWeaponEffects.integer) {
+        VectorMA(le->pos.trDelta,95.f,n,le->pos.trDelta);
+        le->refEntity.shaderRGBA[1]=220;
+        le->refEntity.shaderRGBA[2]=132;
+        le->refEntity.radius*=1.32f;
+        le->endTime=cg.time+235;
+    }
 }
 /* One bounded burst per explosion event. The existing local-entity pool owns
  * collision, sleeping and expiry. No renderer registration or world scan here. */
@@ -4819,7 +4866,7 @@ static void CG_MissileHitWallEffect( int weapon, int clientNum, vec3_t origin, v
 		/* OPENVAMPARENA_RUNTIME108_IMPACT_DEBRIS:
 	 * Short, small and fast fragments. The LG has no separate impact particles by default. */
 	if (bulletSpark) {
-		OVA_WallSpark(origin,dir,qfalse);
+		OVA_WallSpark(origin,dir,qfalse,soundType==IMPACTSOUND_METAL);
 	}
 	/* Runtime118: one randomized burst replaces parallel legacy streaks. */
     if (soundType != IMPACTSOUND_FLESH && (weapon == WP_ROCKET_LAUNCHER || weapon == WP_GRENADE_LAUNCHER) &&

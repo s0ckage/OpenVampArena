@@ -22,8 +22,34 @@ class WeaponEffects(unittest.TestCase):
         shader = (vk/"shaders/scene_effects.frag").read_text()
         self.assertIn("depth+.25<emitter.z",shader)
         self.assertIn("coverage=sourceRadius/radius",shader)
-        self.assertIn("segment ? .22*coverage : .68*coverage*coverage",shader)
+        self.assertIn("segment ? .33*coverage : .83*coverage*coverage",shader)
         self.assertIn("tint*energy*falloff",shader)
+
+    def test_lighting_roundtrip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"isolated.cfg"
+            path.write_text('bind MOUSE2 "+zoom"\n')
+            for backend in ("VK","GL1","GL2"):
+                for light in ("0","1","2"):
+                    cfg=EDITOR["Config"]([path])
+                    changes={"r_dynamicLight":light}
+                    if backend=="VK": changes["r_weaponEffects"]="0"
+                    cfg.save(EDITOR["weapon_style_edits"](cfg,"Cinema",changes,backend))
+                    state=EDITOR["graphics_values"](EDITOR["Config"]([path]),True,backend,"Custom")
+                    for key,value in changes.items():
+                        self.assertEqual(state[key],value)
+                    self.assertIn('bind MOUSE2 "+zoom"',path.read_text())
+
+    def test_effect_defaults(self):
+        guide=json.loads((LAUNCHER/"cvars.json").read_bytes())
+        client=(ROOT/"gamecode/code/cgame/cg_main.c").read_text()
+        for k,v in [("cg_gibStyle","0"),("cg_modernBlood","1"),("cg_rocketHeat","0"),
+                    ("cg_rocketFlameSize","100"),("cg_explosionSize","100")]:
+            self.assertEqual(guide[k][2],v)
+            self.assertIn('"'+k+'","'+v+'"',client)
+        shader=(ROOT/"code/renderervk/shaders/weapon_fx.vert").read_text()
+        self.assertIn("if(fx.clock.y==6.) arc*=.105",shader)
+        self.assertIn("r_dynamiclight->integer==2",(ROOT/"code/renderervk/weapon_fx.inc").read_text())
 
     def test_search_persistence(self):
         source = (LAUNCHER / "launcher.c").read_text()

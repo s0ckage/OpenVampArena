@@ -626,7 +626,7 @@ Scalar lightmaps can consume a prepared surface normal using the existing world 
 
 ## Projectile visuals and launcher input ownership
 
-The effects panel, launcher and console share cg_rocketFlameSize and cg_rocketFlameOpacity (0–100, default 50). Either zero suppresses the plume before submission. Both prediction and snapshot rendering attach it to the interpolated missile axis. Classic default settings retain the native local exhaust where present. RF_OVA_SEPARATE_EXHAUST suppresses just the two duplicate exhaust surfaces when the client supplies its own. Neither motion nor impact logic uses this flag.
+The effects panel, launcher and console share cg_rocketFlameSize and cg_rocketFlameOpacity (0–100, size 100 and opacity 50). Either zero suppresses the plume before submission. Both prediction and snapshot rendering attach it to the interpolated missile axis. Classic size and opacity 50 retain the native local exhaust where present. RF_OVA_SEPARATE_EXHAUST suppresses just the two duplicate exhaust surfaces when the client supplies its own. Neither motion nor impact logic uses this flag.
 
 r_weaponEffects is the final Vulkan profile field. Competitive, Visibility and Normal select 0. Balanced, High and Cinema select 1. The previous 81-option prefix remains readable. Changing only a slider never changes the chosen profile. Explicit style overrides use the existing Custom slot. OpenGL, picmip and views without the required depth composite use the original path.
 
@@ -654,3 +654,9 @@ Check reflected bolts against the direct beam from both player perspectives. Red
 Keep the neutral title key and cool rim separate from preview lights. Check the running, turning and taunt frames on Keel in Cinema and Normal. After importing QL controls, verify mouse settings and binds survive an explicit graphics choice.
 
 Competitive uses picmip 16 and automatic Vulkan lightmap smoothing. Verify the effective values on Campgrounds after a controls import. Preserve all other presets.
+
+Check both rocket recesses against the adjacent barrel UVs. Apply Vulkan map chroma correction at final colour upload for cached and ordinary walls, excluding protected textures. Preserve texture alpha and separate model materials.
+
+Diffuse sky shafts follow projected world up, with soft aperture attenuation. Vent liners sample the solid barrel chart away from dark atlas cuts. Keep Classic and Modern FX independent from Off, Classic and Modern lighting. Preserve existing overrides. New profiles use normal gibs and flame and explosion size 100. Check opacity at zero, half and full, wet drops and simultaneous weapons in first person and spectator views.
+
+The Vulkan pass reuses up to six pairs of projected light slots for additive sources. Eight nearby lamp candidates retain priority. Visible beam lighting uses scene depth independently of the specular surface response. Off is 0, Classic 1 and Modern 2. The modern blood option uses the existing droplet pool with up to 16 close mesh submissions per client frame. Wet surfaces, collisions and sleeping fragments remain in their original systems.

@@ -3508,6 +3508,9 @@ EFFECTS=(('plasma','Plasma ball',7),('explosion','Rocket / grenade',4),('rocketF
          ('rail','Rail beam',6),('decal','Wall decals',1))
 
 LOCAL_TEXT.update({
+    "Modern blood":["Modernes Blut","Sang moderne","Sangue moderno","Sangre moderna"],
+    "Heat shimmer":["Hitzeflimmern","Distorsion thermique","Distorsione termica","Calor ondulante"],
+    "Two-tone gibs":["Zweifarbige Gibs","Gibs bicolores","Gib bicolori","Gibs bicolores"],
     "Plasma ball":["Plasmaball","Boule de plasma","Sfera di plasma","Bola de plasma"],
     "Rocket flame":["Raketenflamme","Flamme de fusée","Fiamma del razzo","Llama del cohete"],
     "Weapon effects":["Waffeneffekte","Effets des armes","Effetti delle armi","Efectos de armas"],
@@ -3527,11 +3530,11 @@ LOCAL_TEXT.update({
     "Size":["Größe","Taille","Dimensione","Tamaño"],
     "Opacity":["Deckkraft","Opacité","Opacità","Opacidad"],
     "Hidden":["Ausgeblendet","Masqué","Nascosto","Oculto"],
-    "50% is normal size. Zero size or opacity hides the effect.":[
-        "50 % ist die normale Größe. Größe oder Deckkraft auf 0 blendet den Effekt aus.",
-        "50 % correspond à la taille normale. À zéro, l’effet disparaît.",
-        "50% è la dimensione normale. A zero l’effetto scompare.",
-        "50 % es el tamaño normal. A cero, el efecto desaparece."],
+    "50% is original size. Zero size or opacity hides the effect.":[
+        "50 % ist die Originalgröße. Größe oder Deckkraft auf 0 blendet den Effekt aus.",
+        "50 % correspond à la taille d’origine. À zéro, l’effet disparaît.",
+        "50% è la dimensione originale. A zero l’effetto scompare.",
+        "50 % es el tamaño original. A cero, el efecto desaparece."],
     "Arena marks and gibs last until the round ends. Warmup and Race use a timer. Energy hits fade quickly.":[
         "Spuren und Gibs bleiben bis zum Rundenende. In Warmup und Race gilt ein Zeitlimit. Energietreffer verblassen schnell.",
         "Impacts et fragments persistent jusqu’à la fin du round, sauf en échauffement et en course. Les impacts d’énergie s’effacent vite.",
@@ -3586,12 +3589,13 @@ def effect_sprite(assets,index,size,opacity,color,style,frame):
     mask=image.getchannel('A').point(lambda i:round(i*alpha))
     return Image.composite(rgb,Image.new('RGB',image.size),mask),mode
 
-def weapon_style_edits(cfg,preset,edits):
+def weapon_style_edits(cfg,preset,edits,backend='VK'):
     """Commit a style change to the same ordered Custom slot as My profiles."""
-    if 'r_weaponEffects' not in edits:return edits
-    values=graphics_values(cfg,True,'VK',preset)
-    values['r_weaponEffects']=edits['r_weaponEffects']
-    return {**edits,**graphics_edits(True,'VK',values)}
+    keys={'r_weaponEffects','r_dynamicLight'} & edits.keys()
+    if not keys:return edits
+    values=graphics_values(cfg,True,backend,preset)
+    values.update({k:edits[k] for k in keys if k in values})
+    return {**edits,**graphics_edits(True,backend,values)}
 
 def effects_editor(parent,win,cfg,assets,gl,language,preset,renderer):
     import tkinter as tk
@@ -3680,11 +3684,12 @@ def effects_editor(parent,win,cfg,assets,gl,language,preset,renderer):
         field.configure(cursor='hand2',width=18)
         field.grid(row=row,column=0,sticky='w')
         field.bind('<Button-1>',lambda e,n=i:refresh(n))
-        scale('cg_'+kind+'Size',50,i,row,1)
+        scale('cg_'+kind+'Size',100 if kind in ('explosion','rocketFlame') else 50,i,row,1)
         scale('cg_'+kind+'Opacity',100 if kind=='decal' else 50,i,row,2)
-    title(left,'50% is normal size. Zero size or opacity hides the effect.',muted).grid(row=7,columnspan=3,pady=5,sticky='w')
-    graphics=graphics_values(cfg,True,'VK',preset) if renderer=='vulkan' else {}
-    supported=graphics.get('r_picmip')=='0' and any(
+    title(left,'50% is original size. Zero size or opacity hides the effect.',muted).grid(row=7,columnspan=3,pady=5,sticky='w')
+    backend={'vulkan':'VK','opengl':'GL1','opengl1':'GL1','opengl2':'GL2'}[renderer]
+    graphics=graphics_values(cfg,True,backend,preset)
+    supported=backend=='VK' and graphics.get('r_picmip')=='0' and any(
         number(graphics.get('r_vk'+flag,'0'),1) and number(graphics.get(strength,'0'),100)
         for flag,strength in [('SSAO','r_ssaoStrength'),('DepthOfField','r_depthOfFieldStrength'),
                               ('ScreenSpaceReflections','r_screenSpaceReflectionStrength'),('SunRays','r_sunRayStrength')])
@@ -3698,8 +3703,8 @@ def effects_editor(parent,win,cfg,assets,gl,language,preset,renderer):
                        state='normal' if supported or not n else 'disabled').grid(row=8,column=n+1,sticky='w')
     title(left,'Changing the style saves the current graphics as Custom.' if supported else
           'Modern FX require Vulkan depth effects and picmip 0.',muted).grid(row=9,columnspan=3,sticky='w')
-    def toggle(key,text,row,col):
-        box=tk.Checkbutton(left,text=tr(text),variable=var(key,1),font=face,fg=fg,bg=bg,selectcolor=accent,
+    def toggle(key,text,row,col,default=1):
+        box=tk.Checkbutton(left,text=tr(text),variable=var(key,default),font=face,fg=fg,bg=bg,selectcolor=accent,
                            activeforeground=fg,activebackground=bg,command=update)
         box.grid(row=row,column=col,pady=5,sticky='w')
     def update():
@@ -3707,9 +3712,22 @@ def effects_editor(parent,win,cfg,assets,gl,language,preset,renderer):
         refresh()
     for col,(key,text) in enumerate((('cg_marks','Wall decals'),('cg_bloodDecals','Blood decals'),('cg_gibs','Gibs'))):
         toggle(key,text,10,col)
-    toggle('r_dynamicLight','Dynamic lights',11,0)
-    title(left,'Projectile / flash').grid(row=11,column=1,sticky='w')
+    title(left,'Dynamic lights').grid(row=11,column=0,sticky='w')
+    lighting=var('r_dynamicLight',1)
+    old['r_dynamicLight']=number(graphics.get('r_dynamicLight','1'),2)
+    lighting.set(old['r_dynamicLight'])
+    modes=ttk.Combobox(left,state='readonly',width=12,font=face,
+                       values=[tr('Off'),tr('Classic FX'),tr('Modern FX')])
+    modes.grid(row=11,column=1,sticky='w')
+    modes.current(lighting.get())
+    def select_light(event):
+        lighting.set(modes.current())
+        update()
+    modes.bind('<<ComboboxSelected>>',select_light)
     lamp=scale('cg_weaponLight',70,None,11,2)
+    toggle('cg_modernBlood','Modern blood',12,0)
+    toggle('cg_gibStyle','Two-tone gibs',12,1,0)
+    toggle('cg_rocketHeat','Heat shimmer',12,2,0)
     pick.bind('<<ComboboxSelected>>',lambda e:refresh())
     def stop(event):
         if event.widget==win and anim[1]:win.after_cancel(anim[1])
@@ -5070,8 +5088,8 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
             nonlocal cfg,style_saved
             try:
                 changes=values()
-                changed=page=='effects' and ova and 'r_weaponEffects' in changes
-                cfg.save(weapon_style_edits(cfg,preset,changes) if changed else changes)
+                changed=page=='effects' and ova and bool({'r_weaponEffects','r_dynamicLight'} & changes.keys())
+                cfg.save(weapon_style_edits(cfg,preset,changes,{'vulkan':'VK','opengl':'GL1','opengl1':'GL1','opengl2':'GL2'}[renderer]) if changed else changes)
                 style_saved=changed
                 if page in ('player','weapons'):
                     cfg=Config(paths)

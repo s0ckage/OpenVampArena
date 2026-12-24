@@ -130,7 +130,7 @@ vmCvar_t cg_playerLean;
 vmCvar_t cg_deadBodyDarken, cg_deadBodyColor, cg_deadBodyStyle;
 vmCvar_t	cg_shadows;
 vmCvar_t	cg_gibs;
-vmCvar_t cg_gibStyle;
+vmCvar_t cg_gibStyle, cg_modernBlood, cg_rocketHeat;
 vmCvar_t cg_gore,cg_goreCorpses,cg_goreSounds;
 vmCvar_t cg_bloodDecals;
 vmCvar_t cg_bloodMaterials;
@@ -193,7 +193,7 @@ vmCvar_t cg_ovaArenaDisplays;
 vmCvar_t cg_ovaArenaHighlights;
 static vmCvar_t ovaArenaProtocol;
 static vmCvar_t ovaArenaHistoryProtocol;
-vmCvar_t cg_muzzleFlash, cg_weaponLight, cg_modernWeaponEffects;
+vmCvar_t cg_muzzleFlash, cg_weaponLight, cg_modernWeaponEffects, cg_ovaLighting;
 vmCvar_t cg_fragAnnouncer;
 vmCvar_t	cg_gun_frame;
 vmCvar_t	cg_gun_x;
@@ -586,7 +586,9 @@ static cvarTable_t cvarTable[] = { // bk001129
 	{ &cg_viewsize, "cg_viewsize", "100", CVAR_ARCHIVE },
 	{ &cg_shadows, "cg_shadows", "1", CVAR_ARCHIVE  },
 	{ &cg_gibs, "cg_gibs", "1", CVAR_ARCHIVE  },
-    { &cg_gibStyle,"cg_gibStyle","1",CVAR_ARCHIVE },
+    { &cg_modernBlood,"cg_modernBlood","1",CVAR_ARCHIVE },
+    { &cg_rocketHeat,"cg_rocketHeat","0",CVAR_ARCHIVE },
+    { &cg_gibStyle,"cg_gibStyle","0",CVAR_ARCHIVE },
     { &cg_gore, "cg_gore", "1", CVAR_ARCHIVE },
     { &cg_goreCorpses, "cg_goreCorpses", "1", CVAR_ARCHIVE },
     { &cg_goreSounds, "cg_goreSounds", "1", CVAR_ARCHIVE },
@@ -789,12 +791,13 @@ static cvarTable_t cvarTable[] = { // bk001129
 	{ &cg_ratPlasmaTrailAlpha, "cg_ratPlasmaTrailAlpha", "0.1", CVAR_ARCHIVE},
     { &cg_wallSparkDensity,"cg_wallSparkDensity","2",CVAR_ARCHIVE },
     { &cg_gibQuantity,"cg_gibQuantity","2",CVAR_ARCHIVE },
+    { &cg_ovaLighting,"r_dynamicLight","1",CVAR_ARCHIVE },
     { &cg_modernWeaponEffects,"r_weaponEffects","0",CVAR_ARCHIVE },
     { &cg_weaponLight,"cg_weaponLight","70",CVAR_ARCHIVE },
     { &cg_railBaseWidth,"r_railCoreWidth","6",0 },
-    { &cg_sizeCvars[OVA_OPACITY_ROCKET_FLAME],"cg_rocketFlameSize","50",CVAR_ARCHIVE },
+    { &cg_sizeCvars[OVA_OPACITY_ROCKET_FLAME],"cg_rocketFlameSize","100",CVAR_ARCHIVE },
     { &cg_opacityCvars[OVA_OPACITY_ROCKET_FLAME],"cg_rocketFlameOpacity","50",CVAR_ARCHIVE },
-    { &cg_sizeCvars[0],"cg_explosionSize","50",CVAR_ARCHIVE },
+    { &cg_sizeCvars[0],"cg_explosionSize","100",CVAR_ARCHIVE },
     { &cg_sizeCvars[1],"cg_railSize","50",CVAR_ARCHIVE },
     { &cg_sizeCvars[2],"cg_plasmaSize","50",CVAR_ARCHIVE },
     { &cg_sizeCvars[3],"cg_lightningSize","50",CVAR_ARCHIVE },

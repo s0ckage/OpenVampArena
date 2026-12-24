@@ -44,6 +44,9 @@ static void OVA_GoreMist(const vec3_t point, const vec3_t normal, int count) {
 
 float OVA_GoreRelativeMass(float radius) {return radius==8 ? 1.0f : .2f;}
 #include "ova_runtime119_gib_response.h"
+/* Only the event cleanup assigns this pointer in the fixture. */
+static void *gibSource;
+static void CG_StartGibPose(int id,const vec3_t center){assert(0);}
 #include "ova_runtime119_better_gibs.inc"
 #include "ova_runtime119_gore_contacts.inc"
 

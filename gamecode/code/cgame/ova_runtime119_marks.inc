@@ -657,7 +657,13 @@ static void OVA_SubmitMark(markPoly_t *mark, qboolean drawBlood, qboolean drawOt
     if(mark->ovaEffectOpacity && cg_effectOpacity[mark->ovaEffectOpacity-1] <= 0)return;
     if(mark->ovaScope==OVA_SCOPE_TRANSIENT) {
         remaining=mark->time+OVA_ENERGY_GLOW_MS-cg.time;
-        {byte alpha=(byte)(mark->alpha*255*remaining/OVA_ENERGY_GLOW_MS);
+        {float glow=remaining/(float)OVA_ENERGY_GLOW_MS;
+         byte alpha;
+         if(cg_modernWeaponEffects.integer) {
+             glow*=glow;
+             if(mark->ovaEffectOpacity) glow*=cg_effectOpacity[mark->ovaEffectOpacity-1];
+         }
+         alpha=(byte)(mark->alpha*255*glow);
          if(mark->verts[0].modulate[3]!=alpha)
              for(i=0;i<mark->numVerts;i++)mark->verts[i].modulate[3]=alpha;}
     }
