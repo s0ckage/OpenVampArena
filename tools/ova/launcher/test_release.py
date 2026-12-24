@@ -13,6 +13,24 @@ import update_client as trust
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_startup_version(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[3]
+        version = release.VERSION
+        self.assertIn('#define RATMOD_VERSION "OpenVampArena '+version+'"',
+                      (root/'gamecode/code/qcommon/q_shared.h').read_text())
+        self.assertIn('#define VERSION "'+version+'"', (Path(__file__).parent/'launcher.c').read_text())
+        self.assertIn('"'+version+'"', (root/'code/qcommon/q_shared.h').read_text())
+        menu=(root/'gamecode/code/q3_ui/ui_menu.c').read_text()
+        self.assertIn("uis.realtime-ovaIntroStart>=6000",menu)
+        self.assertIn("introClock>0 &&",menu)
+
+    def test_distribution_filenames(self):
+        for platform, ext in (("Windows", ".zip"), ("Linux", ".tar.gz")):
+            stem = f"{release.PROJECT}-v{release.VERSION}-{platform}-x64"
+            self.assertEqual(release.archive_name(platform, "Update"), stem + ext)
+            self.assertEqual(release.archive_name(platform, "Dedicated"), stem + "-Dedicated" + ext)
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -108,7 +126,7 @@ class ReleaseTests(unittest.TestCase):
             (live/server_update.BUILD).write_text(json.dumps(dict(role="Dedicated",platform=platform,version="0.9.9")))
             (live/"private.cfg").write_bytes(b"unchanged")
             pack = base/"ova11.pk3"
-            modules = {name: name.encode() for name in ("ui", "cgame", "qagame")}
+            modules = {name: name.encode()+b"\0OpenVampArena "+release.VERSION.encode()+b"\0" for name in ("ui", "cgame", "qagame")}
             with release.zipfile.ZipFile(pack, "w") as archive:
                 for name, data in modules.items():
                     archive.writestr("vm/"+name+".qvm", data)
@@ -120,6 +138,11 @@ class ReleaseTests(unittest.TestCase):
                     "bin/openvamparena.ded.x64"+(".exe" if win else ""):b"fixture"}
             payload = {name:(data,0o644) for name,data in files.items()}
             release.check_game_modules(payload)
+            with patch.object(release, "VERSION", "0.0.0"):
+                bad = dict(payload)
+                bad[server_update.BUILD] = (json.dumps(dict(build,version="0.0.0")).encode(),0o644)
+                with self.assertRaisesRegex(ValueError, "embedded game version"):
+                    release.check_game_modules(bad)
             payload["openvamparena/vm/ova_startup.qvm"] = (b"older UI",0o644)
             with self.assertRaisesRegex(ValueError, "Startup UI"):
                 release.check_game_modules(payload)

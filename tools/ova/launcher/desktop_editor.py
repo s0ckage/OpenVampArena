@@ -1716,15 +1716,29 @@ def local_text(text,language):
     if not options or language not in ('de','fr','it','es'):return text
     return options[('de','fr','it','es').index(language)]
 
+def dismiss_tip(parent):
+    owner = parent.winfo_toplevel()
+    cancel = getattr(owner, '_dismiss_tip', None)
+    if cancel:
+        cancel()
+
+
 def tip(widget,text):
     import tkinter as tk
     state={}
+    owner = widget.winfo_toplevel()
     def hide(event=None):
+        if getattr(owner, '_dismiss_tip', None) is hide:
+            owner._dismiss_tip = None
         if state.get('delay'):widget.after_cancel(state.pop('delay'))
         if state.get('window'):state.pop('window').destroy()
     def show_hint():
         state.pop('delay',None)
-        box=state['window']=editor_window(widget)
+        if not widget.winfo_viewable() or widget.winfo_containing(*widget.winfo_pointerxy()) is not widget:
+            hide()
+            return
+        box=state['window']=tk.Toplevel(widget)
+        box.withdraw()
         box.overrideredirect(True)
         tk.Label(box,text=local_text(text,getattr(widget.winfo_toplevel(),'help_language','en')),bg='#303640',fg='#f8f9fc',padx=11,pady=7,
                  wraplength=328,justify='left').pack()
@@ -1732,11 +1746,14 @@ def tip(widget,text):
         x=min(widget.winfo_pointerx()+14,widget.winfo_screenwidth()-box.winfo_reqwidth()-8)
         y=min(widget.winfo_pointery()+18,widget.winfo_screenheight()-box.winfo_reqheight()-8)
         box.geometry('+%d+%d'%(max(0,x),max(0,y)))
+        box.deiconify()
+        state['delay']=widget.after(4000,hide)
     def start(event):
-        hide()
+        dismiss_tip(widget)
+        owner._dismiss_tip = hide
         state['delay']=widget.after(450,show_hint)
     widget.bind('<Enter>',start,add='+')
-    for event in ('<Leave>','<ButtonPress>','<Destroy>','<Unmap>','<FocusOut>'):widget.bind(event,hide,add='+')
+    for event in ('<Leave>','<ButtonPress>','<Destroy>','<Unmap>','<FocusOut>','<KeyPress>','<MouseWheel>'):widget.bind(event,hide,add='+')
 
 
 
@@ -2748,7 +2765,8 @@ def guide_hover(widget,getkey,language,entries=None):
         if not widget.winfo_exists() or key not in catalog:return
         name,group,desc,default=catalog[key]
         desc=guide_description(desc,language)
-        box=state['tip']=editor_window(widget,bg='#343e4b')
+        box=state['tip']=tk.Toplevel(widget,bg='#343e4b')
+        box.withdraw()
         box.overrideredirect(True)
         tk.Label(box,text=name+'    /    '+group,bg='#242933',fg='#92e2d0',anchor='w',padx=12,pady=6).pack(fill='x',padx=1,pady=(1,0))
         tk.Label(box,text=desc+('\n'+local_text('Default',language)+'   '+default if default else ''),
@@ -2758,6 +2776,10 @@ def guide_hover(widget,getkey,language,entries=None):
         box.geometry('+%d+%d'%(max(0,min(x+16,widget.winfo_screenwidth()-box.winfo_reqwidth()-8)),
             y+19 if y+box.winfo_reqheight()+40<widget.winfo_screenheight() else max(0,y-box.winfo_reqheight()-10)))
         box.deiconify()
+        def expire():
+            close()
+            state['key']=key
+        state['job']=widget.after(7000,expire)
     def move(e):
         i=widget.identify_row(e.y) if hasattr(widget,'identify_row') else widget.nearest(e.y)
         if i=='' or (isinstance(i,int) and not widget.size()):close();return
@@ -2766,7 +2788,7 @@ def guide_hover(widget,getkey,language,entries=None):
         close()
         state.update(key=key,job=widget.after(460,show,key))
     widget.bind('<Motion>',move,add='+')
-    for ev in ('<Leave>','<ButtonPress>','<MouseWheel>','<KeyPress>','<Destroy>'):widget.bind(ev,close,add='+')
+    for ev in ('<Leave>','<ButtonPress>','<MouseWheel>','<KeyPress>','<Destroy>','<Unmap>','<FocusOut>'):widget.bind(ev,close,add='+')
     return close
 
 SCOPED_KEYS={True: ('sensitivity', 'cl_mouseaccel', 'cl_mouseacceloffset', 'cl_mouseaccelpower', 'cl_mousesenscap', 'cl_mouseaccelstyle', 'm_cpi', 'm_yaw', 'm_pitch', 'm_filter', 'm_forward', 'm_side', 'cg_fov', 'cg_zoomfov', 'cg_zoomanim', 'cg_zoomanimscale', 'cg_zoomscopesize', 'cg_zoomsensitivity', 'cg_zoomtoggle', 'cg_drawgun', 'cg_gunx', 'cg_guny', 'cg_gunz', 'cg_truelightning', 'cg_autoswitch', 'cg_viewsize', 'cg_drawcrosshair', 'cg_drawcrosshairnames', 'cg_bobup', 'cg_bobpitch', 'cg_bobroll', 'cg_runpitch', 'cg_runroll', 'cg_bobgun', 'cg_lightningstyle', 'cg_drawammowarning', 'cg_drawrewards', 'cg_drawattacker', 'cg_drawspeed', 'cg_speedometer', 'cg_hitbeep', 'cg_killbeep', 'cg_railtrailtime', 'cg_brasstime', 'cg_simpleitems', 'cg_damageplumsize', 'cg_drawplayerawards', 'cg_draw3dicons', 'cg_drawfps', 'cg_lagometer', 'cg_drawtimer', 'cg_drawteamoverlay', 'cg_drawfriend', 'cg_weaponbarstyle'), False: ('sensitivity', 'cl_mouseaccel', 'cl_mouseacceloffset', 'cl_mouseaccelpower', 'cl_mousesenscap', 'm_cpi', 'm_yaw', 'm_pitch', 'm_filter', 'm_forward', 'm_side', 'cg_fov', 'cg_zoomfov', 'cg_zoomsensitivity', 'cg_zoomtoggle', 'cg_zoomscaling', 'cg_zoomanimationtime', 'cg_drawgun', 'cg_gunx', 'cg_guny', 'cg_gunz', 'cg_truelightning', 'cg_autoswitch', 'cg_bob', 'cg_viewsize', 'cg_gunskin', 'cg_drawcrosshair', 'cg_lightningstyle', 'cg_drawammowarning', 'cg_drawrewards', 'cg_drawattacker', 'cg_speedometer', 'cg_drawitempickups', 'cg_hitbeep', 'cg_killbeep', 'cg_railtrailtime', 'cg_brasstime', 'cg_simpleitems', 'cg_draw3dicons', 'cg_drawfps', 'cg_lagometer', 'cg_drawteamoverlay', 'cg_kickscale')}
@@ -4004,7 +4026,9 @@ def graphics_editor(parent,game,cfg,ova,preset,renderer,language):
     win=editor_window(parent,bg='#191b21')
     title=tr('My graphics profiles')
     win.title(title)
-    win.transient(parent)
+    # A standalone editor has a withdrawn Tk owner. A transient of that
+    # owner stays withdrawn, leaving an invisible grab on Windows.
+    if parent.winfo_viewable():win.transient(parent)
     body=tk.Frame(win,bg='#191b21')
     body.pack(padx=20,pady=18)
     status=tk.StringVar(value=preset+'   /   '+renderer)

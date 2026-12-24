@@ -121,8 +121,8 @@ def check_audio_inputs(root):
 
 def archive_name(platform, role):
     suffix = ".zip" if platform == "Windows" else ".tar.gz"
-    # Legacy clients require -Update on the currently authorized release.
-    tail = "-" + role
+    # Update is a manifest role only. Both installation paths use one client.
+    tail = "" if role == "Update" else "-" + role
     return f"{PROJECT}-v{VERSION}-{platform}-x64{tail}{suffix}"
 
 
@@ -143,6 +143,9 @@ def check_game_modules(files):
             data = archive.read(path)
             require(data and hashlib.sha256(data).hexdigest() == info.get("qvmSha256", {}).get(module),
                     "Game module digest mismatch for " + module)
+            versions = re.findall(rb"OpenVampArena ([0-9]+(?:\.[0-9]+){2,3})\x00", data)
+            require(versions and set(versions) == {VERSION.encode("ascii")},
+                    "Wrong embedded game version for " + module)
             if module == "ui":
                 require(data == files[startup][0], "Startup UI differs from game UI")
 

@@ -7,3 +7,9 @@ Preserve input timing, frame pacing, prediction, compatibility, renderer selecti
 Keep private infrastructure strictly separate. Never commit private endpoints, host configuration, operator names, credentials, remote access details, internal paths, logs, personal data or local deployment procedures. Review the entire proposed history, generated files, binaries and nested archives before release. Investigate and rotate any exposed credentials privately. Obtain owner approval before altering history.
 
 Build jobs may prepare unsigned artifacts only. Test with disposable keys and isolated metadata. The owner alone authorizes official signatures, releases and production delivery. Never move a released tag or overwrite a published artifact.
+
+## Client archive names
+
+Ship one full client archive per platform named PROJECT-vVERSION-PLATFORM-x64.zip (Windows) or PROJECT-vVERSION-PLATFORM-x64.tar.gz (Linux). Never append -Update, even with a shorter display label. Keep the internal Update role and legacy filename recognition. Run test_release.py and test_update_client.py before signing.
+
+Before delivery, test the first start, key input, tooltip expiry and modal windows in isolated profiles. Block input only during actual work. Match the UI, startup UI, cgame and qagame display versions to the signed client version. Preserve protocol and ruleset identifiers. Vulkan Cinema uses 4x MSAA with resolved depth. Check ambient occlusion, reflections, depth of field and the sun at several angles. Require final owner approval after QA before public delivery.

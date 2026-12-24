@@ -637,3 +637,11 @@ SDL shows a blocking progress card while the updater, preparation, copy, import,
 ## 1.0.4 release scope
 
 The existing renderer, material preparation, fragment simulation and sound mixer remain in place. A new material pipeline, GPU particle simulation and spatial audio redesign are deferred. A general layout language and independent server modules are also deferred. Map policies are read on full map load. Preserve ranking, archive and replay data across upgrades.
+
+## Client archive names
+
+Ship one full client archive per platform named PROJECT-vVERSION-PLATFORM-x64.zip (Windows) or PROJECT-vVERSION-PLATFORM-x64.tar.gz (Linux). Never append -Update, even with a shorter display label. Keep the internal Update role and legacy filename recognition. Run test_release.py and test_update_client.py before signing.
+
+The launcher keeps modal editors separate from progress indication. Hints expire after four seconds. Startup waits up to six seconds for a visible, focused window and ignores activation input before the first frame except Escape. Match the UI, startup UI, cgame and qagame display versions to the signed client version. Preserve protocol and ruleset identifiers.
+
+The graphics profile table supplies Vulkan Cinema with 4x MSAA with resolved depth. Sky shafts use four stable sampling phases across each pixel quad. Locally generated rocket tube normals are shared across the lower UV split after beveling. The v12 cache key only invalidates the affected weapon.

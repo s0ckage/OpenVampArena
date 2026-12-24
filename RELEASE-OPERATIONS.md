@@ -334,11 +334,10 @@ Compare the shipped UI byte for byte with vm/ui.qvm in ova11.pk3, including the 
 
 ## 1.0.1 transition
 
-Publish the client with the existing -Update suffix and a short GitHub display
-label. The 1.0.0 launcher requires this suffix. Keep -Update in each future client filename and omit it only in the GitHub display label. Older launchers reject a previous release once the signed policy advances. Check detection of both names and rejection of Dedicated
-archives before signing. Test Graphics Apply and Reset on Vulkan, GL2 and GL1
+Ship one full client archive per platform named PROJECT-vVERSION-PLATFORM-x64.zip (Windows) or PROJECT-vVERSION-PLATFORM-x64.tar.gz (Linux). Never append -Update, even with a shorter display label. Keep the internal Update role and legacy filename recognition. Run test_release.py and test_update_client.py before signing. Verify the installed previous client can select the short filename and reject Dedicated packages. Old launchers that require a suffix need a fresh extraction into a new folder.
+Test Graphics Apply and Reset on Vulkan, GL2 and GL1
 with separate homes. Check the first restart after loading a map. Compare all
-five launcher columns with the native renderer tables and verify Pure joins
+six launcher columns with the native renderer tables and verify Pure joins
 with both providers after deploying the matched UI.
 
 ## Vulkan sky regression checks
@@ -482,3 +481,5 @@ Exercise simultaneous update and asset work, portable import, server discovery, 
 ## 1.0.4 release scope
 
 Compare the startup UI with vm/ui.qvm in all four installations, including Dedicated. Verify the eleven module files, sixteen layouts and install manifests. Exercise Pure at 100 Hz, a completed match, replay transfer and Race persistence using isolated profiles. Check the Cinema focus distance of 780 and both rocket flame controls.
+
+Check all six named presets and Custom with a fresh profile. Compare the same Campgrounds bridge camera across several headings with individual Cinema effects disabled in turn. Inspect the rocket tube from both sides. Exercise the editor windows, tooltip expiry, profile round trip, console and first-run intro. Verify Windows and Linux upgrades from the previous public clients and confirm the short names in the actual asset list.

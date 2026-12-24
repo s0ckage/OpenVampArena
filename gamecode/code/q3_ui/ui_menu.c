@@ -148,7 +148,7 @@ static void OVA_MainMenu_Draw(void){
     }
     /* A launcher or another application may retain focus. Never leave
      * the first black frame covering the menu indefinitely. */
-    if(!ovaIntroDone && introClock==0 && uis.realtime-ovaIntroStart>=1500 &&
+    if(!ovaIntroDone && introClock==0 && uis.realtime-ovaIntroStart>=6000 &&
        !OVA_StartupIntroFocused()) {
         ovaIntroDone=qtrue;
         trap_Cvar_Set("ova_titleIntroDone","1");
@@ -260,7 +260,7 @@ static sfxHandle_t OVA_MainMenu_Key(int key){
     int next;
     if (trap_Cvar_VariableValue("cl_ovaFirstRunWindow")) return menu_null_sound;
     if(!ovaIntroDone){
-        if(key==K_ESCAPE || key==K_ENTER || key==K_KP_ENTER || key==K_MOUSE1){
+        if(key==K_ESCAPE || (introClock>0 && (key==K_ENTER || key==K_KP_ENTER || key==K_MOUSE1))){
             ovaIntroDone=qtrue;
             OVA_StartMenuMusicOnce();
             trap_Cvar_Set("ova_titleIntroDone","1");

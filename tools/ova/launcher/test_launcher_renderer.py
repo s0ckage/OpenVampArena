@@ -72,16 +72,18 @@ int main(void) {
         loop = source.split("while(wake||SDL_PollEvent(&ev))",1)[1]
         self.assertLess(loop.index("if(ev.type==SDL_QUIT)"), loop.index("discardInput"))
         self.assertLess(loop.index("discardInput"), loop.index("SDL_KEYDOWN"))
+        self.assertNotIn("Opening editor...",source)
+        self.assertIn("now-since>=4350",source)
         self.assertIn("discardInput=wasBusy || activity!=NULL", source)
         self.assertEqual(source.count("drawActivity(activity,progress,now)"),2)
         test = "#include <assert.h>\n#include <string.h>\n" + function + r"""
 int main(void) {
     for(int n=0;n<32;n++) {
-        const char *state=launcherActivity(n&1,n&2,0,n&4,n&8,"asset",n&16);
-        assert((state!=NULL)==(n!=0));
+        const char *state=launcherActivity(n&2,0,n&4,n&8,"asset",n&16);
+        assert((state!=NULL)==((n&30)!=0));
         if ((n&15)==8) assert(!strcmp(state,"asset"));
     }
-    assert(!strcmp(launcherActivity(0,1,1,0,0,"",0),"Importing config..."));
+    assert(!strcmp(launcherActivity(1,1,0,0,"",0),"Importing config..."));
     return 0;
 }
 """

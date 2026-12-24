@@ -1433,7 +1433,7 @@ static void launcherHelp(int tab,int portable,setupStep_t setup,int qlReady,Uint
     if(inside(languageBox,pointerX,pointerY))i=CONTROL_COUNT;
     if(inside(menuToggle,pointerX,pointerY))i=CONTROL_COUNT+1;
     if(i!=last){last=i;since=now;return;}
-    if(i<0 || now-since<350)return;
+    if(i<0 || now-since<350 || now-since>=4350)return;
     const char *line=i==CONTROL_COUNT?"Choose a language or follow the system. Your choice is saved. Shortcut F9.":
         i==CONTROL_COUNT+1?"Set update checks, startup and what happens when you close the launcher.":tip[i];
     if(i==SELECT_QL && !qlReady)line="Detect Quake Live or choose a folder to prepare these assets.";
@@ -1779,9 +1779,8 @@ static int checkClientUpdates(const char *base,int startup,int portable) {
 }
 /* One gate for both SDL input and the visible wait state. Keep processing
  * window and updater exit events, including during initial setup. */
-static const char *launcherActivity(int editor,int copying,int importing,int checking,
+static const char *launcherActivity(int copying,int importing,int checking,
                                     int preparing,const char *phase,int fetching) {
-    if(editor)return "Opening editor...";
     if(copying)return importing?"Importing config...":"Copying and verifying the old portable profile...";
     if(checking)return "Checking GitHub releases...";
     if(preparing)return phase;
@@ -2138,7 +2137,7 @@ int main(int argc,char **argv) {
         const int checking=updateActive()&&!checkCancelled;
         const int preparing=qlWorker.process || (state.prepareQL&&install[0]&&
                             (qlAssets==ASSETS_CHECK||qlAssets==ASSETS_BUILD));
-        const char *activity=launcherActivity(0,profileCopy.process!=0,importingConfig,checking,
+        const char *activity=launcherActivity(profileCopy.process!=0,importingConfig,checking,
                     preparing,assetPhase(QL,oaReady,qlAssets,&qlWorker),!masterComplete);
         // Drain the final batch while still locked. It was queued against
         // the previous frame, before the user saw any enabled controls.
@@ -2243,6 +2242,7 @@ int main(int argc,char **argv) {
                     continue;
                 }
             }
+            if(ev.type==SDL_KEYDOWN || ev.type==SDL_MOUSEBUTTONDOWN)pointerX=pointerY=-1;
             if(ev.type==SDL_MOUSEMOTION) {
                 pointerX=ev.motion.x;pointerY=ev.motion.y;
             } else if(ev.type==SDL_WINDOWEVENT &&
@@ -2251,6 +2251,7 @@ int main(int argc,char **argv) {
             } else if(ev.type==SDL_MOUSEWHEEL && rosterResult>0) {
                 const int last=SDL_max(0,roster.count-rosterVisibleRows(pointerY));
                 rosterScroll=SDL_min(SDL_max(0,rosterScroll-ev.wheel.y),last);
+                rosterSince=now-350;
             }
             if(setupPopup) {
                 if(setup==SETUP_IMPORTING)continue;
@@ -2631,7 +2632,7 @@ int main(int argc,char **argv) {
         const int loadingAssets=qlWorker.process || (state.prepareQL&&install[0]&&
                                 (qlAssets==ASSETS_CHECK||qlAssets==ASSETS_BUILD));
         const int updating=checking || (updateProcess && !checkCancelled);
-        activity=launcherActivity(editRequest>=0,profileCopy.process!=0,importingConfig,updating,
+        activity=launcherActivity(profileCopy.process!=0,importingConfig,updating,
                  loadingAssets,assetPhase(QL,oaReady,qlAssets,&qlWorker),master&&!masterComplete);
         const int progress=loadingAssets&&!updating&&!profileCopy.process&&qlWorker.total>0?
             SDL_min(99,100*qlWorker.done/qlWorker.total):0;
@@ -2891,7 +2892,7 @@ int main(int argc,char **argv) {
         if(!activity && editRequest<0 && !langOpen && !menuOpen && !running && !setupPopup && SDL_GetMouseFocus()==window)
             launcherHelp(tab,portable,setup,qlReady,now);
         else launcherHelp(-1,portable,setup,qlReady,now);
-        if(editRequest<0 && !langOpen && !menuOpen && hover>=0 && now-rosterSince>=350)
+        if(editRequest<0 && !langOpen && !menuOpen && hover>=0 && now-rosterSince>=350 && now-rosterSince<8350)
             drawRoster(&servers[hover],&roster,rosterResult,rosterScroll,pointerX,pointerY);
         if(setup==SETUP_DONE)launcherMenu(menuOpen,menuRow,&state,loginMode);
         languageMenu(langOpen,langRow,state.language);

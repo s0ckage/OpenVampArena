@@ -8,6 +8,13 @@ from desktop_editor import Assets, Config, sources
 
 
 class DesktopProfileTests(unittest.TestCase):
+    def test_standalone_graphics_and_tip_timeout(self):
+        import inspect, desktop_editor
+        self.assertIn("if parent.winfo_viewable():win.transient(parent)",
+                      inspect.getsource(desktop_editor.graphics_editor))
+        self.assertIn("widget.after(4000,hide)",inspect.getsource(desktop_editor.tip))
+        self.assertIn("widget.after(7000,expire)",inspect.getsource(desktop_editor.guide_hover))
+
     def test_editor_preserves_bom_and_routes_grouped_edits(self):
         from tempfile import TemporaryDirectory
         from desktop_editor import Config

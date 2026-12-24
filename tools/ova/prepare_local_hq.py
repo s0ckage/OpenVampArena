@@ -744,6 +744,28 @@ def tube_region(weapon, p):
     return weapon == "plasma" and 300 <= x <= 1130 and y >= 115 and -70 <= z <= 325
 
 
+def rocket_lower_tube(raw):
+    """Share the radial field across the lower longitudinal split after bevels.
+
+    Recompute only the exterior on both sides, without touching the recess,
+    fins, caps, UVs, tag frames or the mesh used to select curved edges.
+    """
+    model = load_model(raw)
+    data = bytearray(raw)
+    offset = model.header[10]
+    for h, buf, _ in model.surfaces:
+        for i, (x, y, z, code) in enumerate(VERTEX.iter_unpack(buf[h[10]:h[11]])):
+            dy = y + 16 + .0055*x
+            if (530 <= x <= 1765 and -55 <= z <= 115 and abs(dy) >= 110
+                    and abs(math.hypot(dy, z-89)-182) < 20):
+                face = normal(code)
+                if abs(face[0]) < .45 and face[1]*dy > 64:
+                    n = unit((.0055*dy, dy, z-89))
+                    VERTEX.pack_into(data, offset+h[10]+i*VERTEX.size, x, y, z, encode_normal(n))
+        offset += len(buf)
+    return bytes(data)
+
+
 def rocket_fin_normal(p, face):
     """Shared normals along the stock rocket fin ridge, across both UV charts."""
     x, y, z = p
@@ -1197,6 +1219,8 @@ def weapon_family(name, raw, model, binding, baseline_triangles, *, authored=Fal
         raw = HEADER.pack(*h) + frames + model.tags + b''.join(parts)
         if weapon == "plasma":
             raw = plasma_window(raw)
+        elif weapon == "rocketl":
+            raw = rocket_lower_tube(raw)
     triangles = sum(len(faces) for _, _, faces in load_model(raw).surfaces)
     return [(name, raw, binding)], {"authored": authored, "arc_candidates": count,
             "triangles": [baseline_triangles, triangles], "frames": model.header[4]}
@@ -1265,7 +1289,7 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
                           "authored_sha256": sha256(override[0]).hexdigest() if override else None}
 
                 if stock == "models/weapons2/rocketl/rocketl.md3" and override is None:
-                    inputs["topology"] = "weapon-rims-v11"
+                    inputs["topology"] = "weapon-rims-v12"
 
                 guard_animation = stock == "models/players/keel/lower.md3"
                 if guard_animation:
@@ -1283,9 +1307,11 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
             require(source_identity(source_path) == identity, "Local source changed during export")
 
         def previous_inputs(inputs):
-            if inputs["topology"] == "weapon-rims-v11":
+            if inputs["topology"] == "weapon-rims-v12":
                 return
-            # Only the generated rocket vent UVs changed in this revision.
+            # Only the rocket tube normals changed. Reuse other verified entries.
+            yield {**inputs, "generator": {**inputs["generator"], Path(__file__).name:
+                "eb10c9d05f71f820883a799295c53376031ffcfa49f2760c6fe1c6b2516104be"}}
             yield {**inputs, "generator": {**inputs["generator"], Path(__file__).name:
                 "a76af83baef2f50d4e4c260373b0fe2a078e7a9a2a94492bf37173c95a2323e4"}}
             if inputs["topology"] == "weapon-rims-v10":
