@@ -650,3 +650,5 @@ The graphics profile table supplies Vulkan Cinema with 4x MSAA with resolved dep
 Check Vulkan Cinema with r_lodbias -3 and SSR 94 on Campgrounds and Overkill and Slimefac. Check both sides and the first-person view of the stock rocket. Keep the vent backing local, preserving animation and material groups. Verify saved server searches on restart and preserve personal profiles. Keep the modern fireball anchored to solid contact independently of billboard clearance. Clip visible lightning to the world without changing hits. Reflect only visible weapon sources within the spare light budget.
 
 Check reflected bolts against the direct beam from both player perspectives. Reduce energy with reflected footprint, using area falloff for point sources. Keep opaque grenade SSR separate.
+
+Keep the neutral title key and cool rim separate from preview lights. Check the running, turning and taunt frames on Keel in Cinema and Normal. After importing QL controls, verify mouse settings and binds survive an explicit graphics choice.

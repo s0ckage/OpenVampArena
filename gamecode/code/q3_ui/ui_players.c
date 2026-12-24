@@ -1194,15 +1194,25 @@ void UI_DrawPlayer( float x, float y, float w, float h, playerInfo_t *pi, int ti
 	//
 	// add an accent light
 	//
-	origin[0] -= 100;	// + = behind, - = in front
-	origin[1] += 100;	// + = left, - = right
-	origin[2] += 100;	// + = above, - = below
-	trap_R_AddLightToScene( origin, 500, 1.0, 1.0, 1.0 );
+    if (pi==introActor) {
+        /* Keep the key neutral as the runner turns. The old front-facing
+         * red fill also tinted the skin and the entire gun. */
+        VectorCopy(legs.origin, origin);
+        origin[0]-=80; origin[1]+=48; origin[2]+=64;
+        trap_R_AddLightToScene(origin, 322, 1.0f, .95f, .88f);
+        origin[0]+=128; origin[1]-=106; origin[2]-=20;
+        trap_R_AddLightToScene(origin, 244, .55f, .74f, 1.0f);
+    } else {
+        origin[0] -= 100;	// + = behind, - = in front
+        origin[1] += 100;	// + = left, - = right
+        origin[2] += 100;	// + = above, - = below
+        trap_R_AddLightToScene( origin, 500, 1.0, 1.0, 1.0 );
 
-	origin[0] -= 100;
-	origin[1] -= 100;
-	origin[2] -= 100;
-	trap_R_AddLightToScene( origin, 500, 1.0, 0.0, 0.0 );
+        origin[0] -= 100;
+        origin[1] -= 100;
+        origin[2] -= 100;
+        trap_R_AddLightToScene( origin, 500, 1.0, 0.0, 0.0 );
+    }
 
     if(pi->ovaPreviewFramed && !UI_OVAMvpRecordPreview(pi)) {
         VectorAdd(legs.origin,pi->ovaPreviewMin,previewMin);

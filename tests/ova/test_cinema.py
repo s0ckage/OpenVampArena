@@ -14,6 +14,15 @@ from prepare_local_hq import lathe_normal, rocket_fin_normal
 
 
 class Cinema(unittest.TestCase):
+    def test_title_light_is_local(self):
+        source = (ROOT/"gamecode/code/q3_ui/ui_players.c").read_text()
+        light = source.split("// add an accent light",1)[1].split("if(pi->ovaPreviewFramed",1)[0]
+        runner,preview = light.split("} else {")
+        self.assertIn("if (pi==introActor)",runner)
+        self.assertEqual(runner.count("trap_R_AddLightToScene"),2)
+        self.assertNotIn("500, 1.0, 0.0, 0.0",runner)
+        self.assertIn("500, 1.0, 0.0, 0.0",preview)
+
     def test_stock_vent_backing(self):
         from unittest.mock import patch
         from types import SimpleNamespace
