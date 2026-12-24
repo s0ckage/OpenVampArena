@@ -6,15 +6,51 @@ typedef struct {
 } weaponPush_t;
 static weaponPush_t weaponDraws[32];
 static unsigned weaponCount;
+/* Additive surfaces have no opaque depth intersection. Describe up to
+   four visible emitters in unused lamp pairs for the existing SSR pass. */
+typedef struct { vec4_t a,b; } weaponReflection_t;
+static weaponReflection_t weaponReflections[4];
+static unsigned weaponReflectionCount;
 
 void vk_begin_weapon_effects(void) {
     weaponCount=0;
+    weaponReflectionCount=0;
 }
 
 static void VK_WeaponViewPoint(const viewParms_t *v, const vec3_t p, vec3_t dst) {
     vec3_t d;
     VectorSubtract(p,v->or.origin,d);
     VectorSet(dst,-DotProduct(d,v->or.axis[1]),DotProduct(d,v->or.axis[2]),DotProduct(d,v->or.axis[0]));
+}
+
+static void VK_WeaponReflection(const weaponPush_t *d,int kind) {
+    weaponReflection_t *r;
+    float tint[3],radius;
+    int k;
+    if (!r_vkScreenSpaceReflections->integer || !r_screenSpaceReflectionStrength->integer ||
+        weaponReflectionCount>=ARRAY_LEN(weaponReflections) || d->tint[3]<=0.f ||
+        (d->startRadius[2]<=0.f && d->endType[2]<=0.f)) return;
+    radius=kind==7?9.f:kind==8?d->startRadius[3]:.42f*d->startRadius[3];
+    if (radius<=0.f) return;
+    if (kind==7) VectorSet(tint,1.f,.37f,.09f);
+    else VectorCopy(d->tint,tint);
+    for (k=0;k<3;++k) tint[k]=(float)(int)(255.f*Com_Clamp(0.f,1.f,tint[k]*d->tint[3])+.5f);
+    if (tint[0]+tint[1]+tint[2]<=0.f) return;
+    r=&weaponReflections[weaponReflectionCount++];
+    VectorCopy(d->startRadius,r->a);
+    if (kind==8) VectorCopy(r->a,r->b);
+    else VectorCopy(d->endType,r->b);
+    r->a[3]=tint[0]+256.f*tint[1]+65536.f*tint[2];
+    r->b[3]=-Com_Clamp(.5f,24.f,radius);
+}
+
+static void VK_PackWeaponReflections(vec4_t *lamps) {
+    unsigned i;
+    for (i=0;i<weaponReflectionCount;++i) {
+        const int j=VK_SCENE_LAMPS-2-2*(int)i;
+        if (lamps[j][1]>0.f) break; /* never evict a map light */
+        Com_Memcpy(lamps+j,&weaponReflections[i],sizeof(weaponReflection_t));
+    }
 }
 
 qboolean vk_queue_weapon_effect(int kind) {
@@ -43,10 +79,10 @@ qboolean vk_queue_weapon_effect(int kind) {
         VectorSubtract(e->oldorigin,e->origin,tail);
         if (fabsf(DotProduct(tail,tail)-e->radius*e->radius)>.03f*e->radius*e->radius) return qfalse;
     }
-    if (backEnd.bloomMaskPass || backEnd.ssrReceiverPass) return qtrue;
+    if (backEnd.bloomMaskPass || backEnd.ssrReceiverPass) return kind!=8;
     if (weaponCount>=ARRAY_LEN(weaponDraws)) return qfalse;
     d=&weaponDraws[weaponCount];
-    VK_WeaponViewPoint(v,e->origin,d->startRadius);
+    VK_WeaponViewPoint(v,(kind==1 || kind==3)?e->oldorigin:e->origin,d->startRadius);
     VK_WeaponViewPoint(v,e->oldorigin,d->endType);
     d->startRadius[3]=e->radius;
     d->endType[3]=plume ? 4.f : bolt ? (kind==5?2.f:3.f) : (float)((kind-1)&1);
@@ -58,7 +94,13 @@ qboolean vk_queue_weapon_effect(int kind) {
     }
     d->tint[3]=plume ? e->shader.rgba[3]/255.f : bolt ? e->shader.rgba[3]/(kind==5?96.f:255.f) :
         (kind>2 ? e->shader.rgba[3]/127.f : 1.f);
+    if (kind==8) {
+        d->tint[3]=1.f; /* plasma opacity is premultiplied by cgame */
+        VK_WeaponReflection(d,kind);
+        return qfalse; /* preserve the original plasma sprite */
+    }
     if (d->tint[3]<=0) return qtrue;
+    if (bolt || plume) VK_WeaponReflection(d,kind);
     d->lensDepth[0]=v->projectionMatrix[0];
     d->lensDepth[1]=v->projectionMatrix[5];
     d->lensDepth[2]=v->projectionMatrix[10];
@@ -91,4 +133,5 @@ static void VK_DrawWeapons(VkCommandBuffer commands, const VkDescriptorSet *inpu
         qvkCmdDraw(commands,4,d->endType[3]>3.5f ? 8 : d->endType[3]>=2.f ? 51 : 20,0,0);
     }
     weaponCount=0;
+    weaponReflectionCount=0;
 }

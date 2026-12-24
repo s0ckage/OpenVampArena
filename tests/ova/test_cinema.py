@@ -14,6 +14,26 @@ from prepare_local_hq import lathe_normal, rocket_fin_normal
 
 
 class Cinema(unittest.TestCase):
+    def test_stock_vent_backing(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        import prepare_local_hq as gen
+        blob = gen.VERTEX.pack(1461,-24,321,0)
+        model = SimpleNamespace(header=[0]*11,surfaces=[([0]*11+[len(blob)],blob,[])])
+        with patch.object(gen,"load_model",return_value=model), \
+                patch.object(gen,"repack_surface",side_effect=StopIteration) as rep:
+            model.header[4] = 2
+            self.assertEqual(gen.rocket_vent_liner(blob),blob)
+            rep.assert_not_called()
+            model.header[4] = 1
+            self.assertRaises(StopIteration,gen.rocket_vent_liner,blob)
+            points = rep.call_args.args[2][1:]
+            self.assertEqual(len(points),22)
+            self.assertEqual(len(rep.call_args.args[4]),20)
+            self.assertEqual({p[0] for p in points},{1452,1676})
+            self.assertLess(points[0][1],-150)
+            self.assertGreater(points[-1][1],125)
+
     def test_tube_chart_join(self):
         from unittest.mock import patch
         from types import SimpleNamespace
@@ -174,7 +194,7 @@ class Cinema(unittest.TestCase):
             "r_dofFocusDistance": "540",
             "r_dofTransitionDistance": "760",
             "r_vkScreenSpaceReflections": "1",
-            "r_screenSpaceReflectionStrength": "78",
+            "r_screenSpaceReflectionStrength": "94",
             "r_ssaoStrength": "70",
             "r_sunRayStrength": "66",
             "r_flareStrength": "60",
@@ -297,13 +317,13 @@ class Cinema(unittest.TestCase):
         self.assertIn("float peak = max(scene.r, max(scene.g, scene.b));", output)
         knee = float(re.search(r"excess = max\(peak - (\.\d+)", output)[1])
         shoulder = float(re.search(r"excess / \(1\. \+ excess / (\.\d+)", output)[1])
-        self.assertAlmostEqual(knee + shoulder, 1.)
+        self.assertAlmostEqual(knee + shoulder, .95)  # Reserve headroom for highlights.
         last = -1.
         for i in range(2049):
             peak = i / 128.
             gain = (knee + max(0., peak-knee)/(1.+max(0., peak-knee)/shoulder))/max(knee, peak)
             r, g, b = [v * gain for v in (.12*peak, .86*peak, peak)]
-            self.assertTrue(last < b < 1.)
+            self.assertTrue(last < b < .95)
             if peak <= knee:
                 self.assertEqual(peak, b)
             self.assertAlmostEqual(r, .12*b)

@@ -49,7 +49,7 @@ void main() {
         // depth and limit contact light to surfaces touching the bolt.
         float d=type==6?sqrt(rr):abs(uv.y);
         float gap=z-eyeZ;
-        float visible=smoothstep(-.45*w,.2*w,gap);
+        float visible=smoothstep(-.04*w,.15*w,gap);
         float localLight=fx.clock.z*(1.-smoothstep(w,3.*w,abs(gap)));
         float edge=type==6?1.:1.-smoothstep(1.-particle.z,1.,abs(uv.x));
         float width=max(.085,min(.38,fwidth(d)*.65));
@@ -70,7 +70,7 @@ void main() {
         }
         vec3 tint=fx.tint.rgb;
         vec3 core=mix(tint,vec3(max(tint.r,max(tint.g,tint.b))),.68);
-        result=vec4((core*center*energy+tint*halo*(.092+.18*localLight))*visible*edge*particle.w*opacity,0.);
+        result=vec4((core*center*energy+tint*halo*(.092+.33*localLight))*visible*edge*particle.w*opacity,0.);
         return;
     }
     if(rr>=1. || z<32.) discard;

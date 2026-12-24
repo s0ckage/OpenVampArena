@@ -268,6 +268,45 @@ float reflectionSourceWeight(float peak, float chroma) {
 	return 1.0 - max(0.65 * hot, 0.68 * vivid);
 }
 
+// Intersect the reflected view ray with the visible luminous segment.
+// Require an on-screen, depth-tested source and an unobstructed return.
+vec3 weaponReflection(vec3 origin, vec3 ray, vec2 inner) {
+    vec3 light=vec3(0.);
+#ifndef OVA_HALF_DOF_GATHER
+    for(int i=0;i<4;++i) {
+        int k=SCENE_LAMPS-2-2*i;
+        uvec4 a=screenLights[k], b=screenLights[k+1];
+        if(a.w!=0u || b.w==0u) break;
+        vec3 p=uintBitsToFloat(a.xyz);
+        vec3 span=uintBitsToFloat(b.xyz)-p;
+        vec3 side=span-ray*dot(span,ray);
+        float t=clamp(dot(origin-p,side)/max(.0001,dot(side,side)),0.,1.);
+        vec3 emitter=p+t*span;
+        vec3 delta=emitter-origin;
+        float reach=dot(ray,delta);
+        if(reach<1. || reach>896. || emitter.z<max(16.,camera.projectionZ.z)) continue;
+        float radius=float(b.w>>24)*.125+min(6.,reach*.012);
+        float dist=length(delta-reach*ray)/radius;
+        if(dist>2.5) continue;
+        vec2 source=projectedUV(emitter);
+        if(any(lessThan(source,inner))||any(greaterThan(source,1.-inner))) continue;
+        float depth=viewDistance(source);
+        if(depth<32. || depth+.25<emitter.z) continue;
+        bool visible=true;
+        for(int n=1;n<=5;++n) {
+            vec3 q=origin+delta*(float(n)/6.);
+            if(viewDistance(projectedUV(q))+.5<q.z) {visible=false;break;}
+        }
+        if(visible) {
+            vec3 tint=unpackUnorm4x8(b.w).rgb;
+            float falloff=exp2(-2.8*dist*dist)+.17*exp2(-.85*dist*dist);
+            light+=tint*falloff*(1.-smoothstep(480.,896.,reach));
+        }
+    }
+#endif
+    return min(light,vec3(1.));
+}
+
 vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float continuity) {
 	float depth = start.z;
 	float receiverRange = length(start);
@@ -333,6 +372,12 @@ vec3 sceneReflection(vec3 base, vec3 start, vec3 normal, vec2 inner, float conti
 		return base;
 
 	vec3 ray = reflect(incident, normal);
+    float reflectance=amount*receiverWeight*continuity;
+#ifdef OVA_SSR_MATERIAL
+    if(roughnessCode>0u)
+        reflectance*=1.-smoothstep(.30,.96,float(roughnessCode-1u)/62.);
+#endif
+    base+=weaponReflection(start+geometricNormal*.75,ray,inner)*reflectance;
 	float reach = min(896.0, receiverRange + 192.0);
 	float previous = 4.0;
 	bool inFront = false;
@@ -934,14 +979,18 @@ void main() {
         // Below half a display level, even a fully open beam is invisible.
         float peak = .24*rays*weight;
         if (peak > .0019 && !isSkyDepth(centerDepth)) {
-            vec2 axis=vec2(.5+.32*sunDirection.x,-.58)-uv;
+            // Diffuse skylight follows world up. An off-screen sun must
+            // not pull a secondary shaft across a wall from the frame edge.
+            vec2 axis=vec2(0.,-1.);
+            if (abs(camera.reflectionView.y)>.25)
+                axis.x=camera.reflectionView.x*texel.x/(texel.y*abs(camera.reflectionView.y));
             // Integrate the visible aperture in two dimensions. Endpoints
             // cannot bracket a roof with several openings. Stratify along
             // the shaft and use a low-discrepancy transverse sequence.
             float span=min(.60,uv.y);
             float stepY=span/24.;
             float extinction=8.*stepY/max(.1,uv.y);
-            float spread=mix(.15,.32,smoothstep(80.,440.,distance));
+            float spread=mix(.08,.16,smoothstep(80.,440.,distance));
             float tailScale=max(.012,peak);
             float saturated=log(tailScale/.0015)/extinction;
             vec2 slope=axis/axis.y;
@@ -963,7 +1012,7 @@ void main() {
                 vec2 q=uv-slope*travel+vec2(side*radius,0.);
                 vec4 depths=textureGather(sceneDepth,clamp(q,.5*texel,1.-.5*texel));
                 vec4 visible=vec4(equal(depths,vec4(camera.projectionZ.x>0.?0.:1.)));
-                float coverage=dot(visible,vec4(.25))*smoothstep(0.,.012,min(q.x,1.-q.x));
+                float coverage=dot(visible,vec4(.25))*smoothstep(0.,.075,min(q.x,1.-q.x));
                 float rowWeight=smoothstep(0.,.075,y)*smoothstep(0.,.036,travel)
                            *exp(-3.2*travel)*(1.-smoothstep(.46,.60,y));
                 sky+=coverage*rowWeight;

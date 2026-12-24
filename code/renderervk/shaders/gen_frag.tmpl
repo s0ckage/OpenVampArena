@@ -277,8 +277,8 @@ vec3 shadeEntityPbr(vec3 albedo, vec3 material, float dielectricF0, float ambien
         float cut = steel * smoothstep(.53, .65, metallic);
         result += lightColor.rgb * occlusion * (.115 * cut * albedo
                 + .22 * steel * metalReturn(albedo,metallic,band));
-        irradiance = mix(irradiance, (.06 + .32 * band) * lightColor.rgb
-                        + .59 * band * lightVector.rgb, steel);
+        irradiance = mix(irradiance, (.07 + .48 * band) * lightColor.rgb
+                        + .78 * band * lightVector.rgb, steel);
         result *= mix(.84,1.,occlusion);
         result += irradiance * grazing * polish * occlusion;
         // A satin clear coat reflects the dominant light across painted

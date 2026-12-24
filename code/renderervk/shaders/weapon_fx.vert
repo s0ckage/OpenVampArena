@@ -54,7 +54,8 @@ void main() {
                 direction*=gl?vec3(.69,.69,.35):vec3(.49,.49,.63);
                 if(i==8) direction*=.12;
                 size*=mix(.34,.64,seed)*(1.-smoothstep(.17,gl?.57:.72,age));
-                buoyancy*=.73;
+                // Keep the hot base attached while the soot rises.
+                buoyancy*=gl?.73:(i==8?0.:.38);
             } else {
                 type=3;
                 direction.z=abs(direction.z)+.2;

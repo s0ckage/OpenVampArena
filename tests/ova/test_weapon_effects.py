@@ -12,6 +12,22 @@ EDITOR = runpy.run_path(str(LAUNCHER / "desktop_editor.py"))
 
 
 class WeaponEffects(unittest.TestCase):
+    def test_surface_contact_and_visibility(self):
+        vk = ROOT / "code/renderervk"
+        local = (ROOT / "gamecode/code/cgame/cg_localents.c").read_text()
+        self.assertIn("CG_FitBlast(&le->blast",local)
+        self.assertIn(".16f*re.radius-le->blast.clearance[0]",local)
+        self.assertIn("le->blast.normal[0],re.oldorigin",local)
+        self.assertIn("VK_PackWeaponReflections",(vk/"weapon_fx.inc").read_text())
+        self.assertIn("depth+.25<emitter.z",(vk/"shaders/scene_effects.frag").read_text())
+
+    def test_search_persistence(self):
+        source = (LAUNCHER / "launcher.c").read_text()
+        self.assertIn("finishString(s->serverSearch",source)
+        self.assertIn("escapeToml(safeSearch",source)
+        self.assertIn("Q_strncpyz(queryDraft,state.serverSearch",source)
+        self.assertIn("setup==SETUP_DONE && (searchEdited",source)
+
     def test_profile_defaults_and_independent_flame(self):
         table = EDITOR["GRAPHICS_TABLES"]
         self.assertEqual(table["VK"]["r_weaponEffects"], ["0", "1", "0", "0", "1", "1"])

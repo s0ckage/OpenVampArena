@@ -1858,6 +1858,21 @@ static void CG_LightningBolt( centity_t *cent, vec3_t origin ) {
 	// different than the muzzle origin
 	VectorCopy( origin, beam.origin );
 
+    /* The displayed muzzle sits below the shot ray. Stop its cosmetic
+       segment at a ledge instead of resuming it beyond the obstacle.
+       Leave the eye trace, prediction and damage completely independent. */
+    if (cg_modernWeaponEffects.integer && cent->currentState.number==cg.predictedPlayerState.clientNum &&
+        !cg.renderingThirdPerson) {
+        trace_t visual;
+        CG_Trace(&visual,beam.origin,vec3_origin,vec3_origin,beam.oldorigin,
+                 cent->currentState.number,CONTENTS_SOLID);
+        if (visual.startsolid || visual.allsolid) return;
+        if (visual.fraction < 1.f) {
+            trace=visual;
+            VectorCopy(visual.endpos,beam.oldorigin);
+        }
+    }
+
     {
         unsigned int style=(unsigned int)cg_lightningStyle.integer;
         const float raceScale=CG_RaceActorVisualScale(cent->currentState.clientNum);
@@ -1870,7 +1885,19 @@ static void CG_LightningBolt( centity_t *cent, vec3_t origin ) {
             beam.customShader=cgs.media.opacityLightning[style<5?style:0];beam.shaderRGBA[3]=255;
         }
         if (opacity < 1) beam.shaderRGBA[3] *= opacity;
-        if(beam.shaderRGBA[0] || beam.shaderRGBA[1] || beam.shaderRGBA[2])trap_R_AddRefEntityToScene(&beam);
+        if(beam.shaderRGBA[0] || beam.shaderRGBA[1] || beam.shaderRGBA[2]) {
+            trap_R_AddRefEntityToScene(&beam);
+            if (cg_modernWeaponEffects.integer && cg_weaponLight.integer>0 &&
+                cent->currentState.number==cg.predictedPlayerState.clientNum &&
+                trace.fraction<1.f && !trace.startsolid && !trace.allsolid &&
+                !(trace.contents & CONTENTS_BODY) && !(trace.surfaceFlags & (SURF_NOIMPACT|SURF_SKY|SURF_NODRAW))) {
+                vec3_t light;
+                float gain=(cg_weaponLight.integer>100 ? 1.f : cg_weaponLight.integer*.01f)*opacity;
+                VectorMA(beam.oldorigin,5.f,trace.plane.normal,light);
+                trap_R_AddLightToScene(light,115.f*raceScale,
+                    gain*beam.shaderRGBA[0]/255.f,gain*beam.shaderRGBA[1]/255.f,gain*beam.shaderRGBA[2]/255.f);
+            }
+        }
     }
 
     VectorCopy(beam.oldorigin,trace.endpos); /* cosmetic contact follows its beam */

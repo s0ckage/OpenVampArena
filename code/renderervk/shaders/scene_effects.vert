@@ -87,12 +87,23 @@ void main() {
 	// depth precision. Compact visible lights so empty slots cost no pixel work.
 	for (int i = 0; i < SCENE_LAMPS; ++i)
 		screenLights[i] = uvec4(0);
+    // Each unused tail pair with a negative radius holds a segment.
+    // Keep .w zero on its first entry so the lamp loop stops there.
+    int limit=SCENE_LAMPS;
+    for(int j=0;j<4;++j) {
+        int n=SCENE_LAMPS-2-2*j;
+        vec4 a=projectedLights[n], b=projectedLights[n+1];
+        if(b.w>=0.) break;
+        screenLights[n]=uvec4(floatBitsToUint(a.xyz),0u);
+        screenLights[n+1]=uvec4(floatBitsToUint(b.xyz),uint(a.w)|(uint(-b.w*8.)<<24));
+        limit=n;
+    }
 	if ((camera.focusMotion & (1u << 31)) == 0u)
 		return;
     // Keep stable physical candidates through a camera turn. Occluded lamps
     // cannot evict a whole second row. Fade partial silhouettes only once.
     int count = 0;
-    for (int i = 0; i < 2 * SCENE_LAMPS; ++i) {
+    for (int i = 0; i < 2 * limit; ++i) {
         vec2 pair = (i & 1) == 0 ? projectedLights[i/2].xy : projectedLights[i/2].zw;
         if (pair.y <= 0.0) break;
         vec3 src = vec3(mod(pair.x,4096.0),floor(pair.x/4096.0),pair.y);
@@ -117,7 +128,7 @@ void main() {
         if (coverage > .003) {
             uint radiance = packUnorm4x8(vec4(light/(1.3*seen),coverage));
             screenLights[count++] = uvec4(floatBitsToUint(src), radiance);
-            if (count == SCENE_LAMPS) break;
+            if (count == limit) break;
         }
     }
 }

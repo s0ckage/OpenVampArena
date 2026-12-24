@@ -1127,6 +1127,13 @@ static void CG_AddSpriteExplosion( localEntity_t *le ) {
 	re.radius = (42 * ( 1.0 - c ) + 30) * (le->radius > 0.0f ? le->radius : 1.0f);
     if(le->leFlags&LEF_OVA_OPACITY_EXPLOSION)re.radius*=cg_effectScale[OVA_OPACITY_EXPLOSION];
     CG_FitBlast(&le->blast, cg.refdef.viewaxis[0], &re);
+    /* Keep the legacy billboard clear of geometry, but give the modern
+       depth-clipped fireball a contact anchor independent of view angle. */
+    if (cg_modernWeaponEffects.integer && le->blast.count &&
+        (le->leFlags&LEF_OVA_OPACITY_EXPLOSION)) {
+        VectorMA(le->refEntity.origin,.16f*re.radius-le->blast.clearance[0],
+                 le->blast.normal[0],re.oldorigin);
+    }
 
 	trap_R_AddRefEntityToScene( &re );
 

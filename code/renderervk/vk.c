@@ -9740,6 +9740,8 @@ void vk_scene_effects( const void *drawCommand )
 		vk.geometry_buffer_size_new = log2pad( lampOffset + lampBytes, 1 );
 		return;
 	}
+    if ((applied & VK_POST_REFLECTIONS) && vk.sceneEffects.weaponPipeline)
+        VK_PackWeaponReflections(lamps);
 	Com_Memcpy( vk.cmd->vertex_buffer_ptr + lampOffset, lamps, lampBytes );
 	vk.cmd->vertex_buffer_offset = lampOffset + lampBytes;
 	effects.lens[0] = view->projectionMatrix[0];

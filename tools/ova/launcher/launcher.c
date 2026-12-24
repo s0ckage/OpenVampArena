@@ -333,6 +333,7 @@ typedef struct {
     int provider, renderer, prepareQL, quality, qualityChanged, rendererChanged;
     int disableChecks, minimizeClose, startSmall, language, setupPending;
     unsigned favorites;
+    char serverSearch[80];
     char favoriteAddress[OVA_MASTER_SERVER_COUNT][32];
     char qlPath[MAX_OSPATH], name[OVA_NAME_RAW_CAPACITY];
 } settings_t;
@@ -389,6 +390,7 @@ static int loadSettings(const char *path,settings_t *s) {
         }
         if(!strncmp(line,"provider = ",11))s->provider=!strncmp(value,"ql\"",3)?QL:OA;
         if(!strncmp(line,"renderer = ",11))s->renderer=readRenderer(value,s->renderer);
+        if(!strncmp(line,"server_search = ",16))finishString(s->serverSearch,sizeof(s->serverSearch),value);
         if(!strncmp(line,"ql_path = ",10))finishString(s->qlPath,sizeof(s->qlPath),value);
         unsigned slot;
         if(sscanf(line,"favorite_%2u =",&slot)==1&&slot<SDL_arraysize(s->favoriteAddress)) {
@@ -417,11 +419,13 @@ static int saveSettings(const char *path,const settings_t *s) {
     const unsigned long id=(unsigned long)getpid();
 #endif
     if(snprintf(temp,sizeof(temp),"%s.%lu.tmp",path,id)>=(int)sizeof(temp))return 0;
+    char safeSearch[sizeof(s->serverSearch)*2+1];
+    escapeToml(safeSearch,sizeof(safeSearch),s->serverSearch);
     escapeToml(safePath,sizeof(safePath),s->qlPath);
-    int length=snprintf(text,sizeof(text),"provider = \"%s\"\nrenderer = \"%s\"\nql_path = \"%s\"\nprepare_ql = %s\nfavorites = %u\nquality = %d\napply_quality = %s\napply_renderer = %s\ndisable_updates = %s\nminimize_close = %s\nstart_minimized = %s\nlanguage = \"%s\"\nsetup_pending = %s\n",
+    int length=snprintf(text,sizeof(text),"provider = \"%s\"\nrenderer = \"%s\"\nql_path = \"%s\"\nprepare_ql = %s\nfavorites = %u\nquality = %d\napply_quality = %s\napply_renderer = %s\ndisable_updates = %s\nminimize_close = %s\nstart_minimized = %s\nlanguage = \"%s\"\nsetup_pending = %s\nserver_search = \"%s\"\n",
         providerCvars[s->provider],rendererCvars[s->renderer],safePath,s->prepareQL?"true":"false",s->favorites,s->quality,s->qualityChanged?"true":"false",s->rendererChanged?"true":"false",
         s->disableChecks?"true":"false",s->minimizeClose?"true":"false",s->startSmall?"true":"false",
-        languageCodes[s->language],s->setupPending?"true":"false");
+        languageCodes[s->language],s->setupPending?"true":"false",safeSearch);
     if(length<0||(size_t)length>=sizeof(text))return 0;
     for(unsigned i=0;i<SDL_arraysize(s->favoriteAddress);++i) {
         if(!s->favoriteAddress[i][0])continue;
@@ -1946,6 +1950,8 @@ int main(int argc,char **argv) {
         return 1;
     }
     setupStep_t setup=loadSettings(config,&state)&&!state.setupPending?SETUP_DONE:SETUP_ASSETS;
+    int searchEdited=0;
+    Q_strncpyz(queryDraft,state.serverSearch,sizeof(queryDraft));
     state.setupPending=setup!=SETUP_DONE;
     uiLanguage=state.language?state.language:systemLanguage();
     char profileDirectory[MAX_OSPATH]="",qlDraft[MAX_OSPATH];
@@ -2111,6 +2117,10 @@ int main(int argc,char **argv) {
                 addresses[count]=server->address;
                 servers[count++]=server->status;
             }
+        }
+        if(strcmp(state.serverSearch,queryDraft)) {
+            Q_strncpyz(state.serverSearch,queryDraft,sizeof(state.serverSearch));
+            searchEdited=1;
         }
         if(strcmp(search,queryDraft)) {
             Q_strncpyz(search,queryDraft,sizeof(search));
@@ -2918,6 +2928,12 @@ int main(int argc,char **argv) {
     }
     OVA_RosterStop(rosterQuery);
     allowPlay();
+    /* Persist the last edit even when a quit event followed it in this poll.
+       Filtering stays in memory while typing. Never write during first setup. */
+    if(setup==SETUP_DONE && (searchEdited || strcmp(state.serverSearch,queryDraft))) {
+        Q_strncpyz(state.serverSearch,queryDraft,sizeof(state.serverSearch));
+        saveSettings(config,&state);
+    }
     if(running)closeChild(&child);
     OVA_QLWorkerCancel(&qlWorker);
     OVA_QLWorkerPoll(&qlWorker);

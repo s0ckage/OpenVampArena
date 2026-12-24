@@ -744,6 +744,43 @@ def tube_region(weapon, p):
     return weapon == "plasma" and 300 <= x <= 1130 and y >= 115 and -70 <= z <= 325
 
 
+def rocket_vent_liner(raw):
+    """Back both stock crown slots with a shallow continuous steel return."""
+    model = load_model(raw)
+    if model.header[4] != 1:
+        return raw
+    h, buf, faces = model.surfaces[0]
+    verts = list(VERTEX.iter_unpack(buf[h[10]:h[11]]))
+    if not any(1450 <= x <= 1470 and z >= 310 for x, y, z, n in verts):
+        return raw
+    uv = list(UV.iter_unpack(buf[h[9]:h[10]]))
+    tris = list(faces)
+    # Stay beneath the original silhouette. Extend under both lips so a
+    # grazing ray cannot see the world through the open bore of the model.
+    arc = ((-160,145),(-146,185),(-104,219),(-52,243),(-20,291),
+           (0,298),(20,291),(52,243),(104,219),(146,185),(160,145))
+    x0, x1 = 1452,1676
+    start = len(verts)
+    for i,(y,z) in enumerate(arc):
+        n = encode_normal(unit((0., y, z-89)))
+        for x in (x0,x1):
+            verts.append((x,round(y-16-.0055*x),z,n))
+            uv.append(((119.+(x-x0)*.19)/256.,(36.+abs(y)*.115)/256.))
+        if i:
+            a = start+2*i-2
+            tris.extend(((a,a+2,a+1),(a+1,a+2,a+3)))
+    if len(verts)>4095 or len(tris)>8191:
+        return raw
+    from prepare_hq_models import split_surface
+    pieces = split_surface(*repack_surface(h,buf,verts,uv,tris))
+    header = list(model.header)
+    header[6] += len(pieces)-1
+    require(header[6]<=32,"Rocket surface limit")
+    part = b"".join(pieces)
+    header[-1] += len(part)-len(buf)
+    return HEADER.pack(*header)+raw[HEADER.size:header[10]]+part+raw[header[10]+len(buf):]
+
+
 def rocket_lower_tube(raw):
     """Share the radial field across the lower longitudinal split after bevels.
 
@@ -1220,7 +1257,7 @@ def weapon_family(name, raw, model, binding, baseline_triangles, *, authored=Fal
         if weapon == "plasma":
             raw = plasma_window(raw)
         elif weapon == "rocketl":
-            raw = rocket_lower_tube(raw)
+            raw = rocket_vent_liner(rocket_lower_tube(raw))
     triangles = sum(len(faces) for _, _, faces in load_model(raw).surfaces)
     return [(name, raw, binding)], {"authored": authored, "arc_candidates": count,
             "triangles": [baseline_triangles, triangles], "frames": model.header[4]}
@@ -1289,7 +1326,7 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
                           "authored_sha256": sha256(override[0]).hexdigest() if override else None}
 
                 if stock == "models/weapons2/rocketl/rocketl.md3" and override is None:
-                    inputs["topology"] = "weapon-rims-v12"
+                    inputs["topology"] = "weapon-rims-v13"
 
                 guard_animation = stock == "models/players/keel/lower.md3"
                 if guard_animation:
@@ -1307,9 +1344,11 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
             require(source_identity(source_path) == identity, "Local source changed during export")
 
         def previous_inputs(inputs):
-            if inputs["topology"] == "weapon-rims-v12":
+            if inputs["topology"] == "weapon-rims-v13":
                 return
-            # Only the rocket tube normals changed. Reuse other verified entries.
+            # Only the stock rocket changed. Reuse other verified entries.
+            yield {**inputs, "generator": {**inputs["generator"], Path(__file__).name:
+                "313d895d32fddf3babaf3237d74367658a2ee79f5db182ff87f263ae061ff857"}}
             yield {**inputs, "generator": {**inputs["generator"], Path(__file__).name:
                 "eb10c9d05f71f820883a799295c53376031ffcfa49f2760c6fe1c6b2516104be"}}
             yield {**inputs, "generator": {**inputs["generator"], Path(__file__).name:

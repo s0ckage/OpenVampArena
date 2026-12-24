@@ -645,3 +645,6 @@ Ship one full client archive per platform named PROJECT-vVERSION-PLATFORM-x64.zi
 The launcher keeps modal editors separate from progress indication. Hints expire after four seconds. Startup allows a brief focus handoff, accepts a visible game window without stealing focus, bounds the hidden-window wait at six seconds and ignores activation input before the first frame except Escape. Match the UI, startup UI, cgame and qagame display versions to the signed client version. Preserve protocol and ruleset identifiers.
 
 The graphics profile table supplies Vulkan Cinema with 4x MSAA with resolved depth. Sky shafts use four stable sampling phases across each pixel quad. Locally generated rocket tube normals are shared across the lower UV split after beveling. The v12 cache key only invalidates the affected weapon.
+
+
+Check Vulkan Cinema with r_lodbias -3 and SSR 94 on Campgrounds and Overkill and Slimefac. Check both sides and the first-person view of the stock rocket. Keep the vent backing local, preserving animation and material groups. Verify saved server searches on restart and preserve personal profiles. Keep the modern fireball anchored to solid contact independently of billboard clearance. Clip visible lightning to the world without changing hits. Reflect only visible weapon sources within the spare light budget.

@@ -3253,6 +3253,7 @@ static shader_t *FinishShader( void ) {
         else if (!Q_stricmp(shader.name,"openvamparena/opacity/rocket")) shader.weaponParticle=3;
         else if (!Q_stricmp(shader.name,"openvamparena/opacity/grenade")) shader.weaponParticle=4;
         else if (!Q_stricmp(shader.name,"openvamparena/beamThin")) shader.weaponParticle=5;
+        else if (!Q_stricmp(shader.name,"openvamparena/plasmaCanonical")) shader.weaponParticle=8;
     }
 	hasLightmapStage = qfalse;
 	vertexLightmap = qfalse;

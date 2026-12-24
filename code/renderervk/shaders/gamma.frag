@@ -107,8 +107,8 @@ vec3 technicolorGrade(vec3 color, float strength) {
     curve = mix(curve, 1., smoothstep(.38, .96, y));
     // Mild adaptation to warm baked light, weighted away from emitters.
     float adapt = smoothstep(.01,.08,y) * (1. - smoothstep(.24,.68,y));
-    vec3 balance = vec3(1.) + vec3(-.051,.004,.105) * adapt;
-    return mix(color, filmChroma(color, y, .14) * balance * curve, strength);
+    vec3 balance = vec3(1.) + vec3(-.036,.003,.063) * adapt;
+    return mix(color, filmChroma(color, y, .36) * balance * curve, strength);
 }
 
 void main() {
@@ -142,8 +142,9 @@ void main() {
     if (film) {
         vec3 scene = max(base, vec3(0.)) * pow(obScale, 1. / max(gamma, .01));
         float peak = max(scene.r, max(scene.g, scene.b));
-        float excess = max(peak - .54, 0.);
-        scene *= (.54 + excess / (1. + excess / .46)) / max(.54, peak);
+        // Reserve a little more headroom for baked highlights in Cinema.
+        float excess = max(peak - .47, 0.);
+        scene *= (.47 + excess / (1. + excess / .48)) / max(.47, peak);
         out_color = vec4(pow(scene, vec3(gamma)), 1.);
     }
     else if ( gamma != 1.0 )
