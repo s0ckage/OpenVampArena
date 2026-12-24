@@ -1142,12 +1142,14 @@ static void CG_OVAMissileTrail( centity_t *ent, int mode, qboolean grenade ) {
 		VectorScale( drift, grenade ? -0.04f : -0.025f, drift );
 		drift[2] += grenade ? 14 : 7;
         if(cg_modernWeaponEffects.integer) {
+            localEntity_t *puff;
             float phase=(sample&65535)*.01725728f+ent->currentState.number;
             drift[0]+=7.f*sin(phase);
             drift[1]+=6.f*cos(phase);
             drift[2]+=4.f+3.f*sin(phase*2.f);
-            CG_SmokePuff(point,drift,(grenade?3.f:4.5f)*visualScale,.55f,.48f,.42f,grenade?.27f:.34f,
+            puff=CG_SmokePuff(point,drift,(grenade?3.f:4.5f)*visualScale,.55f,.48f,.42f,grenade?.27f:.34f,
                          grenade?530:610,sample,0,0,cgs.media.smokePuffShader);
+            if(puff) puff->refEntity.renderfx|=RF_OVA_TRAIL_SMOKE;
             continue;
         }
 		CG_SmokePuff( point, drift, (grenade ? 3.0f : 4.5f) * visualScale,

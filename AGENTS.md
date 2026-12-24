@@ -28,3 +28,5 @@ Check both rocket recesses against the adjacent barrel UVs. Apply Vulkan map chr
 Verify Campgrounds roof pitch changes in motion and both sides of the local rocket vent. Keep detached sky glare out of the diffuse fallback. Keep Classic and Modern FX independent from Off, Classic and Modern lighting. Preserve existing overrides. New profiles use normal gibs and flame and explosion size 100. Check opacity at zero, half and full, wet drops and simultaneous weapons in first person and spectator views.
 
 Keep cg_modernBlood, cg_gibStyle and cg_rocketHeat independently selectable. Preserve the thin lightning core, projectile opacity, existing trail settings, and a strictly classic OverQuake client.
+
+Keep modern projectile smoke in the existing batched depth-tested path. Exercise both visual modes and the disabled case before publishing.

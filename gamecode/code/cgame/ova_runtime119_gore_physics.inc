@@ -567,6 +567,19 @@ static qboolean OVA_GoreTick(localEntity_t *le) {
     if(le->ovaGoreState==GIB_STUCK_WALL || le->ovaGoreState==GIB_STUCK_CEILING) {
         vec3_t lever;
         float overhang,arm,omega;
+        // Cross one event-relative deadline. Long holds never emit a
+        // stream and a frame hitch cannot backfill a burst.
+        if(cg_modernBlood.integer && cg_blood.integer && OVA_GS(PARTICLES) &&
+           cg.time<le->ovaGoreReleaseTime && cg.time>le->ovaContactTime) {
+            int deadline=le->ovaContactTime+145+(int)((le->ovaGoreSeed>>9)&255u);
+            if(cg.time>=deadline && cg.time-cg.frametime<deadline) {
+                vec3_t bead,drift;
+                VectorMA(le->refEntity.origin,1.f,le->ovaGoreSupport,bead);
+                VectorScale(le->ovaGoreSupport,16.f,drift);
+                drift[2]-=56.f;
+                CG_ShedBlood(bead,drift);
+            }
+        }
         /* The fixed hold is an upper bound. Detach earlier if the contact
          * band has retreated far enough to overload the remaining edge. */
         if(animating && cg.time<le->ovaGoreReleaseTime) {

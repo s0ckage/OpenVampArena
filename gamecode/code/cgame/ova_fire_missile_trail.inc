@@ -148,6 +148,30 @@ static void CG_DrawFireMissileTrail(const ovaFireTrail_t *trail, float opacity) 
     if (!cgs.media.ovaFireTrailShader)
         cgs.media.ovaFireTrailShader = trap_R_RegisterShader("ova/weapon/fire_missile_trail");
     trap_R_AddPolysToScene(cgs.media.ovaFireTrailShader, 4, quads[0], count);
+    // A pair of small co-moving embers. Sample only the current path
+    // window so neither particle can interpolate across a bounce.
+    if(cg_modernWeaponEffects.integer && cgs.media.ovaImpactSparkShader && segments>=3) {
+        vec3_t driftAxis;
+        if(VectorNormalize(velocity)>0.f)PerpendicularVector(driftAxis,velocity);
+        else VectorSet(driftAxis,1,0,0);
+        for(i=0;i<2;i++) {
+            refEntity_t spark;
+            float age=((cg.time-path->trTime+127*i)%255)/255.f;
+            float gain=opacity*(4.f*age*(1.f-age))*Com_Clamp(0,1,(last-first)/140.f);
+            int birth=last-(int)((last-first)*age*.72f);
+            if(gain<.02f || birth<first) continue;
+            memset(&spark,0,sizeof(spark));
+            BG_EvaluateTrajectory(path,birth,spark.origin);
+            VectorMA(spark.origin,(i?-1.f:1.f)*radius*(1.f+age),driftAxis,spark.origin);
+            spark.origin[2]+=age*age*6.f;
+            if(CG_PointContents(spark.origin,-1)&(CONTENTS_SOLID|CONTENTS_WATER|CONTENTS_SLIME|CONTENTS_LAVA))continue;
+            spark.reType=RT_SPRITE;spark.customShader=cgs.media.ovaImpactSparkShader;
+            spark.radius=scale*(1.1f-.54f*age);
+            spark.shaderRGBA[0]=255;spark.shaderRGBA[1]=(byte)(179.f-91.f*age);
+            spark.shaderRGBA[2]=36;spark.shaderRGBA[3]=(byte)(150.f*gain);
+            trap_R_AddRefEntityToScene(&spark);
+        }
+    }
     if(cg_modernWeaponEffects.integer && dry[segments/2] && cg_ovaLighting.integer==2 &&
        cg_weaponLight.integer>0) {
         float glow=.28f*opacity*Com_Clamp(0,1,cg_weaponLight.integer*.01f)*

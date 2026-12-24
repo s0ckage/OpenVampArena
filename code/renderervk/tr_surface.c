@@ -1466,7 +1466,9 @@ static void RB_SurfaceEntity( const surfaceType_t *surfType ) {
 #ifdef USE_VBO
 	VBO_Flush();
 #endif
-	if ( tess.shader->weaponParticle && vk_queue_weapon_effect( tess.shader->weaponParticle ) )
+	if ( (backEnd.currentEntity->e.renderfx & RF_OVA_TRAIL_SMOKE) && vk_queue_weapon_effect(10) )
+        return;
+    if ( tess.shader->weaponParticle && vk_queue_weapon_effect( tess.shader->weaponParticle ) )
 		return;
 	switch( backEnd.currentEntity->e.reType ) {
 	case RT_SPRITE:

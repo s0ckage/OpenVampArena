@@ -108,6 +108,11 @@ class WeaponEffects(unittest.TestCase):
         self.assertIn("backEnd.refdef.time", queue)
         fragment = (vk / "shaders/weapon_fx.frag").read_text()
         self.assertIn("depthAt(point)", fragment)
+        self.assertIn("if(type==10)", fragment)
+        self.assertIn("z-eyeZ+w*shell", fragment)
+        self.assertIn("RF_OVA_TRAIL_SMOKE", (vk / "tr_surface.c").read_text())
+        for path in ("code/renderercommon", "gamecode/code/renderer"):
+            self.assertIn("RF_OVA_TRAIL_SMOKE", (ROOT / path / "tr_types.h").read_text())
         self.assertIn("uvec4 bits", fragment)
         self.assertNotIn("fract(v*.1031)", fragment)
         self.assertIn("!r_picmip->integer", (vk / "vk.c").read_text())

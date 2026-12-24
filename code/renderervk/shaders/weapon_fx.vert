@@ -71,7 +71,7 @@ void main() {
         p.xy+=uv*size;
         if(size<.001 || p.z<=fx.clock.w) p.z=-1.;
     } else if(fx.endType.w>4.5) {
-        particle=vec4(9.,w,age,1.);
+        particle=vec4(fx.endType.w>5.5?10.:9.,w,age,1.);
         p.xy+=uv*w;
         if(p.z<=fx.clock.w) p.z=-1.;
     } else if(fx.endType.w>3.5) {

@@ -498,3 +498,5 @@ Check both rocket recesses against the adjacent barrel UVs. Apply Vulkan map chr
 Check Campgrounds from the bridge at level and upward pitch, then inspect both rocket vents and the first-person weapon on Overkill. Keep Classic and Modern FX independent from Off, Classic and Modern lighting. Preserve existing overrides. New profiles use normal gibs and flame and explosion size 100. Check opacity at zero, half and full, wet drops and simultaneous weapons in first person and spectator views.
 
 Verify cg_modernBlood on and off near steps, walls and ceilings. Test the local profile after changing dynamic light mode alone. Check projectile trails through a bounce, compare multiple emitter opacity and verify the spectator view.
+
+Verify crossing trails, a grenade bounce, smoke against geometry and delayed wall drops in an isolated game. Exclude all test VMs from both packages.

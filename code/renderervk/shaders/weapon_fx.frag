@@ -33,6 +33,21 @@ void main() {
     float w=particle.y;
     float opacity=clamp(fx.tint.a,0.,1.);
     float rr=dot(uv,uv);
+    if(type==10) {
+        if(rr>=1. || z<32.) discard;
+        float shell=sqrt(1.-rr);
+        float depth=smoothstep(0.,max(.5,w*.88),z-eyeZ+w*shell);
+        float age=particle.z;
+        vec2 q=uv*(1.6+age)+seed*42.+vec2(.44,-1.9)*age;
+        float flow=noise(q+vec2(shell,.32*shell));
+        float detail=noise(q*2.65+flow*1.35);
+        float density=(.29+.68*flow+.3*detail)*shell*(1.-rr);
+        float alpha=opacity*density*depth;
+        vec3 colour=mix(fx.tint.rgb,vec3(.32,.31,.30),smoothstep(0.,.5,age));
+        colour*=.78+.26*shell+.16*uv.y;
+        result=vec4(colour*alpha,alpha);
+        return;
+    }
     if(type==9) {
         // Filled core and advected corona share the premultiplied owner tint.
         if(rr>=1. || z<32. || z<eyeZ) discard;

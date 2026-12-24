@@ -104,6 +104,7 @@ qboolean vk_queue_weapon_effect(int kind) {
         VectorSubtract(e->oldorigin,e->origin,tail);
         if (fabsf(DotProduct(tail,tail)-e->radius*e->radius)>.03f*e->radius*e->radius) return qfalse;
     }
+    if (kind==10 && weaponCount>=16) return qfalse; /* leave room for primary weapons */
     if (backEnd.bloomMaskPass || backEnd.ssrReceiverPass) return kind!=9 && r_weaponEffects->integer!=0;
     if (weaponCount>=ARRAY_LEN(weaponDraws)) return qfalse;
     d=&weaponDraws[weaponCount];
@@ -122,6 +123,10 @@ qboolean vk_queue_weapon_effect(int kind) {
     if (kind==8) {
         d->tint[3]=1.f; /* plasma opacity is premultiplied by cgame */
         d->endType[3]=5.f;
+    }
+    if (kind==10) {
+        d->tint[3]=e->shader.rgba[3]/255.f;
+        d->endType[3]=6.f;
     }
     if (kind==9) {
         if (!(e->renderfx & (RF_FIRST_PERSON|RF_DEPTHHACK))) {
@@ -149,6 +154,7 @@ qboolean vk_queue_weapon_effect(int kind) {
         hot.startRadius[3]*=.56f;
         VK_WeaponReflection(&hot,9);
     }
+    if (kind==10) d->clock[0]=Com_Clamp(0,1,(float)backEnd.refdef.floatTime);
     d->clock[1]=bolt ? (float)kind : e->rotation;
     d->clock[2]=bolt && r_dynamiclight->integer==2 ?
         .01f*Com_Clamp(0.f,100.f,ri.Cvar_VariableIntegerValue("cg_weaponLight")) : 0.f;
