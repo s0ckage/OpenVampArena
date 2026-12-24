@@ -382,7 +382,7 @@ void R_AddMD3Surfaces( trRefEntity_t *ent ) {
 			continue;
 		}
 
-		if ( R_SkipMeshSurface( tr.currentModel->name, surface->name ) )
+		if ( R_SkipMeshSurface( tr.currentModel->name, surface->name, ent->e.renderfx ) )
 			continue;
 
 		if ( ent->e.customShader ) {

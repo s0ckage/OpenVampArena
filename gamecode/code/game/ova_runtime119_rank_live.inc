@@ -325,9 +325,10 @@ static void OVA_RankPollProfiles(void) {
 }
 static int OVA_RankAttach(int id) {
     char key[65];int i,j,choice=-1,oldest=0x7fffffff;gclient_t *cl=&level.clients[id];qboolean durable;
+    if(!OVA_ENABLED(OVA_MOD_RANKING) && !g_ovaBalanceEnable.integer)return -1;
     if(ovaRankSlots[id]>=0)return ovaRankSlots[id];
     if(cl->pers.connected!=CON_CONNECTED || (g_entities[id].r.svFlags&SVF_BOT))return -1;
-    durable=OVA_RankGuid(cl->pers.guid,key);
+    durable=OVA_ENABLED(OVA_MOD_RANKING) && OVA_RankGuid(cl->pers.guid,key);
     if(durable) {
         for(i=0;i<level.maxclients;i++)if(i!=id && level.clients[i].pers.connected!=CON_DISCONNECTED &&
             !Q_stricmp(cl->pers.guid,level.clients[i].pers.guid))durable=qfalse;
@@ -601,7 +602,9 @@ void OVA_RankPollCommit(void) {
     int status;
     OVA_RankPollProfiles();
     if(!ovaRankCommitPending) {
-        OVA_RankTopRefresh();
+        /* Idle index: no pool hash comparison or sorting on every server tick. */
+        if(ovaRankPlaceCursor>=0 || (!ovaRankTopAt && level.time>=ovaRankTopReadAt))
+            OVA_RankTopRefresh();
         return;
     }
     status=trap_OVA_RankStoreStatus(ovaRankMatch);
@@ -674,7 +677,7 @@ static void OVA_RankFinishPlaces(void) {
 static void OVA_RankTopRefresh(void) {
     int n,i;
     byte rows[OVA_RANK_INDEX_CHUNK * OVA_RANK_INDEX_ROW_BYTES];
-    if (!ovaRankPool[0] || strcmp(ovaRankPool,level.ovaRuleHash)) return;
+    if (!OVA_ENABLED(OVA_MOD_RANKING) || !ovaRankPool[0] || strcmp(ovaRankPool,level.ovaRuleHash)) return;
     if (ovaRankTopAt) {
         OVA_RankFinishPlaces();
         return;
@@ -823,6 +826,11 @@ void OVA_SendRankSummary(int target) {
     int phase,row,i,j,count=0;char keys[20][65],name[OVA_NAME_PLAIN_CAPACITY*2];
     if(g_gametype.integer!=GT_ELIMINATION || !ovaRankSnapshotsReady)return;
     if(target<-1 || target>=level.maxclients)return;
+    if(!OVA_ENABLED(OVA_MOD_RANK_UI) || !ovaPolicy.rankMs) {
+        trap_SendServerCommand(target,va("ova_topbegin %i 0 0 0 0",ovaRankSummaryStart));
+        trap_SendServerCommand(target,va("ova_topend %i",ovaRankSummaryStart));
+        return;
+    }
     trap_SendServerCommand(target,va("ova_topbegin %i %i %i %i %i",ovaRankSummaryStart,
         ovaRankTopBefore.complete,ovaRankTopBefore.count,ovaRankTopAfter.complete,ovaRankTopAfter.count));
     for(phase=0;phase<2;phase++) {
@@ -842,13 +850,14 @@ void OVA_SendRankSummary(int target) {
                     }
                 }
                 trap_SendServerCommand(target,va("ova_toprow %i %i %i %i %i %s %i",
-                    ovaRankSummaryStart,phase,row,j+1,s->ratings[row],name,client));
+                    ovaRankSummaryStart,phase,row,j+1,OVA_ENABLED(OVA_MOD_ELO_UI)?s->ratings[row]:100,name,client));
             }
         }
     }
     trap_SendServerCommand(target,va("ova_topend %i",ovaRankSummaryStart));
     for(i=0;i<level.maxclients;i++) {
         int rec=ovaRankSlots[i],stats[9]={0};qboolean rated;
+        if(!OVA_ENABLED(OVA_MOD_ELO_UI) || !OVA_ENABLED(OVA_MOD_STATS_UI))break;
         if((target>=0 && i!=target) || level.clients[i].pers.connected!=CON_CONNECTED || rec<0)continue;
         if(!OVA_MatchPrivateStats(i,stats))continue;
         rated=ovaRankCardRated[rec];
@@ -862,6 +871,7 @@ void OVA_SendRankSummary(int target) {
  * per row. Invoked only on explicit queries; no extra ranking/index/I/O work. */
 static void OVA_RankTopReply(int target) {
     char packet[960],row[128];int i;
+    if (!OVA_ENABLED(OVA_MOD_RANK_UI))return;
     if (!ovaRankTopAt) {
         if (target<0) ovaRankTopBroadcast=qtrue;
         else ovaRankTopWait[target]=qtrue;
@@ -872,7 +882,8 @@ static void OVA_RankTopReply(int target) {
     Q_strncpyz(packet,"SERVER TOP10 - current ruleset pool\n",sizeof(packet));
     if(!ovaRankTop.count)Q_strcat(packet,sizeof(packet),"No completed rated rounds in this pool yet.\n");
     for(i=0;i<ovaRankTop.count;i++){
-        Com_sprintf(row,sizeof(row),"%i. %s - ELO %i\n",i+1,ovaRankTop.names[i],ovaRankTop.ratings[i]);
+        if(!OVA_ENABLED(OVA_MOD_ELO_UI))Com_sprintf(row,sizeof(row),"%i. %s\n",i+1,ovaRankTop.names[i]);
+        else Com_sprintf(row,sizeof(row),"%i. %s - ELO %i\n",i+1,ovaRankTop.names[i],ovaRankTop.ratings[i]);
         if(strlen(packet)+strlen(row)>=sizeof(packet)-1){trap_SendServerCommand(target,va("printChat \"%s\"",packet));Q_strncpyz(packet,"SERVER TOP10 (continued)\n",sizeof(packet));}
         Q_strcat(packet,sizeof(packet),row);
     }trap_SendServerCommand(target,va("printChat \"%s\"",packet));
@@ -881,6 +892,8 @@ qboolean OVA_RankCommand(gentity_t *ent,const char *command) {
     int id=ent-g_entities,target=id,rec;char arg[OVA_NAME_PLAIN_CAPACITY],text[256];ovaRank_t *p;
     if(Q_stricmp(command,"rank") && Q_stricmp(command,"stats") && Q_stricmp(command,"top"))return qfalse;
     if(g_gametype.integer!=GT_ELIMINATION)return qfalse;
+    if(!OVA_ENABLED(OVA_MOD_RANKING))return qtrue;
+    if(Q_stricmp(command,"top") && (!OVA_ENABLED(OVA_MOD_STATS_UI) || !OVA_ENABLED(OVA_MOD_ELO_UI)))return qtrue;
     if(level.time<ovaRankCommandAt[id])return qtrue;ovaRankCommandAt[id]=level.time+2000;
     OVA_RankPoolReady();
     if(!Q_stricmp(command,"top")) {
@@ -913,11 +926,14 @@ static void OVA_RankChatName(int id,char *out,int size) {
 }
 static void OVA_RankChatRow(int id,char *out,int size) {
     char name[OVA_NAME_PLAIN_CAPACITY];int rec;
-    OVA_RankChatName(id,name,sizeof(name));rec=OVA_RankAttach(id);
+    OVA_RankChatName(id,name,sizeof(name));
+    if(!OVA_ENABLED(OVA_MOD_ELO_UI)) {Q_strncpyz(out,name,size);return;}
+    rec=OVA_RankAttach(id);
     if(rec>=0 && !ovaRank[rec].blocked && ovaRank[rec].savedRounds)OVA_RankTopRefresh();
     if(rec<0 || ovaRank[rec].blocked)Com_sprintf(out,size,"%s [ELO unavailable]",name);
     else if(ovaRank[rec].loading)Com_sprintf(out,size,"%s [ELO loading]",name);
     else if(!ovaRank[rec].savedRounds)Com_sprintf(out,size,"%s [ELO %i, provisional]",name,(int)ovaRank[rec].savedMu);
+    else if(!OVA_ENABLED(OVA_MOD_RANK_UI))Com_sprintf(out,size,"%s [ELO %i]",name,(int)ovaRank[rec].savedMu);
     else if(ovaRankTop.complete && ovaRankPlaces[rec]>0)Com_sprintf(out,size,"%s [ELO %i, #%i]",name,(int)ovaRank[rec].savedMu,ovaRankPlaces[rec]);
     else Com_sprintf(out,size,"%s [ELO %i, rank unavailable]",name,(int)ovaRank[rec].savedMu);
 }
@@ -947,6 +963,7 @@ static void OVA_RankChatList(const char *title,const char *color,const int *ids,
     if(g_gametype.integer!=GT_ELIMINATION) {
         trap_SendServerCommand(ent-g_entities,"printChat \"ELO is available in Elimination.\n\"");return;
     }
+    if(!OVA_ENABLED(OVA_MOD_RANKING))return;
     OVA_RankPoolReady();
     if(!Q_stricmp(command,"!elo")) {
         OVA_RankChatRow(ent-g_entities,row,sizeof(row));trap_SendServerCommand(-1,va("printChat \"%s\n\"",row));return;
@@ -969,7 +986,7 @@ static void OVA_RankChatList(const char *title,const char *color,const int *ids,
 
 /* Competition position includes offline records; ties share a place. No I/O. */
 int OVA_ScoreRank(int id) {
-    int rec;if(id<0 || id>=level.maxclients || !ovaRankTop.complete)return 0;
+    int rec;if(!OVA_ENABLED(OVA_MOD_RANK_UI) || id<0 || id>=level.maxclients || !ovaRankTop.complete)return 0;
     rec=ovaRankSlots[id];return rec>=0 && rec<ovaRankUsed?ovaRankPlaces[rec]:0;
 }
 

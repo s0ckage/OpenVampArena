@@ -11,7 +11,7 @@ cg_t cg;
 cgs_t cgs;
 vmCvar_t cg_drawFPS, cg_crosshairNamesY, cg_radar;
 
-static struct { char name[MAX_QPATH], value[MAX_CVAR_VALUE_STRING]; } cvars[64];
+static struct { char name[MAX_QPATH], value[MAX_CVAR_VALUE_STRING]; } cvars[512];
 static int numCvars, catcher, saves, invalid;
 static float scale, left, top;
 

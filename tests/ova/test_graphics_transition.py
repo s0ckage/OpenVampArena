@@ -19,7 +19,9 @@ class GraphicsTransition(unittest.TestCase):
             for backend in ("VK", "GL2"):
                 if "GFX_" + backend in line:
                     table = editor["graphics_slot"](True, backend)[0]
-                    self.assertEqual(table[name], values[:5], name)
+                    base=values[:5]
+                    if backend=="VK" and len(values)>5:base[-1]=values[5]
+                    self.assertEqual(table[name], base+[values[6] if len(values)>6 else base[-1]], name)
                     self.assertTrue(all(float(value) > 0 for value in table[name]))
 
     def test_graphics_apply_restart(self):

@@ -376,7 +376,7 @@ static void OVA_GibFeedback(ovaGibReaction_t *reactions,int count,qboolean rocke
         }
         if(hit->corpse && hit->destroyed) {
             CG_CorpseSpray(hit->center);
-            CG_GibPlayerDirected(hit->center,hit->velocity,hit->center,hit->direction,qfalse,MOD_UNKNOWN,hit->damage,0);
+            CG_GibPlayerDirected(-1,hit->center,hit->velocity,hit->center,hit->direction,qfalse,MOD_UNKNOWN,hit->damage,0);
         }
     }
 }

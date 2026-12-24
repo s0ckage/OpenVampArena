@@ -10,12 +10,21 @@ TOOLS = Path(__file__).resolve().parents[2] / "tools" / "ova"
 sys.path.insert(0, str(TOOLS))
 from assemble_release_set import (
     GAMECODE_MODULES, GAMECODE_PACKAGE, OPENAL_COPYING_SHA256, OPENAL_LICENSES, OPENAL_LICENSE_DIGESTS,
-    OPENAL_PATCH, OPENAL_SOURCE, OPENAL_SOURCE_SHA256, PACKAGE_ROLES, WINDOWS_CRT,
+    OPENAL_PATCH, OPENAL_SOURCE, OPENAL_SOURCE_SHA256, PACKAGE_ROLES, ROLES, WINDOWS_CRT,
     check_audio, check_paired_clients, check_windows_python, fresh_install, WINDOWS_PYTHON,
 )
 
 
 class ReleaseSetTests(unittest.TestCase):
+    def test_offline_archive_roles_match_updater_layout(self):
+        self.assertEqual(len(ROLES), len(PACKAGE_ROLES) + 1)
+        for role, suffix in zip(PACKAGE_ROLES, ROLES):
+            platform, kind = role.split("-")
+            label = "Update" if kind == "Client" else "Dedicated"
+            ext = "zip" if platform == "Windows" else "tar.gz"
+            self.assertEqual(suffix, f"{platform}-x64-{label}.{ext}")
+        self.assertEqual(ROLES[-1], "Source.tar.gz")
+
     def test_windows_portable_python_requires_versioned_interpreter_dll(self):
         files = {WINDOWS_PYTHON + name: {} for name in ("python.exe", "python3.dll", "LICENSE.txt")}
         with self.assertRaisesRegex(ValueError, "versioned CPython DLL"):
@@ -66,9 +75,9 @@ class ReleaseSetTests(unittest.TestCase):
             root = Path(directory)
             source = "a" * 40
             contents = {
-                "BUILD-INFO.json": json.dumps({"sourceCommit": source}).encode(),
+                "runtime/BUILD-INFO.json": json.dumps({"sourceCommit": source}).encode(),
                 "install-server.py": (TOOLS / "install_dedicated.py").read_bytes(),
-                "openvamparena.ded.x64.exe": b"native binary fixture",
+                "bin/openvamparena.ded.x64.exe": b"native binary fixture",
                 "run-server.cmd": b"server wrapper fixture",
                 "openvamparena/default.cfg": b"server configuration fixture",
             }
@@ -79,7 +88,7 @@ class ReleaseSetTests(unittest.TestCase):
             with ZipFile(path, "w") as archive:
                 for name, content in contents.items():
                     archive.writestr(name, content)
-                archive.writestr("INSTALL-MANIFEST.json", json.dumps(manifest))
+                archive.writestr("runtime/INSTALL-MANIFEST.json", json.dumps(manifest))
             result = fresh_install(path, source, root)
             self.assertEqual(result["files"], len(contents))
             self.assertTrue(result["repeatRefused"])

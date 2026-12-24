@@ -133,7 +133,12 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #define CS_OVA_REPLAY_HIGHLIGHT_QUEUE	(CS_MAX + 9)
 #define CS_OVA_REPLAY_END		(CS_MAX + 10)
 
-#if CS_OVA_REPLAY_END > MAX_CONFIGSTRINGS
+#include "../qcommon/ova_module_policy.h"
+/* Outside the private replay range. Delivered as an ordinary game configstring. */
+#define CS_OVA_MODULES CS_OVA_REPLAY_END
+#define CS_OVA_LAYOUTS (CS_OVA_MODULES + 1)
+#define OVA_LAYOUT_SLOTS 16
+#if CS_OVA_LAYOUTS + OVA_LAYOUT_SLOTS > MAX_CONFIGSTRINGS
 #error Replay presentation configstrings exceed MAX_CONFIGSTRINGS
 #endif
 

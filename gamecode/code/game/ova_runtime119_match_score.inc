@@ -7,6 +7,7 @@ static void OVA_AnnounceMatchEnd(void) {
     if(g_gametype.integer!=GT_ELIMINATION || !level.ovaRulesMatchStarted ||
        ovaMatchEndAnnounced)return;
     ovaMatchEndAnnounced=qtrue;
+    if (!OVA_ENABLED(OVA_MOD_CUES)) return;
     trap_SendServerCommand(-1,va("ova_roundcue %i %i",OVA_REPLAY_MATCH_END_CUE,level.time));
     OVA_RecordReplayCue(OVA_REPLAY_MATCH_END_CUE);
     /* Reuse native recipient-only outcome events and buffered announcer.

@@ -233,6 +233,7 @@ qboolean G_admin_apply_playerhooks( gentity_t *player );
 void G_AdminExpireMutes(void);
 #define G_ClientMuteFlags(cl) ((cl)->sess.muted | ((cl)->pers.adminMuteExpiry ? CLMUTE_MUTED : 0))
 qboolean G_admin_cmd_check( gentity_t *ent, qboolean say );
+qboolean G_ActionAllowed(const char *setting, const char *prefix, const char *action);
 void G_AdminPanelCommand(gentity_t *ent);
 qboolean G_admin_record( gentity_t *ent, int skiparg );
 qboolean G_admin_showbalance( gentity_t *ent, int skiparg );

@@ -49,7 +49,8 @@ GAME OPTIONS MENU
 #define ID_WALLSPARKDENSITY 167
 #define ID_GIBQUANTITY 168
 #define ID_EFFECTCONTROL 169
-#define EFFECT_CONTROL_COUNT 11
+#define EFFECT_CONTROL_COUNT 13
+#define ID_WEAPON_EFFECTS 2393
 #define ID_EJECTINGBRASS		130
 #define ID_WALLMARKS			131
 #define ID_DYNAMICLIGHTS		132
@@ -63,6 +64,7 @@ GAME OPTIONS MENU
 #define ID_PREFERENCESPAGE 147
 #define ID_PREFERENCESPREVIOUS 149
 #define ID_TEAMPOI 148
+#define ID_TEAMPOI_SIZE 2392
 #define ID_MAPAMBIENCE 150
 #define ID_DAMAGENUMBERS 151
 #define ID_WEAPONDISPLAY 152
@@ -100,6 +102,7 @@ GAME OPTIONS MENU
 
 
 
+static const char *poiSizeChoices[] = { "11 px", "17 px", "22 px", "28 px", "33 px", NULL };
 static const char *packetDupChoices[] = { "0", "1", "2", "3", "4", "5", NULL };
 
 typedef struct {
@@ -119,7 +122,7 @@ typedef struct {
 	menuradiobutton_s	synceveryframe;
 	menuradiobutton_s	forcemodel;
 	menulist_s			drawteamoverlay;
-    menulist_s packetDup;
+    menulist_s packetDup,teamPoiSize;
 	menuradiobutton_s	allowdownload;
 	menuradiobutton_s	consoleChat;
         menuradiobutton_s       chatbeep;
@@ -135,6 +138,7 @@ typedef struct {
     menuradiobutton_s autoRecording,replayDownload,liveHighlights,raceGhost;
     menuslider_s gunPosition[3];
     menulist_s cosmeticDensity[2];
+    menulist_s weaponEffects;
     menuslider_s effectControl[EFFECT_CONTROL_COUNT];
     menuslider_s bloodParticles;
     int page,firstControl,controlCount;
@@ -146,6 +150,7 @@ static preferences_t s_preferences;
 #include "ova_damage_options.inc"
 static const struct {const char *cvar,*label,*initial;} effectControls[EFFECT_CONTROL_COUNT]={
     {"cg_explosionSize","Explosion size (%)","50"}, {"cg_explosionOpacity","Explosion opacity","50"},
+    {"cg_rocketFlameSize","Rocket flame size (%)","50"}, {"cg_rocketFlameOpacity","Rocket flame opacity","50"},
     {"cg_railSize","Rail beam size (%)","50"}, {"cg_railOpacity","Rail beam opacity","50"},
     {"cg_plasmaSize","Plasma ball size (%)","50"}, {"cg_plasmaOpacity","Plasma ball opacity","50"},
     {"cg_lightningSize","Lightning size (%)","50"}, {"cg_lightningOpacity","Lightning opacity","50"},
@@ -178,6 +183,7 @@ static const char *teamoverlay_names[] =
 };
 
 static void Preferences_SetMenuItems( void ) {
+    s_preferences.teamPoiSize.curvalue=(int)Com_Clamp(0,4,trap_Cvar_VariableValue("cg_friendHudMarkerSize")*2-1.5f);
     s_preferences.teamPOI.curvalue=trap_Cvar_VariableValue("cg_friendHudMarker")!=0;
 	s_preferences.simpleitems.curvalue		= trap_Cvar_VariableValue( "cg_simpleItems" ) != 0;
         s_preferences.alwaysweaponbar.curvalue		= trap_Cvar_VariableValue( "cg_alwaysWeaponBar" ) != 0;
@@ -251,10 +257,10 @@ static int Preferences_ControlCategory(menucommon_s *item) {
     switch(item->id) {
     case ID_IDENTIFYTARGET:case ID_LAGOMETER:case ID_FPS_DISPLAY:case ID_LATENCY_STATS:case ID_INCOMING_DAMAGE:return 1;
     case ID_SIMPLEITEMS:case ID_WEAPONBAR:case ID_FORCEMODEL:case ID_DRAWTEAMOVERLAY:
-    case ID_TEAMPOI:case ID_DAMAGENUMBERS:case ID_HUDHEAD:case ID_SCOREHEAD:case ID_HUDAWARDS:case ID_PLAYERAWARDS:return 1;
-    case ID_WALLMARKS:case ID_EJECTINGBRASS:case ID_DYNAMICLIGHTS:
+    case ID_TEAMPOI:case ID_TEAMPOI_SIZE:case ID_DAMAGENUMBERS:case ID_HUDHEAD:case ID_SCOREHEAD:case ID_HUDAWARDS:case ID_PLAYERAWARDS:return 1;
+    case ID_WEAPON_EFFECTS:case ID_WALLMARKS:case ID_EJECTINGBRASS:case ID_DYNAMICLIGHTS:
     case ID_EFFECTCONTROL:case ID_EFFECTCONTROL+1:case ID_EFFECTCONTROL+2:case ID_EFFECTCONTROL+3:
-    case ID_EFFECTCONTROL+4:case ID_EFFECTCONTROL+5:case ID_EFFECTCONTROL+6:case ID_EFFECTCONTROL+7:case ID_EFFECTCONTROL+8:case ID_EFFECTCONTROL+9:case ID_EFFECTCONTROL+10:
+    case ID_EFFECTCONTROL+4:case ID_EFFECTCONTROL+5:case ID_EFFECTCONTROL+6:case ID_EFFECTCONTROL+7:case ID_EFFECTCONTROL+8:case ID_EFFECTCONTROL+9:case ID_EFFECTCONTROL+10:case ID_EFFECTCONTROL+11:case ID_EFFECTCONTROL+12:
     case ID_WALLSPARKDENSITY:case ID_GIBQUANTITY:case ID_BLOOD_PARTICLES:
     case ID_WETBLOOD:case ID_WEAPONBLOOD:case ID_BLOODDECALS:case ID_PLAYERSHADOWS:case ID_MUZZLEFLASH:case ID_GIBSTYLE:case ID_GIBBING:case ID_HIT_BLOOD:return 2;
     case ID_MAPAMBIENCE:case ID_TEAMCHATBEEP:case ID_CHATBEEP:return 4;
@@ -314,6 +320,7 @@ static const ovaSettingHelp_t gameHelp[]={
             {ID_LATENCY_STATS,"Show Vulkan driver latency when available.","r_latencyStats",NULL},
             {ID_FPS_DISPLAY,"Show frame rate on screen.","cg_drawFPS",NULL},
             {ID_INCOMING_DAMAGE,"Show where incoming hits came from.","cg_hudDamageIndicator",NULL},
+            {ID_TEAMPOI_SIZE,"Height of the teammate V in screen pixels.","cg_friendHudMarkerSize","1 to 3"},
             {ID_TEAMPOI,"Show a HUD marker for teammates.","cg_friendHudMarker",NULL},
             {ID_DAMAGENUMBERS,"Show hit damage for the enabled weapons.","cg_damagePlums","0 / weapon list"},
             {ID_WEAPONBAR,"Keep the weapon bar visible.","cg_alwaysWeaponBar",NULL},
@@ -325,6 +332,7 @@ static const ovaSettingHelp_t gameHelp[]={
             {ID_WALLMARKS,"Show impact marks on walls and floors.","cg_marks",NULL},
             {ID_DYNAMICLIGHTS,"Let moving lights illuminate nearby surfaces.","r_dynamiclight",NULL},
             {ID_EJECTINGBRASS,"Show ejected shell casings.","cg_brassTime","0 / duration in ms"},
+            {ID_WEAPON_EFFECTS,"Modern uses Vulkan depth effects. Other render paths stay classic.","r_weaponEffects","0 or 1"},
             {ID_MUZZLEFLASH,"Show the flash when a weapon fires.","cg_muzzleFlash",NULL},
             {ID_WETBLOOD,"Add relief and wet highlights to splashes in Vulkan.","cg_bloodMaterials",NULL},
             {ID_WEAPONBLOOD,"Show blood on blades and nearby weapons.","cg_weaponBlood",NULL},
@@ -362,7 +370,7 @@ static void Preferences_MenuDraw(void) {
             return;
         }
         for(i=0;i<EFFECT_CONTROL_COUNT;i++)if(item==&s_preferences.effectControl[i].generic) {
-            UI_OVADrawSettingHelp(item,i==10?"Brightness of projectile lights and muzzle flashes with dynamic lights on.":
+            UI_OVADrawSettingHelp(item,i==EFFECT_CONTROL_COUNT-1?"Brightness of projectile lights and muzzle flashes with dynamic lights on.":
                 (i%2?"Zero hides the effect. Decals keep their normal lifetime.":"50 is normal size. Zero hides the effect."),effectControls[i].cvar,NULL);
             return;
         }
@@ -476,7 +484,7 @@ static void Preferences_Event( void* ptr, int notification ) {
         {int kind=((menucommon_s*)ptr)->id-ID_WALLSPARKDENSITY;
          trap_Cvar_SetValue(kind?"cg_gibQuantity":"cg_wallSparkDensity",s_preferences.cosmeticDensity[kind].curvalue);}break;
     case ID_EFFECTCONTROL:case ID_EFFECTCONTROL+1:case ID_EFFECTCONTROL+2:case ID_EFFECTCONTROL+3:
-    case ID_EFFECTCONTROL+4:case ID_EFFECTCONTROL+5:case ID_EFFECTCONTROL+6:case ID_EFFECTCONTROL+7:case ID_EFFECTCONTROL+8:case ID_EFFECTCONTROL+9:case ID_EFFECTCONTROL+10:
+    case ID_EFFECTCONTROL+4:case ID_EFFECTCONTROL+5:case ID_EFFECTCONTROL+6:case ID_EFFECTCONTROL+7:case ID_EFFECTCONTROL+8:case ID_EFFECTCONTROL+9:case ID_EFFECTCONTROL+10:case ID_EFFECTCONTROL+11:case ID_EFFECTCONTROL+12:
         {int kind=((menucommon_s*)ptr)->id-ID_EFFECTCONTROL;
          trap_Cvar_SetValue(effectControls[kind].cvar,s_preferences.effectControl[kind].curvalue);}break;
     case ID_HIT_BLOOD:
@@ -500,6 +508,8 @@ static void Preferences_Event( void* ptr, int notification ) {
         trap_Cvar_SetValue("cg_shadows",s_preferences.playerShadows.curvalue);break;
     case ID_MAPAMBIENCE:
         trap_Cvar_SetValue("s_ambient",s_preferences.mapAmbience.curvalue!=0);break;
+    case ID_TEAMPOI_SIZE:
+        trap_Cvar_SetValue("cg_friendHudMarkerSize",1+.5f*s_preferences.teamPoiSize.curvalue);break;
     case ID_TEAMPOI:
         trap_Cvar_SetValue("cg_friendHudMarker",s_preferences.teamPOI.curvalue);break;
     case ID_PREFERENCESPREVIOUS:
@@ -509,7 +519,9 @@ static void Preferences_Event( void* ptr, int notification ) {
         if(s_preferences.page+1<Preferences_GroupFirstPage(Preferences_ActiveGroup()+1))s_preferences.page++;
         Preferences_UpdatePage();
         break;
-        case ID_MUZZLEFLASH:
+        case ID_WEAPON_EFFECTS:
+        trap_Cvar_SetValue("r_weaponEffects",s_preferences.weaponEffects.curvalue);break;
+    case ID_MUZZLEFLASH:
             trap_Cvar_SetValue("cg_muzzleFlash",s_preferences.muzzleFlash.curvalue!=0);break;
 	case ID_SIMPLEITEMS:
 		trap_Cvar_SetValue( "cg_simpleItems", s_preferences.simpleitems.curvalue );
@@ -886,6 +898,13 @@ static void Preferences_MenuInit( void ) {
     s_preferences.teamPOI.generic.id=ID_TEAMPOI;
     s_preferences.teamPOI.generic.callback=Preferences_Event;
     Menu_AddItem(&s_preferences.menu,&s_preferences.teamPOI);
+    s_preferences.teamPoiSize.generic.type=MTYPE_SPINCONTROL;
+    s_preferences.teamPoiSize.generic.flags=QMF_SMALLFONT|QMF_PULSEIFFOCUS;
+    s_preferences.teamPoiSize.generic.name="Teammate POI size:";
+    s_preferences.teamPoiSize.generic.id=ID_TEAMPOI_SIZE;
+    s_preferences.teamPoiSize.generic.callback=Preferences_Event;
+    s_preferences.teamPoiSize.itemnames=poiSizeChoices;
+    Menu_AddItem(&s_preferences.menu,&s_preferences.teamPoiSize);
     s_preferences.mapAmbience.generic.type=MTYPE_RADIOBUTTON;
     s_preferences.mapAmbience.generic.flags=QMF_SMALLFONT|QMF_PULSEIFFOCUS;
     s_preferences.mapAmbience.generic.name="Map Ambience:";
@@ -963,6 +982,14 @@ static void Preferences_MenuInit( void ) {
     }
     {
         int kind;
+        static const char *styles[]={"Classic","Modern",NULL};
+        menulist_s *style=&s_preferences.weaponEffects;
+        trap_Cvar_Register(NULL,"r_weaponEffects","0",CVAR_ARCHIVE);
+        style->generic.type=MTYPE_SPINCONTROL;style->generic.flags=QMF_SMALLFONT|QMF_PULSEIFFOCUS;
+        style->generic.name="Weapon effects:";style->generic.id=ID_WEAPON_EFFECTS;
+        style->generic.callback=Preferences_Event;style->generic.x=360;style->generic.y=350;
+        style->itemnames=styles;style->curvalue=Com_Clamp(0,1,trap_Cvar_VariableValue("r_weaponEffects"));
+        Menu_AddItem(&s_preferences.menu,style);
         for(kind=0;kind<EFFECT_CONTROL_COUNT;kind++) {
             menuslider_s *item=&s_preferences.effectControl[kind];
             trap_Cvar_Register(NULL,effectControls[kind].cvar,effectControls[kind].initial,CVAR_ARCHIVE);
@@ -1133,6 +1160,7 @@ static void Preferences_MenuInit( void ) {
     UI_OVAReadDefaults(&s_preferences.menu,gameHelp,sizeof(gameHelp)/sizeof(gameHelp[0]),1);
     {
         int k,j;
+        UI_OVARowDefault(&s_preferences.weaponEffects.generic,0);
         for(k=0;k<EFFECT_CONTROL_COUNT;k++)
             UI_OVARowDefault(&s_preferences.effectControl[k].generic,atof(effectControls[k].initial));
         UI_OVARowDefault(&s_preferences.bloodParticles.generic,atof(bloodParticleDefault));

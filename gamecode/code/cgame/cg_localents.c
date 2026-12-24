@@ -81,6 +81,7 @@ This is called at startup and for tournement restarts
 void	CG_InitLocalEntities( void ) {
 	int		i;
 
+    CG_ClearGibPoses();
 	memset( cg_localEntities, 0, sizeof( cg_localEntities ) );
 	cg_activeLocalEntities.next = &cg_activeLocalEntities;
 	cg_activeLocalEntities.prev = &cg_activeLocalEntities;
@@ -467,7 +468,15 @@ void CG_AddFragment( localEntity_t *le ) {
     if((le->leFlags&LEF_OVA_CORPSE) && OVA_CorpseCapturedThisScene(le)) return;
     if(OVA_DrawWarmupSinking(le))return;
     if(OVA_GoreTick(le)){if(le->id)OVA_DrawSupportedFragment(le);return;}
-    if(OVA_GoreFlight(le)){if(le->id){trap_R_AddRefEntityToScene(&le->refEntity);CG_BloodTrail(le);}return;}
+    if(OVA_GoreFlight(le)) {
+        if(le->id) {
+            if(le->gibPoseToken && le->ovaGoreState==GIB_FLYING && cg.time-le->startTime<96)
+                CG_DrawGibPose(le->gibPoseToken,&le->refEntity);
+            else trap_R_AddRefEntityToScene(&le->refEntity);
+            CG_BloodTrail(le);
+        }
+        return;
+    }
     if (le->leFlags & LEF_OVA_SPARK)
         le->refEntity.shaderRGBA[3]=255*(le->endTime-cg.time)/(le->endTime-le->startTime);
     if(le->pos.trType==TR_STATIONARY && (le->leFlags & LEF_OVA_BRASS) && OVA_SleepCasing(le)) return;
@@ -676,6 +685,7 @@ void CG_AddGore( localEntity_t *le ) {
         if ((le->leFlags & LEF_OVA_BLOOD_PARTICLE) &&
             le->refEntity.customShader == cgs.media.ovaBloodDropShader)
             CG_DrawAirBloodDrop(le);
+        else if(le->gibPoseToken)CG_DrawGibPose(le->gibPoseToken,&le->refEntity);
         else
             trap_R_AddRefEntityToScene(&le->refEntity);
         CG_SmallBloodTrail(le);

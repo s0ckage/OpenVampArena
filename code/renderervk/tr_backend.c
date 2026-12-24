@@ -1463,6 +1463,7 @@ static const void *RB_DrawSurfs( const void *data ) {
 	if ( reportMaterials ) backEnd.materialMapsDrawn = 0;
 	backEnd.ssrReceiverVisible = backEnd.ssrReceiverDrawn = qfalse;
 	backEnd.bloomMaskVisible = qfalse;
+	if ( vk.sceneEffects.weaponPipeline ) vk_begin_weapon_effects();
 
 #ifdef USE_VBO
 	VBO_UnBind();

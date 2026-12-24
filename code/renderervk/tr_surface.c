@@ -218,6 +218,8 @@ void RB_AddQuadStamp( const vec3_t origin, const vec3_t left, const vec3_t up, c
 RB_SurfaceSprite
 ==============
 */
+#include "blood_surface.inc"
+
 static void RB_SurfaceSprite( void ) {
 	vec3_t		left, up;
 	float		radius;
@@ -246,7 +248,9 @@ static void RB_SurfaceSprite( void ) {
 		VectorSubtract( vec3_origin, left, left );
 	}
 
-	RB_AddQuadStamp( backEnd.currentEntity->e.origin, left, up, backEnd.currentEntity->e.shader );
+    if (tess.shader->bloodParticle==1) RB_BloodDrop(backEnd.currentEntity->e.origin,left,up,backEnd.currentEntity->e.shader);
+    else if (tess.shader->bloodParticle==2) RB_BloodMist(backEnd.currentEntity->e.origin,left,up,backEnd.currentEntity->e.shader);
+    else RB_AddQuadStamp( backEnd.currentEntity->e.origin, left, up, backEnd.currentEntity->e.shader );
 }
 
 
@@ -258,6 +262,17 @@ RB_SurfacePolychain
 static void RB_SurfacePolychain( const srfPoly_t *p ) {
 	int		i;
 	int		numv;
+    if (tess.shader->bloodParticle==1 && p->numVerts==4) {
+        vec3_t pos,side,axis;
+        color4ub_t tint;
+        VectorAdd(p->verts[0].xyz,p->verts[2].xyz,pos);
+        VectorSubtract(p->verts[0].xyz,p->verts[3].xyz,side);
+        VectorSubtract(p->verts[0].xyz,p->verts[1].xyz,axis);
+        VectorScale(pos,.5f,pos);VectorScale(side,.5f,side);VectorScale(axis,.5f,axis);
+        Com_Memcpy(tint.rgba,&p->verts[0].modulate,4);
+        RB_BloodDrop(pos,side,axis,tint);
+        return;
+    }
 
 #ifdef USE_VBO
 	VBO_Flush();
@@ -276,6 +291,10 @@ static void RB_SurfacePolychain( const srfPoly_t *p ) {
 		tess.texCoords[0][numv][0] = p->verts[i].st[0];
 		tess.texCoords[0][numv][1] = p->verts[i].st[1];
 		tess.vertexColors[numv] = p->verts[ i ].modulate;
+        if (tess.shader->bloodParticle==3 && tess.vertexColors[numv].rgba[3]<96) {
+            float t=tess.vertexColors[numv].rgba[3]/96.f;
+            tess.vertexColors[numv].rgba[3]=(byte)(96.f*t*t*(2.f-t)+.5f);
+        }
 
 		numv++;
 	}
@@ -1447,6 +1466,8 @@ static void RB_SurfaceEntity( const surfaceType_t *surfType ) {
 #ifdef USE_VBO
 	VBO_Flush();
 #endif
+	if ( tess.shader->weaponParticle && vk_queue_weapon_effect( tess.shader->weaponParticle ) )
+		return;
 	switch( backEnd.currentEntity->e.reType ) {
 	case RT_SPRITE:
 		RB_SurfaceSprite();
@@ -1461,7 +1482,7 @@ static void RB_SurfaceEntity( const surfaceType_t *surfType ) {
 		RB_SurfaceRailRings();
 		break;
 	case RT_LIGHTNING:
-		RB_SurfaceLightningBolt();
+		if ( !vk.sceneEffects.weaponPipeline || !vk_queue_weapon_effect( 6 ) ) RB_SurfaceLightningBolt();
 		break;
 	default:
 		RB_SurfaceAxis();

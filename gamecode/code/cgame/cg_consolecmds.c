@@ -744,6 +744,7 @@ typedef struct {
 } consoleCommand_t;
 
 static consoleCommand_t	commands[] = {
+    { "ova_skip", CG_LayoutSkip },
 	{ "testgun", CG_TestGun_f },
 	{ "testmodel", CG_TestModel_f },
 	{ "nextframe", CG_TestModelNextFrame_f },

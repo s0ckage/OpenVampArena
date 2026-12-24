@@ -1,10 +1,23 @@
 /* No per-frame file access: lazy route load, confirmed-finish writes, and
  * scoreboard requests only. The same map and effective physics key as PBs. */
 #include "ova_beta090_race_top8.h"
-static struct {int loaded;char key[65];ovaRaceTop_t rows[8];} ovaRaceTop[OVA_RECORD_ROUTES];
+static struct {int loaded,pending;char key[65];ovaRaceTop_t rows[8];} ovaRaceTop[OVA_RECORD_ROUTES];
 static char ovaRaceBoardAnnounced[65];
-static void OVA_RaceTopInvalidate(void) {memset(ovaRaceTop,0,sizeof(ovaRaceTop));ovaRaceBoardAnnounced[0]=0;}
-static void OVA_RaceTopRefresh(int route) {ovaRaceTop[route].loaded=0;}
+/* Prime the worker cache on activation and after a confirmed finish.
+ * One entry per route, no reads or polling work when idle. */
+static int ovaTopQueue[OVA_RECORD_ROUTES],ovaTopHead,ovaTopCount,ovaTopNext;
+static void OVA_RaceTopInvalidate(void) {
+    memset(ovaRaceTop,0,sizeof(ovaRaceTop));
+    ovaRaceBoardAnnounced[0]=0;
+    ovaTopHead=ovaTopCount=ovaTopNext=0;
+}
+static void OVA_RaceTopRefresh(int route) {
+    if(route<0 || route>=OVA_RECORD_ROUTES)return;
+    ovaRaceTop[route].loaded=0;
+    if(!ovaRaceTop[route].pending)
+        ovaTopQueue[(ovaTopHead+ovaTopCount++)%OVA_RECORD_ROUTES]=route;
+    ovaRaceTop[route].pending=40;
+}
 static const char *OVA_RaceTopKey(int route) {
     if(!ovaRaceTop[route].key[0] && ovaRecordDir[0] && ovaRaceRulesReady) {
         const char *rules=ovaRaceRecordBanks[ovaRaceRecordBank].hash;
@@ -18,8 +31,8 @@ static const char *OVA_RaceTopKey(int route) {
 static void OVA_RaceTopLoad(int route) {
     char file[224];byte bytes[OVA_TOP8_BYTES];int size;
     if(route<0 || route>=OVA_RECORD_ROUTES || ovaRaceTop[route].loaded)return;
-    ovaRaceTop[route].loaded=1;
     if(!OVA_RaceTopKey(route)[0])return;
+    ovaRaceTop[route].loaded=1;
     Com_sprintf(file,sizeof(file),"%s/%.64s-top8.rec",ovaRecordDir,ovaRaceTop[route].key);
     size=trap_OVA_RecordRead(file,bytes,sizeof(bytes));
     if(size>=-1 && !OVA_Top8Decode(bytes,size,ovaRaceTop[route].key,ovaRaceTop[route].rows)) {
@@ -36,15 +49,29 @@ static void OVA_RaceTopLoad(int route) {
 }
 static void OVA_RaceBoardFrame(void) {
     const char *key=OVA_RaceTopKey(0);
-    if(!key[0] || !strcmp(ovaRaceBoardAnnounced,key))return;
-    if(trap_Cvar_VariableIntegerValue("sv_ovaRaceBoard"))trap_OVA_RaceBoard(ovaRecordDir,key);
-    Q_strncpyz(ovaRaceBoardAnnounced,key,sizeof(ovaRaceBoardAnnounced));
+    int route;
+    if(!key[0])return;
+    if(strcmp(ovaRaceBoardAnnounced,key)){
+        if(trap_Cvar_VariableIntegerValue("sv_ovaRaceBoard"))trap_OVA_RaceBoard(ovaRecordDir,key);
+        Q_strncpyz(ovaRaceBoardAnnounced,key,sizeof(ovaRaceBoardAnnounced));
+        OVA_RaceTopRefresh(0);
+    }
+    if(!ovaTopCount || level.time<ovaTopNext)return;
+    route=ovaTopQueue[ovaTopHead];
+    ovaTopHead=(ovaTopHead+1)%OVA_RECORD_ROUTES;
+    ovaTopCount--;
+    OVA_RaceTopLoad(route);
+    if(!ovaRaceTop[route].loaded && --ovaRaceTop[route].pending>0)
+        ovaTopQueue[(ovaTopHead+ovaTopCount++)%OVA_RECORD_ROUTES]=route;
+    else ovaRaceTop[route].pending=0;
+    ovaTopNext=level.time+50;
 }
 void OVA_RaceScores(gentity_t *ent) {
     int i,c,count=0,route,best;char command[256],name[OVA_NAME_PLAIN_CAPACITY*2];
     static const char hex[]="0123456789abcdef";
     if(g_gametype.integer!=GT_RACE || !ent || !ent->client)return;
     route=ovaRaceTimerMode?0:ovaRaceRuns[ent->s.number].route;
+    if(route<0 || route>=OVA_RECORD_ROUTES)return;
     Com_sprintf(command,sizeof(command),"ova_raceplayers");
     for(i=0;i<level.maxclients && count<8;i++) {
         gentity_t *player=&g_entities[i];

@@ -1,7 +1,7 @@
 /* Extend the existing friend HUD marker. Only current, server-supplied player
  * entities are used. No traces, allocation, file I/O or Cvar writes here. */
 #define OVA_TEAM_POI_ASPECT (350.0f/590.0f)
-#define OVA_TEAM_POI_SCALE 0.75f
+#define OVA_TEAM_POI_SCALE 11.0f
 
 typedef struct {
     float left, right, top, bottom;
@@ -30,7 +30,7 @@ void OVA_BeginTeamPOI(void) {
     ovaPoiProjY=cg.refdef.height/(2*tan(cg.refdef.fov_y*M_PI/360.0f));
     ovaPoiCenterX=cg.refdef.x+0.5f*cg.refdef.width;
     ovaPoiCenterY=cg.refdef.y+0.5f*cg.refdef.height;
-    ovaPoiSize=OVA_TEAM_POI_SCALE*Com_Clamp(24,48,cg_friendHudMarkerSize.value*18);
+    ovaPoiSize=floor(OVA_TEAM_POI_SCALE*Com_Clamp(1,3,cg_friendHudMarkerSize.value)+.5f);
     ovaPoiGap=2*cgs.screenYScale;
 }
 static qboolean OVA_TeamPOIEligible(const centity_t *cent) {
@@ -94,7 +94,7 @@ static void OVA_CaptureTeamPOIHead(const centity_t *cent,const clientInfo_t *ci,
     rect.top=ovaPoiCenterY-ovaPoiProjY*upper[2]*(upper[2]>=0 ? invNear : invFar);
     rect.bottom=ovaPoiCenterY-ovaPoiProjY*lower[2]*(lower[2]<0 ? invNear : invFar);
     if(hasName) {
-        float halfName=0.5f*OVA_PLAYER_NAME_HEIGHT*cgs.screenYScale*
+        float halfName=0.30f*OVA_PLAYER_NAME_HEIGHT*cgs.screenYScale*
             MIN(18,ci->ovaPreparedName.counts[OVA_NAME_STATIC_SLOT]);
         rect.left=MIN(rect.left,poi->x-halfName);
         rect.right=MAX(rect.right,poi->x+halfName);

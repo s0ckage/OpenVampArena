@@ -3241,6 +3241,19 @@ static shader_t *FinishShader( void ) {
 	qboolean	fogCollapse;
 	shaderStage_t *lastStage[NUM_TEXTURE_BUNDLES];
 
+    if (r_legacyParticles->integer && r_pbr->integer && !r_picmip->integer) {
+        if (!Q_stricmp(shader.name,"ova/blood/compact_drop_red")) shader.bloodParticle=1;
+        else if (!Q_stricmp(shader.name,"ova/blood/flesh_spray_red")) shader.bloodParticle=2;
+        else if (!Q_stricmpn(shader.name,"ova/blood/wet_pool_",19)) shader.bloodParticle=3;
+    }
+    if (!r_picmip->integer && vk.sceneEffects.weaponPipeline) {
+        if (!Q_stricmp(shader.name,"ova/weapon/rocket_fireball")) shader.weaponParticle=7;
+        else if (!Q_stricmp(shader.name,"openvamparena/rlboom")) shader.weaponParticle=1;
+        else if (!Q_stricmp(shader.name,"openvamparena/glboom")) shader.weaponParticle=2;
+        else if (!Q_stricmp(shader.name,"openvamparena/opacity/rocket")) shader.weaponParticle=3;
+        else if (!Q_stricmp(shader.name,"openvamparena/opacity/grenade")) shader.weaponParticle=4;
+        else if (!Q_stricmp(shader.name,"openvamparena/beamThin")) shader.weaponParticle=5;
+    }
 	hasLightmapStage = qfalse;
 	vertexLightmap = qfalse;
 	colorBlend = qfalse;
@@ -3567,12 +3580,12 @@ static shader_t *FinishShader( void ) {
                     !Q_stristr(tex,"sky/") && !Q_stristr(tex,"effects/");
                 const qboolean player=shader.lightmapIndex==LIGHTMAP_NONE && pStage->numTexBundles==1 &&
                     pStage->bundle[0].rgbGen==CGEN_LIGHTING_DIFFUSE &&
-                    (!Q_stricmpn(tex,"models/players/",15) || !Q_stricmpn(tex,"ova/ql/models/players/",22)) &&
+                    (src->reliefNormal || !Q_stricmpn(tex,"models/players/",15) || !Q_stricmpn(tex,"ova/ql/models/players/",22)) &&
                     !Q_stristr(shader.name,"bright") && !Q_stristr(tex,"bright") &&
-                    !Q_stristr(shader.name,"tone") && !Q_stristr(tex,"tone") &&
+                    (!Q_stricmpn(tex,"textures/ova_gore/gibs/",23) || (!Q_stristr(shader.name,"tone") && !Q_stristr(tex,"tone"))) &&
                     !Q_stristr(shader.name,"color") && !Q_stristr(shader.name,"skinflat");
                 if ((world || player) && R_SurfaceRelief(src,player,
-                    world?materialHeightNormal.path:materialNormal.path,materialPbr.path)) {
+                    world && src->reliefHeight ? materialHeightNormal.path : materialNormal.path,materialPbr.path)) {
                     materialHeightNormal.clamp=materialNormal.clamp=materialPbr.clamp=qfalse;
                 }
             }
@@ -3793,6 +3806,7 @@ static shader_t *FinishShader( void ) {
 
 			if ( pStage->worldParallaxMap ) {
 				def.shader_type = TYPE_WORLD_PARALLAX;
+				def.materialMaps |= VK_MATERIAL_PARALLAX;
 				if ( pStage->worldParallaxAOMap )
 					def.materialMaps |= VK_WORLD_MATERIAL_AO;
 				pStage->tessFlags = TESS_ST0 | TESS_ST1 | TESS_NNN;
@@ -3970,7 +3984,10 @@ static shader_t *FinishShader( void ) {
                 }
             }
 			if ( i == 0 && shader.lightmapIndex >= 0 && shader.lightmapIndex < tr.numLightmaps &&
-			     tr.lightDirections && tr.lightDirections[shader.lightmapIndex] &&
+			     ( ( tr.lightDirections && tr.lightDirections[shader.lightmapIndex] ) ||
+			       ( !pStage->worldParallaxMap && !pStage->worldMaterialAO && !r_picmip->integer &&
+			         r_pbr->integer && r_normalMapping->integer && vk.drawDescriptorCount > VK_DESC_WORLD_PARALLAX_AO &&
+			         ( materialNormal.path[0] || materialHeightNormal.path[0] ) ) ) &&
 			     ( pStage->worldMaterialAO ? vk.drawDescriptorCount > VK_DESC_WORLD_BAKED_AO : pStage->numTexBundles == 2 ) &&
 			     pStage->mtEnv == GL_MODULATE &&
 			     !pStage->depthFragment && !( pStage->stateBits & ( GLS_BLEND_BITS | GLS_ATEST_BITS ) ) &&
@@ -3988,14 +4005,14 @@ static shader_t *FinishShader( void ) {
 						( normal->clamp ? IMGFLAG_CLAMPTOEDGE : 0 ) );
 				if ( pStage->worldBakedNormalMap ) {
 					int fog;
-					pStage->worldBakedDirectionMap = tr.lightDirections[shader.lightmapIndex];
+					pStage->worldBakedDirectionMap = tr.lightDirections ? tr.lightDirections[shader.lightmapIndex] : NULL;
 					pStage->tessFlags |= TESS_NNN | TESS_ST0 | TESS_ST1;
 					shader.tessFlags |= TESS_NNN;
 					for ( fog = 0; fog <= (int)shader.fogCollapse; ++fog ) {
 						Vk_Pipeline_Def baked;
 						vk_get_pipeline_def( pStage->vk_pipeline[fog], &baked );
 						baked.shader_type = TYPE_WORLD_PARALLAX;
-						baked.materialMaps = VK_WORLD_MATERIAL_BAKED_DIRECTION;
+						baked.materialMaps = pStage->worldBakedDirectionMap ? VK_WORLD_MATERIAL_BAKED_DIRECTION : 0;
 						if ( pStage->worldParallaxMap )
 							baked.materialMaps |= VK_MATERIAL_PARALLAX;
 						if ( pStage->worldMaterialAO )
@@ -4068,7 +4085,7 @@ static shader_t *FinishShader( void ) {
 					descriptor = litStage->worldMaterialAO ? VK_DESC_WORLD_DIRECTION_AO_PBR : VK_DESC_WORLD_BAKED_AO;
 				else if ( litStage->worldParallaxAOMap )
 					descriptor = VK_DESC_WORLD_BAKED_AO;
-				else if ( litStage->worldParallaxMap || litStage->worldMaterialAO )
+				else if ( litStage->worldParallaxMap || litStage->worldBakedNormalMap || litStage->worldMaterialAO )
 					descriptor = VK_DESC_WORLD_PARALLAX_AO;
 				else
 					descriptor = VK_DESC_TEXTURE2;
@@ -4427,11 +4444,12 @@ shader_t *R_FindShader( const char *name, int lightmapIndex, qboolean mipRawImag
 			ri.Printf( PRINT_ALL, "*SHADER* %s\n", name );
 		}
 
+		tr.legacyHint=lightmapIndex==LIGHTMAP_2D ? 0 : R_LegacyShaderHint(strippedName,shaderText);
 		if ( !ParseShader( &shaderText, qfalse ) ) {
 			// had errors, so use default shader
 			shader.defaultShader = qtrue;
 		}
-
+        tr.legacyHint=0;
 		return FinishShader();
 	}
 
@@ -4453,7 +4471,9 @@ shader_t *R_FindShader( const char *name, int lightmapIndex, qboolean mipRawImag
 			flags |= IMGFLAG_CLAMPTOEDGE;
 		}
 
+		tr.legacyHint=lightmapIndex==LIGHTMAP_2D ? 0 : R_LegacyShaderHint(strippedName,NULL);
 		image = R_FindImageFile( name, flags );
+        tr.legacyHint=0;
 		if ( !image ) {
 			ri.Printf( PRINT_DEVELOPER, "Couldn't find image file for shader %s\n", name );
 			shader.defaultShader = qtrue;

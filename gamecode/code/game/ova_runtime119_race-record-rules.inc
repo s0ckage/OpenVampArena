@@ -33,7 +33,7 @@ void OVA_RaceMovementChanged(const char *hash) {
         memset(&ovaRaceRecordBanks[bank],0,sizeof(ovaRaceRecordBanks[bank]));
         Q_strncpyz(ovaRaceRecordBanks[bank].hash,hash,sizeof(ovaRaceRecordBanks[bank].hash));
     }
-    ovaRaceRecordBank=bank;OVA_RacePersistInvalidate();
+    ovaRaceRecordBank=bank;OVA_RacePersistInvalidate();OVA_RaceGhostPreload();
     for(i=0;i<MAX_CLIENTS;i++) {
         memset(&ovaRaceRuns[i],0,sizeof(ovaRaceRuns[i]));
         OVA_RaceTimerReset(&ovaRaceTimerRuns[i],0);

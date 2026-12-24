@@ -963,6 +963,7 @@ qboolean RE_BeginRegistration( glconfig_t *glconfigOut ) {
 	RE_ClearScene();
 
 	tr.registered = qtrue;
+    tr.legacyRegistration=qtrue;
 	return qtrue;
 }
 

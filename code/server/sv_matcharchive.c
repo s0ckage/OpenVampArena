@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 #include "server.h"
+#include "../qcommon/ova_race_ghost.h"
 #include "../../gamecode/code/qcommon/ova_admin_store.h"
 
 #include <errno.h>
@@ -1248,6 +1249,75 @@ static qboolean Race_ValidKey( const char *key ) {
 	return key[64] == '\0';
 }
 
+/* A ghost is optional playback data, never part of record adjudication.
+ * This bounded SPSC queue keeps the much larger poses out of the match WAL.
+ * Only the server thread reuses slots, so it can read pending writes over
+ * a map change while the worker publishes an immutable slot. */
+#define RACE_GHOST_SLOTS 8
+typedef struct {
+	char key[65];
+	int bank;
+	byte data[sizeof(raceGhostHeader_t) + OVA_RACE_GHOST_SAMPLES * OVA_RACE_GHOST_POSE_BYTES];
+	int bytes;
+} ghostWrite_t;
+static struct {
+	archiveAtomic_t head, tail, ioError;
+	ghostWrite_t writes[RACE_GHOST_SLOTS];
+} ghostQueue;
+
+int SV_RaceGhostIO( const char *key, int bank, void *header, void *poses, int bytes, qboolean pending ) {
+	raceGhostHeader_t h;
+	ghostWrite_t *slot;
+	unsigned head, tail;
+	if ( !archiveQueue.records || Archive_Load( &archiveQueue.stopped ) ||
+	     Archive_Load( &archiveQueue.stopping ) || !Race_ValidKey( key ) || ( bank != 0 && bank != 1 ) ) return 0;
+	memcpy( &h, header, sizeof(h) );
+	head = Archive_Load( &ghostQueue.head );
+	tail = Archive_Load( &ghostQueue.tail );
+	if ( pending ) {
+		while ( head != tail ) {
+			raceGhostHeader_t queued;
+			slot = &ghostQueue.writes[--head % RACE_GHOST_SLOTS];
+			if ( slot->bank != bank || strcmp( slot->key, key ) ) continue;
+			memcpy( &queued, slot->data, sizeof(queued) );
+			if ( bytes < slot->bytes - (int)sizeof(queued) || ( h.finish && h.finish <= queued.finish ) ) return -1;
+			memcpy( header, &queued, sizeof(queued) );
+			memcpy( poses, slot->data + sizeof(queued), slot->bytes - sizeof(queued) );
+			return 1;
+		}
+		return 0;
+	}
+	if ( h.magic != OVA_RACE_GHOST_MAGIC || h.count < 2 || h.count > OVA_RACE_GHOST_SAMPLES ||
+	     bytes != h.count * OVA_RACE_GHOST_POSE_BYTES || h.step < 50 || h.step > 1600 ||
+	     h.finish <= 0 || h.finish > h.step * h.count + 200 ||
+	     head - tail >= RACE_GHOST_SLOTS ) return 0;
+	slot = &ghostQueue.writes[head % RACE_GHOST_SLOTS];
+	memcpy( slot->key, key, sizeof(slot->key) );
+	slot->bank = bank;
+	slot->bytes = (int)sizeof(h) + bytes;
+	memcpy( slot->data, &h, sizeof(h) );
+	memcpy( slot->data + sizeof(h), poses, bytes );
+	Archive_Store( &ghostQueue.head, head + 1 );
+	Archive_Wake();
+	return 1;
+}
+
+static qboolean Race_GhostProcess( void ) {
+	const unsigned tail = Archive_Load( &ghostQueue.tail );
+	const ghostWrite_t *slot = &ghostQueue.writes[tail % RACE_GHOST_SLOTS];
+	char dir[MAX_OSPATH], path[MAX_OSPATH];
+	if ( tail == Archive_Load( &ghostQueue.head ) ) return qfalse;
+	if ( snprintf( dir, sizeof(dir), "%s%crace-ghosts", archiveQueue.raceRoot, PATH_SEP ) >= (int)sizeof(dir) ||
+	     snprintf( path, sizeof(path), "%s%c%s-%i.dat", dir, PATH_SEP, slot->key, slot->bank ) >= (int)sizeof(path) ||
+	     !Rank_Directory( dir ) || !Archive_Publish( path, slot->data, slot->bytes, qtrue ) ) {
+		Archive_Store( &ghostQueue.ioError, 1 );
+		return qfalse;
+	}
+	Archive_Store( &ghostQueue.ioError, 0 );
+	Archive_Store( &ghostQueue.tail, tail + 1 );
+	return qtrue;
+}
+
 static qboolean Race_ValidFinish( const raceFinish_t *finish ) {
 	return memchr( finish->personal, '\0', sizeof(finish->personal) ) &&
 		memchr( finish->top, '\0', sizeof(finish->top) ) &&
@@ -2107,6 +2177,7 @@ static void *Archive_Worker( void *unused )
 		const qboolean adminProgress = AdminStoreProcess();
 		const qboolean raceProgress = !Archive_Load( &archiveQueue.stopping ) && Race_ReadProcess();
 		const qboolean indexProgress = !Archive_Load( &archiveQueue.stopping ) && RankIndex_Process();
+		const qboolean ghostProgress = readPosition == head && Race_GhostProcess();
 		if ( readPosition != head ) {
 			if ( !batchEncoded && (readPosition == durableEnd || (outputBlocked && durableEnd != head)) ) {
 				if ( readPosition == durableEnd ) {
@@ -2167,8 +2238,8 @@ static void *Archive_Worker( void *unused )
 				}
 				if ( rankRecovered ) Archive_ReserveIds( qtrue );
 			}
-		} else if ( !awardProgress && !commProgress && !raceProgress && !adminProgress && !indexProgress &&
-			!Archive_Wait( Archive_Load( &awardQueue.ioError ) || Archive_Load( &commQueue.ioError ) || Archive_Load( &adminStore.ioError ) ||
+		} else if ( !awardProgress && !commProgress && !raceProgress && !adminProgress && !indexProgress && !ghostProgress &&
+			!Archive_Wait( Archive_Load( &ghostQueue.ioError ) || Archive_Load( &awardQueue.ioError ) || Archive_Load( &commQueue.ioError ) || Archive_Load( &adminStore.ioError ) ||
 				Archive_Load( &rankIndex.state ) == RANK_INDEX_REQUEST ) ) {
 			break;
 		}
@@ -2177,6 +2248,7 @@ static void *Archive_Worker( void *unused )
 		while ( Profile_Process( &awardQueue ) ) {}
 		while ( Profile_Process( &commQueue ) ) {}
 		while ( AdminStoreProcess() ) {}
+		while ( Race_GhostProcess() ) {}
 	}
 	Archive_Unlock();
 stopped:
@@ -2849,9 +2921,15 @@ int SV_MatchArchiveReplayStatus( int match ) {
 }
 
 void SV_MatchArchivePoll( void ) {
-	unsigned completed, aborted, error, awardError, commError, adminError, adminPublished, adminDurable;
+	static unsigned lastGhostError;
+	unsigned completed, aborted, error, awardError, commError, adminError, adminPublished, adminDurable, ghostError;
 	if ( !archiveQueue.records ) {
 		return;
+	}
+	ghostError = Archive_Load( &ghostQueue.ioError );
+	if ( ghostError != lastGhostError ) {
+		lastGhostError = ghostError;
+		Com_Printf( "OVA_RACE_GHOST: %s\n", ghostError ? "storage unavailable, retrying" : "writer recovered" );
 	}
 	completed = Archive_Load( &archiveQueue.completed );
 	aborted = Archive_Load( &archiveQueue.aborted );
@@ -2912,6 +2990,8 @@ void SV_MatchArchiveShutdown( void ) {
 		Archive_Pause();
 	}
 	SV_MatchArchivePoll();
+	if ( Archive_Load( &ghostQueue.head ) != Archive_Load( &ghostQueue.tail ) )
+		Com_Printf( "OVA_RACE_GHOST: shutdown left unpublished ghosts\n" );
 	if ( Archive_Load( &archiveQueue.head ) != Archive_Load( &archiveQueue.tail ) ) {
 		Com_Printf( "OVA_MATCH_ARCHIVE: shutdown left unpublished events\n" );
 	}

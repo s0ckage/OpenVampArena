@@ -61,28 +61,12 @@ static const vec4_t ovaWhite = { 1.0f, 1.0f, 1.0f, 1.0f };
 static const vec4_t ovaBlue  = { 0.08f, 0.18f, 1.0f, 1.0f };
 static const vec4_t ovaRed   = { 1.0f, 0.08f, 0.08f, 1.0f };
 /* Permanent live HUD only; event/scoreboard colors retain their own opacity. */
-static const vec4_t ovaHudWhite={1,1,1,.75f};
-static const vec4_t ovaHudRed={1,.08f,.08f,.75f};
-static const vec4_t ovaHudBlue={.08f,.18f,1,.75f};
+static vec4_t ovaHudWhite={1,1,1,.75f};
+static vec4_t ovaHudRed={1,.47f,.53f,.85f};
+static vec4_t ovaHudBlue={.53f,.73f,1,.85f};
+static int OL_NameEffects(void);
 
-static int OVA_HudAtoi( const char *s ) {
-	int sign;
-	int value;
-
-	sign = 1;
-	value = 0;
-	if ( !s ) return 0;
-	if ( *s == '-' ) {
-		sign = -1;
-		s++;
-	}
-	while ( *s >= '0' && *s <= '9' ) {
-		value = value * 10 + ( *s - '0' );
-		s++;
-	}
-	return value * sign;
-}
-
+qboolean OVA_WireInteger(const char *text,int *out);
 #include "ova_runtime119_hud_health.h"
 
 static void OVA_DrawPlayerPortrait(float x,float y,float w,float h,int clientNum,qboolean scoreboard);
@@ -164,45 +148,43 @@ static const char *OVA_WeaponShortName( int weapon ) {
 	}
 }
 
-void OVA_ParseHudState( void ) {
-	ovaHudServerTime = OVA_HudAtoi( CG_Argv(1) );
-	ovaHudRoundStart = OVA_HudAtoi( CG_Argv(2) );
-	ovaHudRoundSeconds = OVA_HudAtoi( CG_Argv(3) );
-	ovaHudRedAlive = OVA_HudAtoi( CG_Argv(4) );
-	ovaHudBlueAlive = OVA_HudAtoi( CG_Argv(5) );
-	ovaHudRoundNumber = OVA_HudAtoi( CG_Argv(6) );
-	ovaHudRedScore = OVA_HudAtoi( CG_Argv(7) );
-	ovaHudBlueScore = OVA_HudAtoi( CG_Argv(8) );
-    /* Missing fields from an older server hide the new timer safely. */
-    ovaHudTimerPhase=trap_Argc()>=11?OVA_HudAtoi(CG_Argv(9)):0;
-    ovaHudTimerRemaining=trap_Argc()>=11?OVA_HudAtoi(CG_Argv(10)):0;
-	ovaHudStateTime = cg.time;
+void OVA_ParseHudState(void){
+    int i,n=trap_Argc(),v[10]={0};
+    if(n!=9 && n!=11)return;
+    for(i=0;i<n-1;i++){
+        const char *arg=CG_Argv(i+1);
+        if(i==9 && !strcmp(arg,"-1"))v[i]=-1;
+        else if(!OVA_WireInteger(arg,&v[i]))return;
+    }
+    if(v[2]>86400 || v[3]+(double)v[4]>MAX_CLIENTS || v[8]>3 || v[9]>86400000)return;
+    ovaHudServerTime=v[0];ovaHudRoundStart=v[1];ovaHudRoundSeconds=v[2];
+    ovaHudRedAlive=v[3];ovaHudBlueAlive=v[4];ovaHudRoundNumber=v[5];
+    ovaHudRedScore=v[6];ovaHudBlueScore=v[7];ovaHudTimerPhase=v[8];ovaHudTimerRemaining=v[9];
+    ovaHudStateTime=cg.time;
+    if(v[8]==2 && !cg.replayPlayback && !cg.demoPlayback){
+        ovaRoundStatsTime=0;
+        if(cgs.ovaMvpEnd>cg.time)cgs.ovaMvpEnd=cgs.ovaMvpCount=0;
+    }
 }
 
-void OVA_ParseRoundStats( void ) {
-	int argc;
-	int arg;
-	int i;
-
-	for ( i = 0; i < MAX_CLIENTS; i++ ) ovaRoundStats[i].valid = 0;
-
-	argc = trap_Argc();
-	arg = 1;
-	while ( arg + 4 < argc ) {
-		int client;
-
-		client = OVA_HudAtoi( CG_Argv(arg) );
-		if ( client >= 0 && client < MAX_CLIENTS ) {
-			ovaRoundStats[client].valid = 1;
-			ovaRoundStats[client].client = client;
-			ovaRoundStats[client].team = OVA_HudAtoi( CG_Argv(arg + 1) );
-			ovaRoundStats[client].damage = OVA_HudAtoi( CG_Argv(arg + 2) );
-			ovaRoundStats[client].weapon = OVA_HudAtoi( CG_Argv(arg + 3) );
-			ovaRoundStats[client].accuracy = OVA_HudAtoi( CG_Argv(arg + 4) );
-		}
-		arg += 5;
-	}
-	ovaRoundStatsTime = cg.time;
+void OVA_ParseRoundStats(void){
+    int i,j,n=trap_Argc(),v[5];
+    ovaRoundStat_t pending[MAX_CLIENTS];
+    if(!OVA_ENABLED(OVA_MOD_STATS_UI) || n<1 || (n-1)%5 || n>1+5*MAX_CLIENTS)return;
+    memset(pending,0,sizeof(pending));
+    for(i=1;i<n;i+=5){
+        ovaRoundStat_t *row;
+        for(j=0;j<5;j++)if(!OVA_WireInteger(CG_Argv(i+j),&v[j]))return;
+        if(v[0]>=MAX_CLIENTS || pending[v[0]].valid || (v[1]!=TEAM_RED && v[1]!=TEAM_BLUE) ||
+           v[3]>=WP_NUM_WEAPONS || v[4]>100)return;
+        row=&pending[v[0]];row->valid=1;row->client=v[0];row->team=v[1];
+        row->damage=v[2];row->weapon=v[3];row->accuracy=v[4];
+    }
+    memcpy(ovaRoundStats,pending,sizeof(pending));
+    ovaRoundStatsTime=n>1?cg.time:0;
+}
+void CG_ForgetLayoutPlayer(int id){
+    if(id>=0 && id<MAX_CLIENTS)ovaRoundStats[id].valid=0;
 }
 
 static void OVA_DrawAliveCounts(int redAlive, int blueAlive, int sample) {
@@ -520,96 +502,6 @@ static void OVA_DrawMainHud( void ) {
     }
 }
 
-static int OVA_FindRoundStat( int client ) {
-	if ( client < 0 || client >= MAX_CLIENTS ) return -1;
-	if ( !ovaRoundStats[client].valid ) return -1;
-	return client;
-}
-
-static void OVA_DrawRoundStats( void ) {
-	int i;
-	int blueRow;
-	int redRow;
-	int bestBlue;
-	int bestRed;
-	int bestBlueDmg;
-	int bestRedDmg;
-	char name[OVA_NAME_PLAIN_CAPACITY];
-	char line[128];
-
-	if ( ovaRoundStatsTime <= 0 ) return;
-	if ( cg.time - ovaRoundStatsTime > 8000 ) return;
-	if ( cg.showScores ) return;
-	if ( cg.predictedPlayerState.pm_type == PM_INTERMISSION ) return;
-
-	bestBlue = -1;
-	bestRed = -1;
-	bestBlueDmg = -1;
-	bestRedDmg = -1;
-
-	for ( i = 0; i < MAX_CLIENTS; i++ ) {
-		if ( !ovaRoundStats[i].valid ) continue;
-		if ( ovaRoundStats[i].team == TEAM_BLUE && ovaRoundStats[i].damage > bestBlueDmg ) {
-			bestBlueDmg = ovaRoundStats[i].damage;
-			bestBlue = i;
-		}
-		if ( ovaRoundStats[i].team == TEAM_RED && ovaRoundStats[i].damage > bestRedDmg ) {
-			bestRedDmg = ovaRoundStats[i].damage;
-			bestRed = i;
-		}
-	}
-
-	OVA_DrawTextCenter( 320, 128, "ROUND STATS", ovaWhite, 12, 16, 20 );
-	OVA_DrawText( 48, 152, "TEAM BLUE", ovaWhite, 10, 14, 16 );
-	OVA_DrawText( 344, 152, "TEAM RED", ovaWhite, 10, 14, 16 );
-
-	blueRow = 0;
-	redRow = 0;
-
-	/* Use current scoreboard order when available so player ranking remains familiar. */
-	for ( i = 0; i < cg.numScores; i++ ) {
-		score_t *sp;
-		int client;
-		int statIndex;
-		int x;
-		int y;
-		int bold;
-
-		sp = &cg.scores[i];
-		client = sp->client;
-		statIndex = OVA_FindRoundStat( client );
-		if ( statIndex < 0 ) continue;
-
-		if ( ovaRoundStats[statIndex].team == TEAM_BLUE ) {
-			if ( blueRow >= 8 ) continue;
-			x = 48;
-			y = 174 + blueRow * 18;
-			blueRow++;
-			bold = ( client == bestBlue );
-		} else if ( ovaRoundStats[statIndex].team == TEAM_RED ) {
-			if ( redRow >= 8 ) continue;
-			x = 344;
-			y = 174 + redRow * 18;
-			redRow++;
-			bold = ( client == bestRed );
-		} else {
-			continue;
-		}
-
-        {int used=CG_FitName(name,sizeof(name),cgs.clientinfo[client].ovaPlainName,12,qtrue);
-         while(used++<12)Q_strcat(name,sizeof(name)," ");}
-        Com_sprintf(line,sizeof(line),"%s %4i DMG  %-3s %3i%%",
-			name,
-			ovaRoundStats[statIndex].damage,
-			OVA_WeaponShortName( ovaRoundStats[statIndex].weapon ),
-			ovaRoundStats[statIndex].accuracy );
-
-		OVA_DrawText( x, y, line, ovaWhite, 8, 12, 31 );
-		if ( bold )
-			OVA_DrawText( x + 1, y, line, ovaWhite, 8, 12, 31 );
-	}
-}
-
 #include "ova_runtime119_player_portrait.inc"
 
 /* First use of a head's OpenGL draw state can stall the presentation thread.
@@ -641,7 +533,6 @@ static void OVA_ScoreHeader(void);
 typedef enum { OVA_PANEL_ROUND, OVA_PANEL_MATCH, OVA_PANEL_RANK } ovaPanelPhase_t;
 static float OVA_PanelEntrance( int start );
 static void OVA_PanelHeader( const char *title, int start, ovaPanelPhase_t phase );
-static void OVA_MvpBar(float x,float y,float w,float h,const float *ink);
 static void OVA_DrawRoundMvpWeapons(int slot);
 static void OVA_ScoreWrapName(float x,float y,const char *name,float firstWidth,float width,const float *ink,int maxLines);
 #include "ova_beta090_mvp_model.inc"
@@ -690,12 +581,15 @@ static void OVA_ScoreWrapName(float x,float y,const char *name,float firstWidth,
         OVA_ScoreText(x,y+row*14,line,ink,11,available,0);
     }
 }
+#include "ova_layout_client.inc"
 static qboolean OVA_DrawRaceScoreboard(void) {
     int i,client,y,shownPlayers=0,shownRecords=0;char time[32],name[128],label[64];
     vec4_t plate={.012f,.012f,.016f,.80f},stripe[2]={{.078f,.078f,.086f,.88f},{.098f,.098f,.11f,.88f}};
     vec4_t self={.20f,.13f,.16f,.94f},heading={.16f,.16f,.172f,.94f},muted={.714f,.714f,.737f,1};
     if(cgs.gametype!=GT_RACE || (!cg.showScores && cg.predictedPlayerState.pm_type!=PM_INTERMISSION))return qfalse;
     if(cg.scoresRequestTime+1000<cg.time){cg.scoresRequestTime=cg.time;trap_SendClientCommand("score");}
+    if(!olBoardTime)olBoardTime=cg.time;
+    if(OL_Draw(cg.showScores?OL_RACE:OL_RECORD,olBoardTime))return qtrue;
     trap_OVA_HudTransform(.90f, 32 * cgs.screenXScale, 6 * cgs.screenYScale);
     OVA_ScoreHeader();
     OVA_HudRect(16,108,260,30,heading);OVA_HudRect(288,108,336,30,heading);
@@ -712,7 +606,9 @@ static qboolean OVA_DrawRaceScoreboard(void) {
             if(client>=0 && client<MAX_CLIENTS && cgs.clientinfo[client].infoValid) {
                 OVA_HudRect(16,y,260,25,client==cg.clientNum?self:stripe[i&1]);
                 if(client==cg.clientNum)OVA_HudRect(16,y,1,25,ovaWhite);
-                CG_DrawPreparedName(OVA_HudX(24),y+8,&cgs.clientinfo[client].ovaPreparedName,ovaWhite,
+                if(OL_NameEffects())CG_DrawPreparedName(OVA_HudX(24),y+8,&cgs.clientinfo[client].ovaPreparedName,ovaWhite,
+                    16*.46f*OVA_HudWidthScale(),16,(int)(132/(16*.46f)));
+                else CG_DrawStaticName(OVA_HudX(24),y+8,&cgs.clientinfo[client].ovaPreparedName,ovaWhite,
                     16*.46f*OVA_HudWidthScale(),16,(int)(132/(16*.46f)));
                 OVA_RaceScoreTime(time,sizeof(time),cg.ovaRacePlayerBest[i]);
                 OVA097_RowText(268,y+8,time,ovaWhite,16,104,qtrue);shownPlayers++;
@@ -6894,6 +6790,10 @@ static qboolean CG_DrawAccuracyWindows(qboolean preview) {
         trap_SendClientCommand("accsubscribe");
     }
 
+    if(!preview){
+        if(!olAccTime)olAccTime=cg.time;
+        if(OL_Draw(OL_ACC,olAccTime))return qtrue;
+    }
     for (weapon = WP_GAUNTLET; weapon < WP_NUM_WEAPONS; ++weapon) {
         if (weapon <= WP_PLASMAGUN ||
             (weapon != WP_GRAPPLING_HOOK && cg_weapons[weapon].weaponIcon))
@@ -6912,6 +6812,7 @@ static qboolean CG_DrawAccuracyWindows(qboolean preview) {
         const float cell = 5.3f * scale;
         const char *first = labels[column][0];
         const char *second = labels[column][1];
+        if (!preview && !(ovaPolicy.accuracy & (1<<column))) continue;
         if (!preview && column == 0 && cg.warmup) {
             first = "Warmup";
             second = NULL;
@@ -6933,6 +6834,7 @@ static qboolean CG_DrawAccuracyWindows(qboolean preview) {
             const float cell = 5.5f * scale;
             const char *text = preview ? (row < 2 ? "\xe2\x80\x94" : "45%") :
                 current ? cg.ovaAccuracyText[weapon - 1][column] : "\xe2\x80\x94";
+            if (!preview && !(ovaPolicy.accuracy & (1<<column))) continue;
             CG_DrawUnicodeStringExtFloat(center - CG_DrawStrlen(text) * cell * .5f,
                 y + 2, text, colorWhite, qtrue, qfalse, cell, 12, 0);
         }
@@ -6948,6 +6850,12 @@ qboolean CG_DrawAccboard( void ) {
 
         if( !cg.showAcc ){
                 return qfalse;
+        }
+        if (cgs.gametype == GT_ELIMINATION && !ovaPolicy.accuracy){
+            vec4_t bg={.08f,.08f,.09f,.95f};
+            CG_FillRect(479,ACCBOARD_YPOS,151,24,bg);
+            CG_DrawStringExtFloat(488,ACCBOARD_YPOS+6,"ACCURACY UNAVAILABLE",colorWhite,qtrue,qfalse,6,12,0);
+            return qtrue;
         }
         if (cgs.gametype == GT_ELIMINATION && cg.ovaAccuracyWindows)
                 return CG_DrawAccuracyWindows(qfalse);
@@ -7392,22 +7300,47 @@ static void CG_ShowHelpMotdOverlay(void) {
 
 
 /* OVA115: visible lines grow upward above the fixed engine chat input. */
+/* Glyph height and row pitch are independent. Snap the pitch in pixels
+ * and reserve space for the descenders and the one-pixel shadow. */
+static float OVA_ChatPitch(float height){
+    float scale=MAX(.25f,cgs.screenYScale);
+    return (ceil(height*scale)+MAX(2,ceil(height*scale*.16f)))/scale;
+}
+static void OVA_ChatPanel(float top,float height,float alpha,float width){
+    vec4_t panel={.065f,.065f,.073f,1},accent={.46f,.08f,.17f,.94f};
+    if(olChat){
+        if(alpha>.8f){Vector4Copy(olChat->palette[0],panel);}
+        else {Vector4Copy(olChat->bg,panel);}
+        Vector4Copy(olChat->edge,accent);
+    }else panel[3]=alpha;
+    CG_FillRect(4,top,MIN(width,CG_HudChatRight()-4),height,panel);
+    CG_FillRect(4,top,1,height,accent);
+}
 static float OVA_DrawBottomConsole(console_t *console, int maxlines, int time,
         float bottom, float sizeX, float sizeY) {
     int lines, capacity;
-    float top = cg.scoreBoardShowing ? 396.0f : 240.0f;
+    float pitch=OVA_ChatPitch(sizeY);
+    float top = cg.scoreBoardShowing ? 371.0f : 240.0f;
     if (sizeY <= 0 || sizeX <= 0 || maxlines <= 0 || bottom <= top)
         return bottom;
-    capacity = (int)((bottom - top) / sizeY);
+    capacity = (int)((bottom - top) / pitch);
     if(console->ovaHelpLines && cg.time>=console->ovaHelpAt && cg.time-console->ovaHelpAt<time)
         maxlines=MAX(maxlines,console->ovaHelpLines);
     maxlines = MIN(CG_GetChatHeight(maxlines), capacity);
     if (maxlines <= 0) return bottom;
     lines = CG_ConsoleCountCurrentLines(console, maxlines, time);
     if (!lines) return bottom;
-    bottom -= lines * sizeY;
-    CG_DrawGenericConsole(console, maxlines, time, 8, (int)bottom,
-            sizeX, sizeY, qfalse);
+    bottom -= lines * pitch;
+    {
+        float span=0,cell=sizeX;
+        int i;
+        if(cgs.screenXScale>0)cell=MAX(1,(int)(cell*cgs.screenXScale+.5f))/cgs.screenXScale;
+        for(i=console->insertIdx-lines;i<console->insertIdx;i++)
+            span=MAX(span,console->span[i%CONSOLE_MAXHEIGHT]);
+        OVA_ChatPanel(bottom-2,lines*pitch+4,.54f,MAX(152,14+span*cell*2));
+        for(i=0;i<lines;i++)CG_DrawConsoleRow(console,(console->insertIdx-lines+i)%CONSOLE_MAXHEIGHT,
+            8,bottom+i*pitch,colorWhite,sizeX,sizeY);
+    }
     return bottom - 4;
 }
 
@@ -7419,18 +7352,21 @@ static void OVA_DrawChatHistory(float minimumY, int maxLines) {
     int row,first,count,limit=MAX(1,MIN(CONSOLE_MAXHEIGHT,cg_chatHistoryLines.integer));
     float sizeY=CG_ConsoleAdjustSizeY(cg_chatSizeY.value)*cg_fontScale.value;
     float sizeX=CG_ConsoleAdjustSizeX(cg_chatSizeX.value)*cg_fontScale.value;
-    float bottom=428.0f,top;vec4_t panel={0,0,0,.80f},ink={1,1,1,1};
+    float bottom=428.0f,top,pitch;vec4_t ink={1,1,1,1};
     console_t *history=&cgs.ovaChatHistory;
     if(sizeY<=0 || sizeX<=0)return;
     if (maxLines > 0) limit = MIN(limit, maxLines);
-    /* Preserve the requested line count even on low-resolution displays. */
-    if(sizeY*limit>380.0f){sizeX*=380.0f/(sizeY*limit);sizeY=380.0f/limit;}
-    if (minimumY > 0) limit = MIN(limit, (int)((bottom - minimumY - 4) / sizeY));
+    pitch=OVA_ChatPitch(sizeY);
+    if(pitch*limit>380.0f){
+        float h=MAX(6.0f,380.0f/limit-2);
+        if(h<sizeY){sizeX*=h/sizeY;sizeY=h;pitch=OVA_ChatPitch(h);}
+    }
+    limit=MIN(limit,(int)(MIN(380.0f,bottom-minimumY-4)/pitch));
     count=MIN(limit,history->insertIdx);first=history->insertIdx-count;
-    if(count<=0)return;top=bottom-count*sizeY;
-    CG_FillRect(4,top-4,632,count*sizeY+8,panel);
+    if(count<=0)return;top=bottom-count*pitch;
+    OVA_ChatPanel(top-4,count*pitch+8,.87f,632);
     for(row=0;row<count;row++)CG_DrawConsoleRow(history,(first+row)%CONSOLE_MAXHEIGHT,
-        8,top+row*sizeY,ink,sizeX,sizeY);
+        8,top+row*pitch,ink,sizeX,sizeY);
 }
 
 static void CG_DrawConsoles(void) {
@@ -7493,12 +7429,17 @@ static void CG_DrawMapGenerationNotice(void) {
 	}
 }
 
-void CG_DrawLiveReplayOverlay( void ) {
-	if ( !cg.snap || !cg_draw2D.integer ) return;
+int CG_DrawLiveReplayOverlay(int kind,int start) {
+    olLast=-1;
+    if ( !cg.snap || !cg_draw2D.integer ) return 0;
 	cg.scoreBoardShowing = cg.showScores && CG_DrawScoreboard();
 	cg.accBoardShowing = qfalse;
 	OVA_HUD_DRAW(OVA_HUD_ACCURACY, cg.accBoardShowing = CG_DrawAccboard());
 	OVA_HUD_DRAW(OVA_HUD_CHAT, CG_DrawConsoles());
+    if(start>0 && !cg.showScores && !cg.showAcc && !cgs.ovaShowChatHistory &&
+       ((kind==561 && OVA_ENABLED(OVA_MOD_POTM) && OL_Draw(OL_POTM,start)) ||
+        (kind==562 && OVA_ENABLED(OVA_MOD_SERIES) && OL_Draw(OL_SERIES,start))))return 561;
+    return 0;
 }
 
 static void CG_Draw2D(stereoFrame_t stereoFrame)
@@ -7520,6 +7461,7 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 	if ( cg.replayFreecam && cg.snap->ps.pm_type != PM_INTERMISSION ) {
 		cg.scoreBoardShowing = cg.showScores && CG_DrawScoreboard();
 		OVA_HUD_DRAW(OVA_HUD_KILLFEED, OVA_DrawKillFeed());
+		OVA_HUD_DRAW(OVA_HUD_ACCURACY, cg.accBoardShowing=CG_DrawAccboard());
 		if (OVA_ScoreboardChat() || cgs.ovaShowChatHistory) OVA_HUD_DRAW(OVA_HUD_CHAT, CG_DrawConsoles());
 		return;
 	}
@@ -7549,10 +7491,12 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
     }
 
 	if ( cg.snap->ps.pm_type == PM_INTERMISSION ) {
-        if(!OVA_DrawRankEnd())CG_DrawIntermission();
+        if(cg.showScores || !OVA_DrawRankEnd())CG_DrawIntermission();
+        cg.accBoardShowing=qfalse;
+        OVA_HUD_DRAW(OVA_HUD_ACCURACY, cg.accBoardShowing=CG_DrawAccboard());
 		CG_DrawMapGenerationNotice();
         if (!OVA_EndShotPending()) { OVA_HUD_DRAW(OVA_HUD_VOTE, CG_DrawVote()); OVA_HUD_DRAW(OVA_HUD_VOTE, CG_DrawTeamVote()); }
-        if(!OVA_EndShotPending() && (cg_newConsole.integer || cgs.ovaShowChatHistory || OVA_ScoreboardChat()))OVA_HUD_DRAW(OVA_HUD_CHAT, CG_DrawConsoles());
+        if((!OVA_EndShotPending() && cg_newConsole.integer) || cgs.ovaShowChatHistory || OVA_ScoreboardChat())OVA_HUD_DRAW(OVA_HUD_CHAT, CG_DrawConsoles());
 		return;
 	}
 
@@ -7708,7 +7652,7 @@ static void CG_Draw2D(stereoFrame_t stereoFrame)
 	CG_DrawMapGenerationNotice();
     OVA_HUD_DRAW(OVA_HUD_KILLFEED, OVA_DrawKillFeed());
     OVA_HUD_DRAW(OVA_HUD_NOTICE, OVA_DrawRoundDrawNotice());
-    if(!OVA_EndShotPending() && (cg_newConsole.integer || cgs.ovaShowChatHistory || OVA_ScoreboardChat()))OVA_HUD_DRAW(OVA_HUD_CHAT, CG_DrawConsoles());
+    if((!OVA_EndShotPending() && cg_newConsole.integer) || cgs.ovaShowChatHistory || OVA_ScoreboardChat())OVA_HUD_DRAW(OVA_HUD_CHAT, CG_DrawConsoles());
     if(cg_showPreRound.integer && cgs.gametype==GT_ELIMINATION && cg.warmup>cg.time && !cg.showScores) {
         OVA_HUD_DRAW(OVA_HUD_NOTICE, OVA_DrawTextCenter(320,42,"PREPARE YOUR TEAM",colorWhite,10,15,0));
     }
@@ -7771,8 +7715,14 @@ void CG_DrawHudSample(int element, int health) {
         break;
     case OVA_HUD_CROSSHAIR: CG_DrawCrosshair(); break;
     case OVA_HUD_CHAT:
-        CG_DrawStringExtFloat(8, 389, "Vamp: good game", ovaHudWhite, qtrue, qtrue, 6, 11, 0);
-        CG_DrawStringExtFloat(8, 405, "Runner: ready", ovaHudWhite, qtrue, qtrue, 6, 11, 0);
+        {
+            float w=CG_ConsoleAdjustSizeX(cg_chatSizeX.value)*cg_fontScale.value;
+            float h=CG_ConsoleAdjustSizeY(cg_chatSizeY.value)*cg_fontScale.value;
+            float pitch=OVA_ChatPitch(h);
+            OVA_ChatPanel(426-2*pitch,2*pitch+4,.54f,152);
+            CG_DrawStringExtFloat(8,428-2*pitch,"Vamp: good game",ovaHudWhite,qtrue,qtrue,w,h,0);
+            CG_DrawStringExtFloat(8,428-pitch,"Runner: ready",ovaHudWhite,qtrue,qtrue,w,h,0);
+        }
         break;
     case OVA_HUD_FOLLOW:
         OVA_DrawTextCenter(320, 116, "Runner", ovaHudWhite, 8, 16, 0);
@@ -7836,7 +7786,9 @@ void CG_DrawActive( stereoFrame_t stereoView ) {
 		if ( cg.filmStyle ) CG_DrawCrosshair();
 		return;
 	}
+    OL_BeginFrame();
 	CG_Draw2D(stereoView);
+    OL_Extras();
     if(!cg.levelShot && cg_draw2D.integer && !OVA_EndShotPending() && !CG_OVAPresentationActive()){OVA_DrawRoundMvp();}
     OVA_ClientRecordingFrame(stereoView);
 }

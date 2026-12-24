@@ -588,6 +588,27 @@ typedef struct {
 	int base_level_height;
 } Image_Upload_Data;
 
+// Linear-light box reduction for opaque, tiled map colour only. The
+// shared conversion tables are initialized once, during loading.
+static float lmLinear[256];
+static byte lmEncode[4097];
+static void LM_Transfer(void);
+static int LM_Protected(const char *name);
+static void R_MapMip(byte *pixels,int w,int h) {
+    int x,y,c,out=0;
+    const int stride=w*4, next=h>1?stride:0, right=w>1?4:0;
+    LM_Transfer();
+    for (y=0;y<h;y+=2) for (x=0;x<w;x+=2) {
+        const byte *s=pixels+y*stride+x*4;
+        for (c=0;c<3;c++) {
+            float sum=lmLinear[s[c]]+lmLinear[s[c+right]]+
+                lmLinear[s[c+next]]+lmLinear[s[c+next+right]];
+            pixels[out++]=lmEncode[(int)(sum*1024.f+.5f)];
+        }
+        pixels[out++]=255;
+    }
+}
+
 static void generate_image_upload_data( image_t *image, byte *data, Image_Upload_Data *upload_data ) {
 	
 	qboolean mipmap = (image->flags & IMGFLAG_MIPMAP) ? qtrue : qfalse;
@@ -599,6 +620,16 @@ static void generate_image_upload_data( image_t *image, byte *data, Image_Upload
 	unsigned* scaled_buffer;
 	int mip_level_size;
 	int miplevel;
+    int smooth=0;
+    if (data && picmip && mipmap && tr.mapLoading && r_picmip->integer>=2 &&
+        !Q_stricmpn(image->imgName,"textures/",9) && !LM_Protected(image->imgName) &&
+        !(image->flags & (IMGFLAG_LIGHTMAP|IMGFLAG_NOSCALE|IMGFLAG_NOLIGHTSCALE|IMGFLAG_CLAMPTOEDGE)) &&
+        width>0 && height>0 && width<=4096 && height<=4096 &&
+        !(width&(width-1)) && !(height&(height-1))) {
+        int i;
+        for (i=0;i<width*height && data[i*4+3]==255;i++) {}
+        smooth=i==width*height;
+    }
 
 	Com_Memset( upload_data, 0, sizeof( *upload_data ) );
 
@@ -700,7 +731,8 @@ static void generate_image_upload_data( image_t *image, byte *data, Image_Upload
 
 	// Use the normal mip-mapping to go down from [width, height] to [scaled_width, scaled_height] dimensions.
 	while (width > scaled_width || height > scaled_height) {
-		R_MipMap(data, data, width, height);
+		if (smooth) R_MapMip(data,width,height);
+		else R_MipMap(data, data, width, height);
 
 		width >>= 1;
 		if (width < 1) width = 1;
@@ -726,7 +758,8 @@ static void generate_image_upload_data( image_t *image, byte *data, Image_Upload
 	
 	if ( mipmap ) {
 		while (scaled_width > 1 && scaled_height > 1) {
-			R_MipMap((byte *)scaled_buffer, (byte *)scaled_buffer, scaled_width, scaled_height);
+			if (smooth) R_MapMip((byte *)scaled_buffer,scaled_width,scaled_height);
+			else R_MipMap((byte *)scaled_buffer, (byte *)scaled_buffer, scaled_width, scaled_height);
 
 			scaled_width >>= 1;
 			if (scaled_width < 1) scaled_width = 1;
@@ -1060,6 +1093,27 @@ image_t *R_CreateImage( const char *name, const char *name2, byte *pic, int widt
 	image->flags = flags;
 	image->width = width;
 	image->height = height;
+	// Texture-coloured bolts keep their local palette. Sample only at
+	// registration, weighting by the visible energy of each texel.
+	if ( pic && vk.sceneEffects.weaponPipeline && !r_picmip->integer &&
+	     ( !Q_stricmpn(name,"textures/oafx/lbeam",19) || !Q_stricmpn(name,"textures/oafx/lightning",23) ||
+	       !Q_stricmpn(name,"gfx/misc/lightning",18) || !Q_stricmpn(name,"gfx/misc/ratlg",14) ) ) {
+		int x,y,k;
+		vec3_t rgb={0,0,0};
+		float peak;
+		for ( y=0; y<height; y+=MAX(1,height/32) ) {
+			for ( x=0; x<width; x+=MAX(1,width/32) ) {
+				const byte *px=pic+4*((size_t)y*width+x);
+				float weight=(float)px[3]*MAX(px[0],MAX(px[1],px[2]));
+				for ( k=0;k<3;k++ ) rgb[k]+=px[k]*weight;
+			}
+		}
+		peak=MAX(rgb[0],MAX(rgb[1],rgb[2]));
+		if ( peak>0 ) {
+			for ( k=0;k<3;k++ ) image->boltTint.rgba[k]=(byte)(255.f*(rgb[k]/peak)+.5f);
+			image->boltTint.rgba[3]=255;
+		}
+	}
 
 	if ( namelen > 6 && Q_stristr( image->imgName, "maps/" ) == image->imgName && Q_stristr( image->imgName + 6, "/lm_" ) != NULL ) {
 		// external lightmap atlases stored in maps/<mapname>/lm_XXXX textures
@@ -1312,6 +1366,7 @@ static void R_FilterFloorGrain(const char *name, byte *rgba, int w, int h) {
     ri.Free(src);
 }
 
+static image_t *R_LegacyUpload(const char *,const char *,byte *,int,int,imgFlags_t);
 image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
 {
 	image_t	*image, *mipmapVariant = NULL;
@@ -1401,6 +1456,8 @@ image_t	*R_FindImageFile( const char *name, imgFlags_t flags )
 		return mipmapVariant;
 	}
 
+    image=R_LegacyUpload(name,localName,pic,width,height,flags);
+    if (image) { ri.Free(pic); return image; }
 	OVA_QLSurfaceDetail(name,pic,width,height);
     if (tr.mapLoading && r_pbr->integer && r_normalMapping->integer &&
         r_specularMapping->integer && !r_picmip->integer && localName &&
@@ -1472,54 +1529,58 @@ static void R_ReliefFilter(const byte *src, byte *smooth, unsigned short *rows, 
 }
 
 static void R_BakeRelief(byte *dst, const byte *source, int w, int h, int player, int metal) {
-    int x, row;
-    byte *smooth = NULL;
-    const byte *y = source;
-    if (!player) {
-        /* Reuse the as yet unwritten normal plane for the intermediate rows. */
-        smooth = ri.Malloc(w*h);
-        R_ReliefFilter(source,smooth,(unsigned short *)dst,w,h);
-        y = smooth;
-    }
-    for (row=0; row<h; ++row) for (x=0; x<w; ++x) {
-        const int i = row*w+x;
-        byte *n = dst+4*i, *p = n+4*w*h;
-#define SAMPLE(dx,dy) R_ReliefTap(y,w,h,x+(dx),row+(dy),player)
-        int l=SAMPLE(-1,0), r=SAMPLE(1,0), u=SAMPLE(0,-1), d=SAMPLE(0,1);
-        int local = (l+r+u+d+SAMPLE(-3,0)+SAMPLE(3,0)+SAMPLE(0,-3)+SAMPLE(0,3)+4)/8;
-        int cavity = MAX(-44, MIN(44, local-y[i]));
-        float dx, dy, z;
-        if (player) {
-            dx=.0026f*(2*(l-r)+SAMPLE(-2,0)-SAMPLE(2,0));
-            dy=.0026f*(2*(u-d)+SAMPLE(0,-2)-SAMPLE(0,2));
-        } else {
-            /* Keep persistent seams. Limit the slope of painted high-contrast
-             * stripes and keep noisy areas rough instead of mirror bright. */
-            const int grain=abs(source[i]-y[i]);
-            const float k=metal ? .00130f : .00155f;
-            float gain;
-            dx=k*(2*(l-r)+SAMPLE(-2,0)-SAMPLE(2,0));
-            dy=k*(2*(u-d)+SAMPLE(0,-2)-SAMPLE(0,2));
-            gain=1.f/sqrtf(1.f+(metal ? 32.f : 22.f)*(dx*dx+dy*dy));
-            dx*=gain; dy*=gain;
-            cavity=MAX(-3,MIN(8,(local-y[i])/3));
-            local=MAX(0,local-MIN(60,grain*2));
+    int x,row;
+    const int count=w*h;
+    byte *field=dst+4*count;
+    byte *y=field+count;
+    const float gain=player?.0024f:metal?.0037f:.0050f;
+    /* The unused material plane holds both scratch images. Model atlases
+     * cannot wrap. Never filter the padding of one island into another. */
+    if(!player) R_ReliefFilter(source,y,(unsigned short*)dst,w,h);
+    else memcpy(y,source,count);
+    for(row=0;row<h;row++) for(x=0;x<w;x++) {
+        const int i=row*w+x;
+#define TAP(dx,dy) R_ReliefTap(y,w,h,x+(dx),row+(dy),player)
+        const int l=TAP(-1,0),r=TAP(1,0),u=TAP(0,-1),d=TAP(0,1);
+        const int nearSum=l+r+u+d-4*y[i];
+        const int left=TAP(-3,0),right=TAP(3,0),up=TAP(0,-3),down=TAP(0,3);
+        const int farSum=left+right+up+down-4*y[i];
+        /* Require consistent curvature at two scales. Ramps, clipped
+         * highlights, fine alternating noise and atlas cuts carry no depth. */
+        const int flank=MAX(MIN(left,right),MIN(up,down));
+        int groove=nearSum>0 && farSum>0 && flank>y[i]+1 ? MIN(32,MIN(nearSum,farSum)/2) : 0;
+        if(player) {
+            int step=MAX(MAX(abs(l-y[i]),abs(r-y[i])),MAX(abs(u-y[i]),abs(d-y[i])));
+            if(x<3 || row<3 || x>=w-3 || row>=h-3 || step>42 ||
+               y[i]<20 || y[i]>223)groove=0;
+            groove=MIN(12,groove);
         }
-        z = 127.f/sqrtf(1.f+dx*dx+dy*dy);
-#undef SAMPLE
-        n[0]=(byte)((player?128.f:128.5f)+dx*z);
-        n[1]=(byte)((player?128.f:128.5f)+dy*z);
-        n[2]=(byte)((player?128.f:128.5f)+z);
-        n[3]=(byte)(128-cavity*2);
-        /* Smoothness, metal fraction, occlusion, coverage. A dark albedo
-         * alone must not turn into a hole or a polished metal surface. */
-        p[0]=(byte)(player ? (metal?106:72)+y[i]/6-cavity/2 : (metal?90:32)+local/10-cavity/2);
-        p[1]=metal?22:0;
-        p[2]=(byte)(MAX(0,cavity)*(player?1:2));
-        p[3]=255;
+        field[i]=(byte)groove;
+#undef TAP
     }
-    if (smooth) ri.Free(smooth);
+    for(row=0;row<h;row++) for(x=0;x<w;x++) {
+        const int i=row*w+x;
+        byte *n=dst+4*i;
+#define TAP(dx,dy) R_ReliefTap(field,w,h,x+(dx),row+(dy),player)
+        float dx=gain*(TAP(1,0)-TAP(-1,0)+.4f*(TAP(2,0)-TAP(-2,0)));
+        float dy=gain*(TAP(0,1)-TAP(0,-1)+.4f*(TAP(0,2)-TAP(0,-2)));
+        float z=127.f/sqrtf(1.f+dx*dx+dy*dy);
+#undef TAP
+        n[0]=(byte)(128.5f+dx*z);
+        n[1]=(byte)(128.5f+dy*z);
+        n[2]=(byte)(128.5f+z);
+        n[3]=255;
+    }
+    /* Expand backwards so no unread scratch byte is overwritten. */
+    for(x=count-1;x>=0;x--) {
+        int cavity=field[x]/4;
+        byte *p=field+4*x;
+        p[0]=(byte)((metal?103:51)-cavity);p[1]=metal?22:0;
+        p[2]=(byte)cavity;p[3]=255;
+    }
 }
+
+#include "legacy_surface.inc"
 
 qboolean R_SurfaceRelief(image_t *src, qboolean player, char *normal, char *pbr) {
     char path[MAX_QPATH];
@@ -1534,7 +1595,7 @@ qboolean R_SurfaceRelief(image_t *src, qboolean player, char *normal, char *pbr)
         Q_strncpyz(pbr,src->reliefPbr->imgName,MAX_QPATH);
         return qtrue;
     }
-    if(src->reliefChecked || w<16 || h<16 || w>4096 || h>4096 ||
+    if(!tr.legacyRegistration || src->reliefChecked || w<16 || h<16 || w>4096 || h>4096 ||
        tr.numImages+2>MAX_DRAWIMAGES || tr.reliefCount>=384) return qfalse;
     src->reliefChecked=qtrue;
     if (src->flags & IMGFLAG_CLAMPTOEDGE) flags|=IMGFLAG_CLAMPTOEDGE;
@@ -1566,7 +1627,7 @@ qboolean R_SurfaceRelief(image_t *src, qboolean player, char *normal, char *pbr)
         key=(key^luma[i])*16777619u;
     }
     ri.Free(pic);
-    Com_sprintf(path,sizeof(path),"cache/materials/v4-%x-%x-%x-%x.bin",key,w,h,player?2:metal);
+    Com_sprintf(path,sizeof(path),"cache/materials/v6-%x-%x-%x-%x.bin",key,w,h,player?2:metal);
     if(ri.FS_ReadRendererCache(path,&cached,bytes)==bytes) {
         maps=(byte*)cached;
         ++tr.reliefHits;

@@ -97,21 +97,18 @@ vec3 cinemaGrade(vec3 color, float strength) {
     return mix(color, max(graded, 0.0), strength);
 }
 
+// Grade the scene before display encoding. Keep a single white point:
+// hue comes from the surface and the light, including in the shadows.
 vec3 technicolorGrade(vec3 color, float strength) {
-	float y = dot(color, sRGB);
-	float tone = clamp(y, 0.0, 1.0);
-	float reserve = 1.0 - smoothstep(0.58, 1.05, max(max(color.r, color.g), color.b));
-	vec3 balanced = vec3(dot(color, vec3(1.12, -0.045, -0.075)),
-	                     dot(color, vec3(-0.042, 1.082, -0.040)),
-	                     dot(color, vec3(-0.032, -0.052, 1.084)));
-    float cool = (1.0 - smoothstep(0.18, 0.62, tone)) * smoothstep(0.01, 0.12, tone);
-    float warm = smoothstep(0.22, 0.68, tone) * (1.0 - smoothstep(0.80, 1.10, tone));
-    vec3 graded = filmChroma(mix(color,balanced,0.74 * reserve),y,0.40);
-    graded *= vec3(1.0 - 0.12 * cool + 0.18 * warm,
-                   1.0 + 0.04 * cool + 0.028 * warm,
-                   1.0 + 0.24 * cool - 0.14 * warm);
-    graded += vec3(0.35 * tone * (tone - 0.38) * (1.0 - tone));
-	return mix(color, max(graded, 0.0), strength);
+    float y = dot(color, sRGB);
+    float pivot = smoothstep(.035, .37, y);
+    float curve = .83 + .24 * pivot;
+    // Fade back to unity towards emissive peaks, never invert the HDR slope.
+    curve = mix(curve, 1., smoothstep(.38, .96, y));
+    // Mild adaptation to warm baked light, weighted away from emitters.
+    float adapt = smoothstep(.01,.08,y) * (1. - smoothstep(.24,.68,y));
+    vec3 balance = vec3(1.) + vec3(-.051,.004,.105) * adapt;
+    return mix(color, filmChroma(color, y, .14) * balance * curve, strength);
 }
 
 void main() {
@@ -139,7 +136,17 @@ void main() {
 		base = mix(base, luma, greyscale);
 	}
 
-	if ( gamma != 1.0 )
+    // Fold the renderer's post-gamma overbright into exposure for Cinema.
+    // One continuous shoulder in scene space, before the display transfer.
+    bool film = effects.grade == 4 && effects.toneMap != 0 && effects.cinemaStrength > 0;
+    if (film) {
+        vec3 scene = max(base, vec3(0.)) * pow(obScale, 1. / max(gamma, .01));
+        float peak = max(scene.r, max(scene.g, scene.b));
+        float excess = max(peak - .54, 0.);
+        scene *= (.54 + excess / (1. + excess / .46)) / max(.54, peak);
+        out_color = vec4(pow(scene, vec3(gamma)), 1.);
+    }
+    else if ( gamma != 1.0 )
 	{
 		out_color = vec4(pow(max(base, vec3(0.0)), vec3(gamma)) * obScale, 1);
 	}
@@ -148,7 +155,7 @@ void main() {
 		out_color = vec4(base * obScale, 1);
 	}
 
-	if ( effects.toneMap != 0 ) {
+	if ( effects.toneMap != 0 && !film ) {
 		const float knee = 0.72;
 		const float shoulder = 1.0 - knee;
 		float peak = max(out_color.r, max(out_color.g, out_color.b));

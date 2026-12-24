@@ -65,7 +65,8 @@ int OVA_ScoreboardAccuracy(const gclient_t *cl) {
     const ovaScorePhase_t *phase=&cl->pers.ovaScorePhase;
     int shots=OVA_VisibleScoreCounter(cl,cl->accuracy_shots,phase->shots);
     int hits=OVA_VisibleScoreCounter(cl,cl->accuracy_hits,phase->hits);
-    return shots>0 ? (int)(100.0*hits/shots) : 0;
+    if(g_gametype.integer==GT_ELIMINATION && !(ovaPolicy.board&OVA_BOARD_WEAPON))return 0;
+    return shots>0 ? (int)(100.0*MIN(shots,MAX(0,hits))/shots) : 0;
 }
 
 static void OVA_MatchScoreStats(int id,int *v) {
@@ -120,6 +121,8 @@ void OVA_SendScoreStats(gentity_t *ent) {
     int ids[MAX_CLIENTS],count=0,i,j,part,parts,v[OVA_SCORE_FIELDS];
     char packet[MAX_STRING_CHARS],row[160];
     if(g_gametype.integer!=GT_ELIMINATION || (ent->r.svFlags&SVF_BOT))return;
+    if(!(ovaPolicy.board & (OVA_BOARD_KD|OVA_BOARD_DAMAGE|OVA_BOARD_WEAPON|OVA_BOARD_MVP)) &&
+       !OVA_ENABLED(OVA_MOD_RANK_UI))return;
     for(i=0;i<level.maxclients;i++)if(level.clients[i].pers.connected==CON_CONNECTED)ids[count++]=i;
     parts=MAX(1,(count+OVA_SCORE_ROWS_PER_PACKET-1)/OVA_SCORE_ROWS_PER_PACKET);
     if(ovaScoreSerial>=1000000000)ovaScoreSerial=0;ovaScoreSerial++;
@@ -127,6 +130,10 @@ void OVA_SendScoreStats(gentity_t *ent) {
         int rows=MIN(OVA_SCORE_ROWS_PER_PACKET,count-part*OVA_SCORE_ROWS_PER_PACKET);
         Com_sprintf(packet,sizeof(packet),"ova_stats2 %i %i %i %i",ovaScoreSerial,part,parts,rows);
         for(j=0;j<rows;j++) {i=ids[part*OVA_SCORE_ROWS_PER_PACKET+j];OVA_MatchScoreStats(i,v);
+            if(!(ovaPolicy.board & OVA_BOARD_KD))v[1]=v[2]=0;
+            if(!(ovaPolicy.board & OVA_BOARD_DAMAGE))v[3]=0;
+            if(!(ovaPolicy.board & OVA_BOARD_WEAPON))v[4]=v[5]=v[6]=v[7]=v[8]=0;
+            if(!(ovaPolicy.board & OVA_BOARD_MVP))v[9]=0;
             Com_sprintf(row,sizeof(row)," %i %i %i %i %i %i %i %i %i %i %i",i,v[0],v[1],v[2],v[3],v[4],v[5],v[6],v[7],v[8],v[9]);
             Q_strcat(packet,sizeof(packet),row);}
         trap_SendServerCommand(ent-g_entities,packet);

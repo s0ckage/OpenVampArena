@@ -2377,33 +2377,29 @@ void G_Damage( gentity_t *targ, gentity_t *inflictor, gentity_t *attacker,
 
 	/* OPENVAMPARENA_RUNTIME26_VAMPIRE_DAMAGE:
 	 * heal from real enemy damage to armor plus health, never from overkill;
-	 * synchronize playerstate immediately so the HUD reflects the gain. */
+	 * limit only the gain, preserving health already above the Vamp cap. */
 	/* Environmental attacker credit remains for scoring, never Vamp healing. */
 	if ( (mod==MOD_GAUNTLET || mod==MOD_MACHINEGUN || mod==MOD_SHOTGUN ||
 	      mod==MOD_GRENADE || mod==MOD_GRENADE_SPLASH || mod==MOD_ROCKET ||
 	      mod==MOD_ROCKET_SPLASH || mod==MOD_LIGHTNING || mod==MOD_RAILGUN ||
 	      mod==MOD_PLASMA || mod==MOD_PLASMA_SPLASH) &&
 	     g_vampire.value > 0.0f && attacker->client && targ->client &&
-		(targ != attacker) && !(OnSameTeam(targ, attacker)) &&
-		attacker->health > 0 && targ->health > 0 ) {
+		attacker->health > 0 && attacker->health < g_vampireMaxHealth.integer &&
+		targ->health > 0 && targ != attacker && !OnSameTeam(targ, attacker) ) {
 		int vampireDamage = take + asave;
 		int victimPool = targ->health + asave;
 		int vampireHeal;
 		if ( vampireDamage > victimPool ) vampireDamage = victimPool;
 		vampireHeal = (int)((float)vampireDamage * g_vampire.value);
 		if ( vampireHeal > 0 ) {
-			const int before = attacker->health;
-			attacker->health += vampireHeal;
-			if ( attacker->health > g_vampireMaxHealth.integer )
-				attacker->health = g_vampireMaxHealth.integer;
+			const int room = g_vampireMaxHealth.integer - attacker->health;
+			const int gained = vampireHeal < room ? vampireHeal : room;
+			int *keys = &attacker->client->ps.stats[STAT_MOVEMENT_KEYS];
+			const unsigned total = (OVA_VAMP_HEAL(*keys) + gained) & OVA_VAMP_HEAL_MAX;
+			attacker->health += gained;
 			attacker->client->ps.stats[STAT_HEALTH] = attacker->health;
-			if ( attacker->health > before ) {
-				const int gained = attacker->health - before;
-				int *keys = &attacker->client->ps.stats[STAT_MOVEMENT_KEYS];
-				const unsigned total = (OVA_VAMP_HEAL(*keys) + gained) & OVA_VAMP_HEAL_MAX;
-				*keys = (*keys & ~OVA_VAMP_HEAL_BITS) | (total << OVA_VAMP_HEAL_SHIFT);
-				OVA_RecordArenaHealing(attacker, gained);
-			}
+			*keys = (*keys & ~OVA_VAMP_HEAL_BITS) | (total << OVA_VAMP_HEAL_SHIFT);
+			OVA_RecordArenaHealing(attacker, gained);
 		}
 	}
 

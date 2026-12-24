@@ -45,6 +45,9 @@ static void OVA_AccuracyWindow(int subject, ovaAccuracyWindow_t *state) {
         }
         counts[2][0] = OVA_MatchAdd(match ? match->weaponShots[w] : 0, shots);
         counts[2][1] = OVA_MatchAdd(match ? match->weaponHits[w] : 0, hits);
+        if (!(ovaPolicy.accuracy & 1)) counts[0][0]=counts[0][1]=0;
+        if (!(ovaPolicy.accuracy & 2)) counts[1][0]=counts[1][1]=0;
+        if (!(ovaPolicy.accuracy & 4)) counts[2][0]=counts[2][1]=0;
     }
 }
 
@@ -56,7 +59,7 @@ static void OVA_UpdateAccuracyWindows(void) {
     qboolean prepared[MAX_CLIENTS];
     int id;
 
-    if (g_gametype.integer != GT_ELIMINATION) return;
+    if (g_gametype.integer != GT_ELIMINATION || !ovaPolicy.accuracy) return;
     memset(prepared, 0, sizeof(prepared));
     for (id = 0; id < level.maxclients; ++id) {
         const gclient_t *client = &level.clients[id];

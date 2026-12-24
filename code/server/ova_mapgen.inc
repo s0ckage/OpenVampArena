@@ -303,12 +303,11 @@ void SV_PollGeneratedMap(void) {
 	// The existing client treats an empty result as clearing the notice.
 	if (com_sv_running->integer)
 		SV_SendServerCommand(NULL,"ova_mapgen result \"\"");
-	if (SV_SpawnServer(map,qfalse,!*sv_generatedProfile,qfalse)) {
+	if (SV_SpawnServer(map,qfalse,!*sv_generatedProfile,qfalse,qfalse)) {
 		sv_generatedTransitionServerId = sv.serverId;
 	} else {
 		SV_GeneratorPhaseNotice("Could not load the generated map. The current map remains active.",qtrue);
 	}
-	Cvar_Set("sv_cheats","0");
 #ifndef DEDICATED
 	return;
 

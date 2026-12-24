@@ -528,21 +528,26 @@ static void CG_ParseAccuracy( void ) {
 
 }
 /* The complete packet describes one subject. Ignore truncated updates. */
+#include "ova_decimal.h"
 static void CG_ParseAccuracyWindows(void) {
     int weapon, column, arg = 2;
-    int subject = atoi(CG_Argv(1));
-
-    if (trap_Argc() != 2 + (WP_NUM_WEAPONS - 1) * 6 || subject < 0 || subject >= MAX_CLIENTS)
+    int subject;
+    char pending[WP_NUM_WEAPONS-1][3][8];
+    memset(pending,0,sizeof(pending));
+    if (trap_Argc() != 2 + (WP_NUM_WEAPONS - 1) * 6 ||
+        !OVA_WireInteger(CG_Argv(1),&subject) || subject >= MAX_CLIENTS)
         return;
     for (weapon = 0; weapon < WP_NUM_WEAPONS - 1; ++weapon) {
         for (column = 0; column < 3; ++column) {
-            char *text = cg.ovaAccuracyText[weapon][column];
-            int shots = atoi(CG_Argv(arg++));
-            int hits = atoi(CG_Argv(arg++));
+            char *text = pending[weapon][column];
+            int shots,hits;
+            if(!OVA_WireInteger(CG_Argv(arg++),&shots) || !OVA_WireInteger(CG_Argv(arg++),&hits) ||
+               hits>shots)return;
             if (shots <= 0) Q_strncpyz(text, "\xe2\x80\x94", 8);
             else Com_sprintf(text, 8, "%i %%", (int)(100.0 * MIN(shots, MAX(0, hits)) / shots));
         }
     }
+    memcpy(cg.ovaAccuracyText,pending,sizeof(pending));
     cg.ovaAccuracySubject = subject;
     cg.ovaAccuracyValid = qtrue;
 }
@@ -1455,9 +1460,13 @@ static void OVA_ParseVoteTitle(const char *value, char *title, int size, int slo
     Q_strncpyz(title,value,size);
 }
 
+#include "../qcommon/ova_module_decode.h"
+ovaModulePolicy_t ovaPolicy = OVA_POLICY_DEFAULT;
 void CG_SetConfigValues( void ) {
     const char *s;
     int side;
+    OVA_ReadPolicy(&ovaPolicy, CG_ConfigString(CS_OVA_MODULES));
+    CG_LayoutRead(-1);
 
     cgs.voteTime = atoi(CG_ConfigString(CS_VOTE_TIME));
     cgs.voteYes = atoi(CG_ConfigString(CS_VOTE_YES));
@@ -1532,7 +1541,12 @@ static void CG_ApplyConfigString( int num ) {
 	str = CG_ConfigString( num );
 
 	// do something with it if necessary
-	if ( num == CS_MUSIC ) {
+	if(num>=CS_OVA_LAYOUTS && num<CS_OVA_LAYOUTS+OVA_LAYOUT_SLOTS){
+        CG_LayoutRead(num);
+    } else if ( num == CS_OVA_MODULES ) {
+        OVA_ReadPolicy(&ovaPolicy, str);
+        CG_LayoutRead(num);
+    } else if ( num == CS_MUSIC ) {
 		CG_StartMusic();	
 	} else if ( num == CS_SERVERINFO || num == CS_SYSTEMINFO ) {
 		CG_ParseServerinfo();
@@ -1627,6 +1641,12 @@ static void CG_ReplaySyncConfigStrings( void ) {
 	int i;
 	previous = cgs.gameState;
 	trap_GetGameState( &cgs.gameState );
+    for(i=CS_OVA_MODULES;i<CS_OVA_LAYOUTS+OVA_LAYOUT_SLOTS;i++){
+        if(strcmp(previous.stringData+previous.stringOffsets[i],CG_ConfigString(i))){
+            OVA_ReadPolicy(&ovaPolicy,CG_ConfigString(CS_OVA_MODULES));
+            CG_LayoutRead(-1);break;
+        }
+    }
 	for ( i = 0; i < CS_MAX; ++i ) {
 		if ( strcmp( previous.stringData + previous.stringOffsets[i], CG_ConfigString(i) ) ) {
 			CG_ApplyConfigString( i );
@@ -1672,6 +1692,10 @@ require a reload of all the media
 ===============
 */
 static void OVA_ResetMvpPresentation(void) {
+    CG_LayoutReset();
+    memset(cgs.ovaScoreStatsValid,0,sizeof(cgs.ovaScoreStatsValid));
+    cg.ovaAccuracyValid=qfalse;
+    cg.ovaRaceTopCount=cg.ovaRacePlayerCount=0;
     cgs.ovaMvpRound=cgs.ovaMvpEnd=cgs.ovaMvpCount=0;
     cgs.ovaArenaRound=0;
     memset(cgs.ovaArenaBest,0,sizeof(cgs.ovaArenaBest));
@@ -2463,7 +2487,7 @@ sfxHandle_t CG_ReplayCueSound( int cue, int kind ) {
 		default: return 0;
 		}
 	}
-	if ( kind != OVA_REPLAY_AUDIO_ROUND ) return 0;
+	if ( kind != OVA_REPLAY_AUDIO_ROUND || !OVA_ENABLED(OVA_MOD_CUES) ) return 0;
 	switch ( cue ) {
 	case 0: return cgs.media.countFightSound;
 	case 1: return cgs.media.count1Sound;
@@ -2597,33 +2621,38 @@ static void CG_ServerCommand( void ) {
     }
     if(!strcmp(cmd,"ova_identity")){OVA097_IdentityCommand();return;}
     if(cgs.gametype==GT_RACE && !strcmp(cmd,"ova_raceplayers")) {
-        int i,n=(trap_Argc()-1)/2,client,best;
-        cg.ovaRacePlayerCount=0;
+        int i,j,n=(trap_Argc()-1)/2,client,best,clients[8],times[8];
         if(n>8 || trap_Argc()!=1+2*n)return;
         for(i=0;i<n;i++) {
-            client=atoi(CG_Argv(1+2*i));best=atoi(CG_Argv(2+2*i));
-            if(client<0 || client>=MAX_CLIENTS || best<0 || best>86400000)return;
-            cg.ovaRacePlayers[i]=client;cg.ovaRacePlayerBest[i]=best;
+            if(!OVA_MvpInteger(CG_Argv(1+2*i),&client) || client>=MAX_CLIENTS ||
+               !OVA_MvpInteger(CG_Argv(2+2*i),&best) || best>86400000)return;
+            for(j=0;j<i;j++)if(clients[j]==client)return;
+            clients[i]=client;times[i]=best;
         }
+        memcpy(cg.ovaRacePlayers,clients,n*sizeof(int));
+        memcpy(cg.ovaRacePlayerBest,times,n*sizeof(int));
         cg.ovaRacePlayerCount=n;return;
     }
     if(cgs.gametype==GT_RACE && !strcmp(cmd,"ova_racetop")) {
-        int n=atoi(CG_Argv(2)),route=atoi(CG_Argv(1));
+        int n,route;
+        if(trap_Argc()!=3 || !OVA_MvpInteger(CG_Argv(2),&n) || n>8 ||
+           !OVA_MvpInteger(CG_Argv(1),&route) || route>=128)return;
         cg.ovaRaceTopCount=0;memset(cg.ovaRaceTopNames,0,sizeof(cg.ovaRaceTopNames));
         memset(cg.ovaRaceTopTime,0,sizeof(cg.ovaRaceTopTime));
-        if(trap_Argc()!=3 || n<0 || n>8 || route<0 || route>=128)return;
         cg.ovaRaceTopCount=n;cg.ovaRaceTopRoute=route;return;
     }
     if(cgs.gametype==GT_RACE && !strcmp(cmd,"ova_racetoprow")) {
-        int row=atoi(CG_Argv(1)),time=atoi(CG_Argv(2)),i,hi,lo;char hex[OVA_NAME_PLAIN_CAPACITY*2],name[OVA_NAME_PLAIN_CAPACITY];
-        if(trap_Argc()!=4 || row<0 || row>=cg.ovaRaceTopCount || time<1 || time>86400000)return;
+        int row,time,i,hi,lo;char hex[OVA_NAME_PLAIN_CAPACITY*2],name[OVA_NAME_PLAIN_CAPACITY];
+        if(trap_Argc()!=4 || !OVA_MvpInteger(CG_Argv(1),&row) || row>=cg.ovaRaceTopCount ||
+           cg.ovaRaceTopTime[row] || !OVA_MvpInteger(CG_Argv(2),&time) || time<1 ||
+           time>86400000 || strlen(CG_Argv(3))>=sizeof(hex))return;
         Q_strncpyz(hex,CG_Argv(3),sizeof(hex));
         if(!*hex || strlen(hex)%2 || strlen(hex)>(OVA_NAME_PLAIN_CAPACITY-1)*2)return;
         for(i=0;hex[i*2];i++) {
             hi=hex[i*2];lo=hex[i*2+1];
             hi=hi>='0' && hi<='9'?hi-'0':hi>='a' && hi<='f'?hi-'a'+10:-1;
             lo=lo>='0' && lo<='9'?lo-'0':lo>='a' && lo<='f'?lo-'a'+10:-1;
-            if(hi<0 || lo<0 || (hi*16+lo)<32)return;
+            if(hi<0 || lo<0 || (hi*16+lo)<32 || (hi*16+lo)==127)return;
             name[i]=(char)(hi*16+lo);
         }
         name[i]=0;OVA_TextPlain(cg.ovaRaceTopNames[row],sizeof(cg.ovaRaceTopNames[row]),name);cg.ovaRaceTopTime[row]=time;return;

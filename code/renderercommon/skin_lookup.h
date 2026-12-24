@@ -4,7 +4,10 @@
 
 /* The stock QL shotgun stores its laser as a separate mesh. Match both
  * identifiers before skin and outline overrides, including local HQ tiers. */
-static qboolean R_SkipMeshSurface( const char *model, const char *surface ) {
+static qboolean R_SkipMeshSurface( const char *model, const char *surface, int renderfx ) {
+    // The cgame supplies a separately scalable plume for this projectile.
+    if ((renderfx & RF_OVA_SEPARATE_EXHAUST) && surface[0]=='f' &&
+        (!strcmp(surface,"flash") || !strcmp(surface,"flare"))) return qtrue;
 	return surface[0] == 'w' && !strcmp( surface, "w_shotgun02" ) &&
 		Q_stristr( model, "/shotgun/shotgun" ) != NULL;
 }

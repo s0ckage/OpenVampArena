@@ -107,7 +107,7 @@ static qboolean OVA_DrawMvpModel(float x,float y,float w,float h,int id,int star
     vec3_t angles={0,180,0},light={60,-30,80};int elapsed,taunt,duration,sequence,weapon=WP_MACHINEGUN,renderTaunt=0,tauntPhase=0;
     if(!cg.snap || id<0 || id>=MAX_CLIENTS)return qfalse;ci=CG_OVAMvpAppearance(id);if(!ci)return qfalse;
     if(!ci->infoValid || ci->deferred || !ci->legsModel || !ci->torsoModel || !ci->headModel)return qfalse;
-    elapsed=MAX(0,MIN(OVA_MATCH_MVP_MS,cg.time-start));
+    elapsed=MAX(0,MIN(MAX(OVA_ROUND_MVP_MS,OVA_MATCH_MVP_MS),cg.time-start));
     memset(&view,0,sizeof(view));memset(&legs,0,sizeof(legs));
     memset(&torso,0,sizeof(torso));memset(&head,0,sizeof(head));
     legs.hModel=ci->legsModel;legs.customSkin=ci->legsSkin;
@@ -210,12 +210,15 @@ static void OVA_DrawMvpCard(int id,const char *name,const ovaPreparedName_t *dis
         }
     }
     if(!model)OVA_ScoreText(140,202,"MODEL UNAVAILABLE",muted,11,158,1);
-    OVA_MvpBar(61 + nameShift,350,158,29,wine);
+    OVA_HudRect(61 + nameShift,350,158,29,wine);
     {
         const float cell = 7 * OVA_HudWidthScale();
         const int limit = 150 / 7;
-        CG_DrawPreparedName(OVA_HudX(140 + nameShift) - MIN(limit,display->width)*cell*.5f,
-                            358,display,ovaWhite,cell,14,limit);
+        int effects=OL_NameEffects();
+        int width=effects?display->width:display->counts[OVA_NAME_STATIC_SLOT];
+        float left=OVA_HudX(140+nameShift)-MIN(limit,width)*cell*.5f;
+        if(effects)CG_DrawPreparedName(left,358,display,ovaWhite,cell,14,limit);
+        else CG_DrawStaticName(left,358,display,ovaWhite,cell,14,limit);
     }
     OVA_ScoreText(255,122,"TOTAL DMG",muted,12,164,0);
     Com_sprintf(text,sizeof(text),"%i",m[1]);OVA_ScoreText(255,146,text,ovaWhite,36,match?154:220,0);

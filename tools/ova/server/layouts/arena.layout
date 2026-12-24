@@ -1,0 +1,6 @@
+# Live arena walls | fixed Sans, plain names, no input capture
+# enabled refresh-ms auto-page-ms (0 manual) shoot portrait page-mask highlights
+arena1 1 500 0 1 1 15 1
+# Row heights per thousand, then red, blue, header, body, detail (RGBA)
+235 265 255
+f9af 9bdf cccf ffff dddf

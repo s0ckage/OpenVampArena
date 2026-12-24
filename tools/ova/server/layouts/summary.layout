@@ -1,0 +1,11 @@
+# Round summary, collapses to fit the active roster, up to 8v8.
+v1 summary any 0 any tr -8 70 208 290 111e 5556
+0 2000 90 180 6 4 1 16 16 server
+names.plain
+box 0 0 3 290 712f
+title 11 9 95 11 ffff left mono ROUND
+title 110 9 43 11 bbcf right mono DMG
+title 157 9 40 11 bbcf right mono ACC
+name 11 28 95 12 ffff left mono
+damage 110 28 43 12 ffff right mono
+percent 157 28 40 12 bbcf right mono

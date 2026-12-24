@@ -29,7 +29,12 @@ void main() {
 	float excess = max(level - threshold, soft * soft / (4.0 * knee));
 	float emitter = smoothstep(max(0.0, threshold - knee), threshold + knee * 0.55, level);
 	// Let near-white diffuse surfaces cross the knee without a full halo.
-    float glow = min(1.0, 0.28 * emitter + 1.3 * excess / max(level, 0.001));
+	// Peak extraction can miss a coloured strip just below the knee.
+	// Give saturated emitters headroom only for sub-white thresholds.
+	float chroma = level - min(base.r, min(base.g, base.b));
+	float vivid = extract_mode == 0 ? smoothstep(.16, .48, chroma)
+		* (1.0 - smoothstep(.86, 1.0, threshold)) : 0.0;
+	float glow = min(1.0, (.28 + .59 * vivid) * emitter + 1.3 * excess / max(level, 0.001));
 	if (base_modulate == 1)
 		base *= base;
 	else if (base_modulate != 0)

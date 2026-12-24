@@ -2,6 +2,7 @@
 """Compile the actual game decision functions in a deterministic test fixture."""
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,8 @@ static struct {int maxclients,intermissiontime,intermissionQueued,RedTeamLocked,
 static struct {int integer;double value;} g_gametype,g_ovaBalanceEnable,g_balanceSkillThres;
 static struct {double live,liveSigma;int loading,blocked,lastSwap;} ovaRank[18];
 static int ovaRankUsed=6;
+static int ovaSwapCooldown=2,ovaSwapDelta=50;
+static double ovaSwapImprovement=.10;
 static void OVA_RankPoolReady(void){}
 static int OVA_RankAttach(int id){return id;}
 static int OVA_MaxTeamSize(void){return 8;}
@@ -63,6 +66,15 @@ int main(void){
     }
     assert(OVA_BalancePair(&a,&b) && a<3 && b>=3);
     assert(fabs(1100-2*(skills[a]-skills[b]))<=300);
+    /* With both configurable thresholds zero, exchanging equals or
+     * reversing the same gap must still leave the roster intact. */
+    ovaSwapDelta=0;ovaSwapImprovement=0;
+    for(i=0;i<6;i++)ovaRank[i].live=i==0?2000:1200;
+    assert(!OVA_BalancePair(&a,&b));
+    for(i=0;i<6;i++)ovaRank[i].live=skills[i];
+    ovaSwapImprovement=.10;ovaSwapDelta=3000;
+    assert(!OVA_BalancePair(&a,&b));
+    ovaSwapDelta=50;
     level.RedTeamLocked=1;assert(!OVA_BalancePair(&a,&b));level.RedTeamLocked=0;
     strcpy(level.clients[1].pers.guid,level.clients[3].pers.guid);
     assert(!OVA_BalancePair(&a,&b));level.clients[1].pers.guid[31]='2';
@@ -86,6 +98,12 @@ with tempfile.TemporaryDirectory() as work:
     file=Path(work)/"logic.c"
     exe=file.with_suffix(".exe" if os.name=="nt" else ".test")
     file.write_text(src)
-    subprocess.run([*(sys.argv[1:] or ["cc"]),str(file),"-o",str(exe),"-lm"],check=True)
-    subprocess.run([str(exe)],check=True)
+    compiler = sys.argv[1:] or (["cl"] if os.name=="nt" and shutil.which("cl") else ["cc"])
+    if Path(compiler[0]).stem.lower() in ("cl", "clang-cl"):
+        command = [*compiler, "/nologo", "/std:c11", "/D_CRT_SECURE_NO_WARNINGS",
+                   str(file), "/Fo:" + str(file.with_suffix(".obj")), "/Fe:" + str(exe)]
+    else:
+        command = [*compiler, str(file), "-o", str(exe), "-lm"]
+    subprocess.run(command, check=True)
+    subprocess.run([str(exe)], cwd=work, check=True)
 

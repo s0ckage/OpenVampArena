@@ -3,7 +3,7 @@ static void OVA_ViewNoticeCommand(void) {
         "TEAMS BALANCED\nNEXT ROUND", "BALANCE UNCHANGED\nNO CLEAR GAIN / LIMITED DATA", "AUTOMATIC BALANCE LOCKED\nFIVE ROUND WINS"};
     int kind;
     if(trap_Argc()!=2 || !OVA_MvpInteger(CG_Argv(1),&kind) || kind<0 || kind>4)return;
-    CG_CenterPrint(messages[kind],320,SMALLCHAR_WIDTH);
+    if(!CG_LayoutBalance(messages[kind]))CG_CenterPrint(messages[kind],320,SMALLCHAR_WIDTH);
     if(cgs.media.talkSound)trap_S_StartLocalSound(cgs.media.talkSound,CHAN_LOCAL_SOUND);
 }
 
@@ -31,6 +31,6 @@ static void OVA_BalancePairCommand(void) {
         stage==1?"TEAM BALANCE / 8 SECOND AFTERMATH":"TEAMS BALANCED / NEXT ROUND",
         OVA_NAME_BOUNDARY,redName[0]?redName:"PLAYER",OVA_NAME_BOUNDARY,
         OVA_NAME_BOUNDARY,blueName[0]?blueName:"PLAYER",OVA_NAME_BOUNDARY);
-    CG_CenterPrint(text,320,SMALLCHAR_WIDTH);
+    if(!CG_LayoutBalance(text))CG_CenterPrint(text,320,SMALLCHAR_WIDTH);
     if(cgs.media.talkSound)trap_S_StartLocalSound(cgs.media.talkSound,CHAN_LOCAL_SOUND);
 }

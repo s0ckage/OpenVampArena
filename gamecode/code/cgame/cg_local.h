@@ -21,11 +21,13 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 //
 #include "../qcommon/q_shared.h"
-#include "../qcommon/ova_0975_round_timing.h"
 #include "../qcommon/ova_name_style.h"
 #include "../qcommon/ova_arena_highlights.h"
 #include "../renderer/tr_types.h"
 #include "../game/bg_public.h"
+#define OVA_VM_PRESENTATION
+#include "../qcommon/ova_0975_round_timing.h"
+#undef OVA_VM_PRESENTATION
 void OVA_ImpactContext(const char *caller, int weapon, int entity, int owner, int event,
     int sequence, const vec3_t start, const vec3_t end, const vec3_t velocity);
 void OVA_ImpactLog(const char *fx, const vec3_t origin, const vec3_t normal, int id);
@@ -397,7 +399,13 @@ typedef struct {
     float maxRadius;
 } blastSupport_t;
 
+void CG_ClearGibPoses(void);
+void CG_ForgetGibPose(int id);
+void CG_RecordGibPose(const centity_t *cent,const refEntity_t *legs,const refEntity_t *torso,const refEntity_t *head);
+void CG_DrawGibPose(unsigned token,const refEntity_t *physical);
+
 typedef struct localEntity_s {
+    unsigned gibPoseToken;
 	struct localEntity_s	*prev, *next;
 	leType_t		leType;
 	int				leFlags;
@@ -672,6 +680,7 @@ typedef struct weaponInfo_s {
 
 	qhandle_t		missileModel;
 	qhandle_t		missileFireball;
+    qboolean        nativeExhaust;
 	sfxHandle_t		missileSound;
 	void			(*missileTrailFunc)( centity_t *, const struct weaponInfo_s *wi );
 	float			missileDlight;
@@ -1651,6 +1660,8 @@ typedef struct {
 typedef struct {
 	char	msgs[CONSOLE_MAXHEIGHT][CONSOLE_WIDTH*4+16];
 	int	msgTimes[CONSOLE_MAXHEIGHT];
+    /* OVA Sans advances, in em. All rows of one message share one fit. */
+    float indent[CONSOLE_MAXHEIGHT],span[CONSOLE_MAXHEIGHT];
 	int	insertIdx;
 	int	displayIdx;
     int ovaHelpAt,ovaHelpLines;
@@ -1970,7 +1981,7 @@ extern	vmCvar_t		cg_gun_z;
 extern	vmCvar_t		cg_drawGun;
 extern	vmCvar_t		cg_raceGhost;
 extern vmCvar_t cg_muzzleFlash;
-extern vmCvar_t cg_weaponLight;
+extern vmCvar_t cg_weaponLight, cg_modernWeaponEffects;
 void CG_ProjectileLight(const vec3_t origin, int weapon, float radius, const vec3_t rgb);
 void CG_MuzzleLight(const vec3_t origin, int weapon, int age, qboolean local, float scale, const vec3_t rgb);
 extern vmCvar_t cg_fragAnnouncer;
@@ -2429,7 +2440,17 @@ int CG_AddBufferedRewardSound( sfxHandle_t sfx );
 
 void OVA_UpdateRaceArrivalAudio(void);
 void CG_DrawActiveFrame( int serverTime, stereoFrame_t stereoView, qboolean demoPlayback );
-void CG_DrawLiveReplayOverlay( void );
+int CG_DrawLiveReplayOverlay(int kind,int start);
+void CG_LayoutReset(void);
+void CG_ForgetLayoutPlayer(int id);
+void CG_ArenaPolicy(int enabled,int refresh,int cycle,int manual,int portrait,int pages,int highlights,
+                    const int *heights,const vec4_t *palette);
+float CG_HudChatRight(void);
+void CG_HudDefaults(int element,int dx,int dy,int percent);
+void OVA_MeasureChat(console_t *console,int first);
+void CG_LayoutRead(int index);
+void CG_LayoutSkip(void);
+qboolean CG_LayoutBalance(const char *msg);
 void CG_OVA_LoadRaceWaypoints(void);
 void CG_OVA_RaceVisualProgress(int route);
 extern vmCvar_t cg_ovaArenaDisplays;
@@ -2691,11 +2712,11 @@ void CG_RegisterWeaponModelChoices(void);
 void CG_UpdateWeaponModels(void);
 void CG_UpdateLightningStyle(void);
 /* Render-only percentages, clamped/cached on cvar revision. */
-enum { OVA_OPACITY_EXPLOSION, OVA_OPACITY_RAIL, OVA_OPACITY_PLASMA, OVA_OPACITY_LIGHTNING, OVA_OPACITY_MARKS, OVA_OPACITY_COUNT };
+enum { OVA_OPACITY_EXPLOSION, OVA_OPACITY_RAIL, OVA_OPACITY_PLASMA, OVA_OPACITY_LIGHTNING, OVA_OPACITY_MARKS, OVA_OPACITY_ROCKET_FLAME, OVA_OPACITY_COUNT };
 extern float cg_effectOpacity[OVA_OPACITY_COUNT], cg_effectScale[OVA_OPACITY_COUNT];
 extern vmCvar_t cg_railBaseWidth;
 void CG_AddPlasmaBall(refEntity_t *entity);
-void CG_AddRocketFireball(const refEntity_t *rocket, qhandle_t shader, float scale);
+void CG_AddRocketFireball(refEntity_t *rocket, qhandle_t shader, float scale);
 void CG_RegisterItemVisuals( int itemNum );
 
 void CG_ArenaBoardHit(int owner, const vec3_t point, qboolean hitscan);
@@ -2858,7 +2879,7 @@ void CG_ScorePlum( int client, vec3_t org, int score );
 void CG_DamagePlum( int client, vec3_t org, int damage, int weapon );
 
 void CG_GibPlayer( vec3_t playerOrigin );
-void CG_GibPlayerDirected( vec3_t origin, const vec3_t victimVelocity, const vec3_t attackerOrigin, const vec3_t hitDirection, qboolean hasAttacker, int mod, int damage, int overkill );
+void CG_GibPlayerDirected( int victim, vec3_t origin, const vec3_t victimVelocity, const vec3_t attackerOrigin, const vec3_t hitDirection, qboolean hasAttacker, int mod, int damage, int overkill );
 void CG_BigExplode( vec3_t playerOrigin );
 
 void CG_Bleed( vec3_t origin, vec3_t direction, int entityNum );

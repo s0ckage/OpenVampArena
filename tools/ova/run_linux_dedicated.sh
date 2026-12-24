@@ -52,4 +52,4 @@ while [ "$remaining" -gt 0 ]; do
     shift
     remaining=$((remaining - 1))
 done
-exec "$server" +set fs_basepath "$basepath" +set fs_basegame baseoa +set fs_game openvamparena +set dedicated 1 +set sv_pure 1 "$@"
+exec "$server" +set fs_basepath "$basepath" +set fs_basegame baseoa +set fs_game openvamparena +set dedicated 1 +set sv_pure 1 +exec modules/server.cfg "$@"

@@ -795,7 +795,7 @@ void S_Base_AddLoopingSound( int entityNum, const vec3_t origin, const vec3_t ve
 		} else {
 			loopSounds[entityNum].oldDopplerScale = loopSounds[entityNum].dopplerScale;
 		}
-		loopSounds[entityNum].dopplerScale = lenb/(lena*100);
+		loopSounds[entityNum].dopplerScale = lena > 0.f ? lenb/(lena*100.f) : 1.f;
 		if (loopSounds[entityNum].dopplerScale<=1.0) {
 			loopSounds[entityNum].doppler = qfalse;			// don't bother doing the math
 		} else if (loopSounds[entityNum].dopplerScale>MAX_DOPPLER_SCALE) {

@@ -1134,6 +1134,11 @@
   "Set the amount of gibs.\nDE  Stellen Sie die Menge der Gibs.\nFR  Définissez la quantité de gibs.\nIT  Imposta la quantità di gibs.\nES  Fija la cantidad de gibs.",
   "2"
  ],
+ "cg_gibTransition": [
+  "Effects",
+  "Use the last animated pose to place fragments. Requires Vulkan and r_legacyParticles 1. 0 off, 1 on. Applies on map load.\nDE  Platziert Fragmente anhand der letzten Pose. Benötigt Vulkan und r_legacyParticles 1. 0 aus, 1 ein. Gilt ab dem Laden der Karte.\nFR  Place les fragments selon la dernière pose animée. Nécessite Vulkan et r_legacyParticles 1. 0 non, 1 oui. Au chargement de la carte.\nIT  Posiziona i frammenti in base all’ultima posa. Richiede Vulkan e r_legacyParticles 1. 0 no, 1 sì. Al caricamento della mappa.\nES  Coloca los fragmentos según la última pose. Requiere Vulkan y r_legacyParticles 1. 0 no, 1 sí. Se aplica al cargar el mapa.",
+  "1"
+ ],
  "cg_gibs": [
   "Effects",
   "Show gibs. Zero disables them. Lasts to round end in a match and expires over time in warmup and Race.\nDE  Körperteile anzeigen. 0 schaltet sie aus. Im Match bis Rundenende, im Warmup und Race zeitlich begrenzt.\nFR  Afficher les gibs. Zero les désactive. Dure à la fin ronde dans un match et expire avec le temps dans l'échauffement et la course.\nIT  Mostra gibs. Zero li disabilita. La durata del round termina in una partita e scade nel tempo in warmup e Gara.\nES  Mostrar gibs. Cero los deshabilita. Dura hasta el final redondo en un partido y expira con el tiempo en calentamiento y carrera.",
@@ -2078,6 +2083,16 @@
   "Game",
   "Configure rg sound (Game).\nDE  Konfigurieren Sie den RG-Sound.\nFR  Configurer le son rg.\nIT  Configurare il suono rg.\nES  Configurar el sonido rg.",
   "2"
+ ],
+ "cg_rocketFlameOpacity": [
+  "Effects",
+  "Rocket exhaust opacity, 0–100. Zero hides only the flame. Smoke and explosion settings are independent.\nDE  Deckkraft der Raketenflamme von 0 bis 100. Null blendet nur die Flamme aus. Rauch und Explosion bleiben separat einstellbar.\nFR  Opacité de la flamme de la roquette de 0 à 100. Zéro masque seulement la flamme. La fumée et l’explosion se règlent séparément.\nIT  Opacità della fiamma del razzo da 0 a 100. Zero nasconde solo la fiamma. Fumo ed esplosione si regolano a parte.\nES  Opacidad de la llama del cohete de 0 a 100. Cero oculta solo la llama. El humo y la explosión se ajustan por separado.",
+  "50"
+ ],
+ "cg_rocketFlameSize": [
+  "Effects",
+  "Rocket flame size in flight. 0 hides it, 50 is normal, 100 doubles it. Works with both styles.\nDE  Größe der Flamme im Flug. 0 blendet sie aus, 50 ist normal, 100 verdoppelt sie. Gilt für beide Stile.\nFR  Taille de la flamme en vol. 0 la masque, 50 est la taille normale, 100 la double. Pour les deux styles.\nIT  Dimensione della fiamma in volo. 0 la nasconde, 50 è normale, 100 la raddoppia. Vale per entrambi gli stili.\nES  Tamaño de la llama en vuelo. 0 la oculta, 50 es el tamaño normal y 100 lo duplica. Se aplica a ambos estilos.",
+  "50"
  ],
  "cg_rocketStyle": [
   "Game",
@@ -6614,6 +6629,16 @@
   "Show Vulkan driver latency when available.\nDE  Zeigen Sie die vulkanische Treiberlatenz, wenn verfügbar.\nFR  Afficher la latence du pilote Vulkan lorsque disponible.\nIT  Mostra la latenza del conducente Vulkan quando disponibile.\nES  Mostrar latencia del conductor Vulkan cuando esté disponible.",
   "0"
  ],
+ "r_legacyMaterials": [
+  "Effects",
+  "Generate materials locally for eligible Vulkan PBR surfaces. 0 off, 1 on. Requires a video restart.\nDE  Erzeugt lokal Materialien für geeignete Vulkan-PBR-Flächen. 0 aus, 1 ein. Renderer neu starten.\nFR  Génère localement les matériaux des surfaces PBR Vulkan compatibles. 0 non, 1 oui. Redémarrer le rendu.\nIT  Genera materiali locali per le superfici PBR Vulkan adatte. 0 no, 1 sì. Riavviare il renderer.\nES  Genera materiales locales para superficies PBR Vulkan compatibles. 0 no, 1 sí. Reinicia el renderizador.",
+  "1"
+ ],
+ "r_legacyParticles": [
+  "Effects",
+  "Enhanced blood particles in Vulkan. 0 off, 1 on. Restart video. For weapons use r_weaponEffects.\nDE  Erweiterte Blutpartikel in Vulkan. 0 aus, 1 ein. Renderer neu starten. Für Waffen gilt r_weaponEffects.\nFR  Particules de sang améliorées sous Vulkan. 0 non, 1 oui. Redémarrer le rendu. Pour les armes, utiliser r_weaponEffects.\nIT  Particelle di sangue avanzate con Vulkan. 0 no, 1 sì. Riavviare il renderer. Per le armi usare r_weaponEffects.\nES  Partículas de sangre mejoradas en Vulkan. 0 no, 1 sí. Reinicia el renderizador. Para las armas usa r_weaponEffects.",
+  "1"
+ ],
  "r_lightmap": [
   "Graphics",
   "Show only lightmaps on all world surfaces.\nDE  Zeigen Sie nur Lightmaps auf allen Weltoberflächen.\nFR  Afficher uniquement les cartes lumineuses sur toutes les surfaces du monde.\nIT  Mostra solo le mappe chiare su tutte le superfici del mondo.\nES  Mostrar sólo mapas de luz en todas las superficies del mundo.",
@@ -7373,6 +7398,11 @@
   "Graphics",
   "Toggle vulkan pipeline cache (Graphics).\nDE  Den vulkan Pipeline-Cache aktivieren oder deaktivieren.\nFR  Activer ou désactiver le cache de pipeline vulkan.\nIT  Abilita o disabilita la cache della pipeline vulkan.\nES  Habilitar o desactivar la caché de tuberías vulkan.",
   "1"
+ ],
+ "r_weaponEffects": [
+  "Effects",
+  "Rocket flame, rocket and grenade blasts and Lightning Gun. 0 classic (Competitive), 1 modern (Cinema). Modern needs Vulkan, picmip 0 and active SSAO, SSR, DOF or sun rays. Otherwise classic.\nDE  Raketenflamme, Raketen- und Granatenexplosionen und Lightning Gun. 0 klassisch (Competitive), 1 modern (Cinema). Modern benötigt Vulkan, Picmip 0 und aktive SSAO, SSR, DOF oder Sonnenstrahlen. Sonst klassisch.\nFR  Flamme de fusée, explosions de roquettes et grenades et Lightning Gun. 0 classique (Competitive), 1 moderne (Cinema). Le style moderne exige Vulkan, picmip 0 et SSAO, SSR, DOF ou rayons solaires actifs. Sinon le style classique reste actif.\nIT  Fiamma, esplosioni di razzi e granate e Lightning Gun. 0 classico (Competitive), 1 moderno (Cinema). Il moderno richiede Vulkan, picmip 0 e SSAO, SSR, DOF o raggi solari attivi. Altrimenti resta classico.\nES  Llama, explosiones de cohetes y granadas y Lightning Gun. 0 clásico (Competitive), 1 moderno (Cinema). El moderno requiere Vulkan, picmip 0 y SSAO, SSR, DOF o rayos solares activos. En otro caso se usa el clásico.",
+  "0"
  ],
  "r_weaponEnhancement": [
   "Graphics",

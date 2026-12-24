@@ -24,32 +24,6 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 #include "q_shared.h"
 #define OVA_NAME_STYLE_IMPLEMENTATION
 #include "ova_name_style.h"
-/* One complete flash phase gives a stable label and includes shared text once.
- * Render controls can expand a formatted string, so copy the visible scalars
- * directly to keep long Unicode names intact. */
-void OVA_PlainPlayerName(char *out, int capacity, const char *name) {
-    ovaTextCursor_t cursor;
-    ovaTextGlyph_t glyph;
-    int count[2], used = 0;
-
-    if (capacity <= 0) return;
-    OVA_TextPrepare(name, NULL, NULL, 0, count);
-    OVA_TextBegin(&cursor, name, count[1] > count[0] ? 512u : 0u);
-    while (OVA_TextNext(&cursor, &glyph)) {
-        char bytes[4];
-        unsigned int scalar = glyph.scalar;
-        int length;
-        if (scalar == '^') continue;
-        if (scalar == '"' || scalar == '\\' || scalar == ';' || scalar == 0xfffd)
-            scalar = '_';
-        length = OVA_TextEncode(scalar, bytes);
-        if (used + length >= capacity) break;
-        memcpy(out + used, bytes, length);
-        used += length;
-    }
-    out[used] = 0;
-}
-
 float Com_Clamp( float min, float max, float value ) {
 	if ( value < min ) {
 		return min;

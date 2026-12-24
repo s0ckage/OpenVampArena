@@ -909,7 +909,10 @@ void CheckVote( void ) {
 	if ( !level.voteTime ) {
 		return;
 	}
-	if ( level.realtime - level.voteTime >= VOTE_TIME ) {
+	if ( !level.numVotingClients ) {
+		// The final eligible voter left. A ratio ballot cannot divide by zero.
+		G_SendVoteResult(qfalse);
+	} else if ( level.realtime - level.voteTime >= VOTE_TIME ) {
             if(g_dmflags.integer & DF_LIGHT_VOTING && level.voteLightAllowed) {
                 //Let pass if there was at least twice as many for as against
                 if ( level.voteYes > level.voteNo*2 ) {
@@ -957,7 +960,7 @@ void CheckVote( void ) {
 			trap_SendServerCommand( -1, "print \"Vote passed.\n\"" );
 		    	G_VoteResult(qtrue);
 			G_SetVoteExecTime();
-		} else if ( level.voteNo >= (level.numVotingClients)/2 ) {
+		} else if ( level.numVotingClients - level.voteNo <= level.numVotingClients / 2 ) {
 			// same behavior as a timeout
 			trap_SendServerCommand( -1, "print \"Vote failed.\n\"" );
 		    	G_VoteResult(qfalse);
@@ -1069,6 +1072,15 @@ void CountVotes( void ) {
 }
 
 void ClientLeaving(int clientNumber) {
+    int team;
+    // A reused slot must never inherit a nomination from the previous player.
+    for (team = 0; team < 2; ++team) {
+        if (level.teamVoteTime[team] && !Q_strncmp(level.teamVoteString[team], "leader ", 7) &&
+            atoi(level.teamVoteString[team] + 7) == clientNumber) {
+            level.teamVoteTime[team] = 0;
+            trap_SetConfigstring(CS_TEAMVOTE_TIME + team, "");
+        }
+    }
     if(clientNumber == level.voteKickClient) {
             G_ClearVote();
     }

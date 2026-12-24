@@ -166,7 +166,7 @@ static void OVA_MeasureDoubleRail( gclient_t *client, int victim, ovaHighlightIn
 }
 
 static qboolean OVA_HighlightCombat( const gentity_t *attacker ) {
-	return ovaReplayConfigured && attacker && attacker->client &&
+	return OVA_ENABLED(OVA_MOD_HIGHLIGHT) && ovaReplayConfigured && attacker && attacker->client &&
 		attacker->client->pers.connected == CON_CONNECTED && attacker->health > 0 &&
 		!(attacker->r.svFlags & SVF_BOT) && !level.warmupTime && !level.intermissionQueued &&
 		!level.intermissiontime && (g_gametype.integer == GT_ELIMINATION || g_gametype.integer == GT_FFA) &&

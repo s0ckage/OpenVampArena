@@ -977,6 +977,8 @@ static LARGE_INTEGER microsecondsBase, microsecondsFrequency;
 static int64_t Sys_QpcMicroseconds( int64_t ticks ) {
 	const int64_t frequency = microsecondsFrequency.QuadPart;
 	const int64_t elapsed = ticks - microsecondsBase.QuadPart;
+	// The common Windows clock is exactly ten ticks per microsecond.
+	if ( frequency == 10000000 ) return elapsed / 10;
 	return (elapsed / frequency) * 1000000 + ((elapsed % frequency) * 1000000) / frequency;
 }
 #endif
@@ -4830,8 +4832,8 @@ static int64_t Com_WaitClientFrame( int fps, int mode, netWaitTrace_t *trace ) {
 	const qboolean service = fps == 2000 && Com_UseInputDeadline() && Com_ClientFpsLimit() != fps;
 #ifdef _WIN32
 	// High-resolution Windows timers can still wake on the next timer tick.
-	// Reserve at most one fifth of the frame as a fixed guard. A late
-	// wake can widen it temporarily without changing the frame clock.
+	// Allow one timer tick plus dispatch overhead at the common caps.
+	// Late wakes still widen the guard without moving the frame clock.
 	const qboolean guarded = gw_active && !gw_minimized && fps >= 125 && fps <= 500;
 	const int initialMargin = 600, maxOversleep = guarded ? 1100 : 720;
 	const int minMargin = guarded ? (fps <= 250 ? 800 : 200000 / fps) : (service ? initialMargin : 0);
@@ -4871,8 +4873,12 @@ static int64_t Com_WaitClientFrame( int fps, int mode, netWaitTrace_t *trace ) {
 		if ( com_sv_running->integer && serverDue < target )
 			remaining = serverDue - now;
 
-		if ( mode == FRAME_WAIT_HYBRID )
+		if ( mode == FRAME_WAIT_HYBRID ) {
 			remaining -= schedule->spinMargin < minMargin ? minMargin : schedule->spinMargin;
+			// A timely wake may shrink the guard by a few microseconds.
+			// Do not arm a second timer for that residual interval.
+			if ( guarded && remaining < 100 ) remaining = 0;
+		}
 
 		if ( mode != FRAME_WAIT_ACTIVE && remaining > 0 ) {
 			// Keep pumping system input at very low caps. Polling here only
@@ -4890,8 +4896,10 @@ static int64_t Com_WaitClientFrame( int fps, int mode, netWaitTrace_t *trace ) {
 			const int64_t sleepStart = Sys_Microseconds();
 			qboolean input = qfalse;
 			const qboolean timedOut = NET_WaitClientFrame( sleepUs, trace, service ? &input : NULL );
-			if ( input ) return Sys_Microseconds();
 			now = Sys_Microseconds();
+			if ( input && now < target ) return now;
+			// An incoming packet can create new server work after an idle scan.
+			if ( !timedOut && com_sv_running->integer ) serverDue = now;
 			if ( timedOut && mode == FRAME_WAIT_HYBRID ) {
 				int margin = (int)(now - sleepStart - sleepUs);
 				if ( margin < 0 ) margin = 0;
@@ -4908,11 +4916,14 @@ static int64_t Com_WaitClientFrame( int fps, int mode, netWaitTrace_t *trace ) {
 			// once per clock read. Give the local send queue its own wake target.
 			int64_t pollUntil = now + 50;
 #ifdef _WIN32
-			if ( service && HIWORD( GetQueueStatus( QS_KEY | QS_RAWINPUT | QS_MOUSEBUTTON | QS_POSTMESSAGE ) ) ) {
+			if ( service && now < target && HIWORD( GetQueueStatus( QS_KEY | QS_RAWINPUT | QS_MOUSEBUTTON | QS_POSTMESSAGE ) ) ) {
 				return now;
 			}
 #endif
-			NET_SleepTrace( 0, trace );
+			// Move the final poll to the deadline, including ordinary capped
+			// frames. An earlier packet may change the server queue deadline.
+			if ( pollUntil < target && !NET_SleepTrace( 0, trace ) && com_sv_running->integer )
+				serverDue = now;
 			if ( pollUntil > target ) pollUntil = target;
 			if ( com_sv_running->integer && pollUntil > serverDue ) pollUntil = serverDue;
 			do {
@@ -4922,6 +4933,7 @@ static int64_t Com_WaitClientFrame( int fps, int mode, netWaitTrace_t *trace ) {
 	} while ( now < target );
 
 	// Early input wakes never advance either the packet or presentation clock.
+	NET_SleepTrace( 0, trace );
 	if ( service ) return target;
 
 	// Keep fractional phase across normal wake jitter. A long render stall

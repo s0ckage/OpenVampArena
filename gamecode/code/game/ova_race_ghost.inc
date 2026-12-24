@@ -1,9 +1,9 @@
 /* Authoritative player poses. A ghost is sent only to the runner who started. */
 #include "../../../code/qcommon/ova_race_ghost.h"
 
-#define RACE_GHOST_SAMPLES 2048
+#define RACE_GHOST_SAMPLES OVA_RACE_GHOST_SAMPLES
 #define RACE_GHOST_STEP_MS 50
-#define RACE_GHOST_MAGIC 0x3147524f
+#define RACE_GHOST_MAGIC OVA_RACE_GHOST_MAGIC
 #define RACE_GHOST_HASTE 1
 
 typedef struct {
@@ -12,9 +12,7 @@ typedef struct {
     byte legs, torso, weapon, direction, fired, flags;
 } raceGhostPose_t;
 
-typedef struct {
-    int magic, count, step, finish;
-} raceGhostHeader_t;
+static qboolean raceGhostAsync;
 
 typedef struct {
     gentity_t *actor;
@@ -51,7 +49,12 @@ static void OVA_RaceGhostInvalidate(void) {
 static void RaceGhostRead(raceGhostRecord_t *record, int bank) {
     raceGhostHeader_t header;
     fileHandle_t file;
-    int size, samples;
+    int size, samples, pending;
+    if (raceGhostAsync) {
+        pending = trap_OVA_RaceGhostIO(record->key, bank, &record->header, record->pose, sizeof(record->pose), 1);
+        if (pending > 0) record->bank = bank;
+        if (pending) return;
+    }
     size = trap_FS_FOpenFile(va("race-ghosts/%s-%i.dat", record->key, bank), &file, FS_READ);
     if (!file) return;
     if (size >= (int)sizeof(header)) {
@@ -72,18 +75,20 @@ static void RaceGhostRead(raceGhostRecord_t *record, int bank) {
     trap_FS_FCloseFile(file);
 }
 
-static raceGhostRecord_t *RaceGhostRecord(int route) {
-    const char *key = OVA_RaceTopKey(route);
-    raceGhostRecord_t *record = &raceGhostRecords[route];
-    if (!*key) return NULL;
-    if (strcmp(key, record->key)) {
+/* Only map setup and a movement ruleset change may read the two banks.
+ * Invalidation clears the full record before we select its new route key. */
+static void OVA_RaceGhostPreload(void) {
+    int route, routes = ovaRaceTimerMode ? 1 : ovaRaceCourse.startCount;
+    raceGhostAsync = trap_Cvar_VariableIntegerValue("sv_ovaRaceGhostIO") == 1 &&
+        sizeof(raceGhostPose_t) == OVA_RACE_GHOST_POSE_BYTES;
+    for (route = 0; route < routes && route < OVA_RECORD_ROUTES; route++) {
+        const char *key = OVA_RaceTopKey(route);
+        raceGhostRecord_t *record = &raceGhostRecords[route];
+        if (!*key) continue;
         Q_strncpyz(record->key, key, sizeof(record->key));
-        memset(&record->header, 0, sizeof(record->header));
-        record->bank = 0;
         RaceGhostRead(record, 0);
         RaceGhostRead(record, 1);
     }
-    return record;
 }
 
 void OVA_RaceGhostShot(gentity_t *ent) {
@@ -131,20 +136,28 @@ static void OVA_RaceGhostFinish(gentity_t *ent, int route, int elapsed) {
     if (!run->start || run->count < 2 || elapsed > run->step * run->count + 200) return;
     OVA_RaceTopLoad(route);
     if (ovaRaceTop[route].rows[0].time && elapsed > ovaRaceTop[route].rows[0].time) return;
-    record = RaceGhostRecord(route);
-    if (!record || (record->header.finish && record->header.finish <= elapsed)) return;
+    record = &raceGhostRecords[route];
+    if (!record->key[0] || (record->header.finish && record->header.finish <= elapsed)) return;
     header.magic = RACE_GHOST_MAGIC;
     header.count = run->count;
     header.step = run->step;
     header.finish = elapsed;
     bank = record->bank ^ 1;
     bytes = header.count * sizeof(raceGhostPose_t);
-    trap_FS_FOpenFile(va("race-ghosts/%s-%i.dat", record->key, bank), &file, FS_WRITE);
-    if (file) {
-        trap_FS_Write(&header, sizeof(header), file);
-        trap_FS_Write(run->pose, bytes, file);
-        trap_FS_FCloseFile(file);
-        record->bank = bank;
+    if (raceGhostAsync) {
+        if (trap_OVA_RaceGhostIO(record->key, bank, &header, run->pose, bytes, 0))
+            record->bank = bank;
+        else
+            G_LogPrintf("OVA_RACE_GHOST_NOT_QUEUED: route=%i session only\n", route);
+    } else {
+        /* Compatible engines predating the optional archive syscall. */
+        trap_FS_FOpenFile(va("race-ghosts/%s-%i.dat", record->key, bank), &file, FS_WRITE);
+        if (file) {
+            trap_FS_Write(&header, sizeof(header), file);
+            trap_FS_Write(run->pose, bytes, file);
+            trap_FS_FCloseFile(file);
+            record->bank = bank;
+        }
     }
     record->header = header;
     memcpy(record->pose, run->pose, bytes);
@@ -169,18 +182,19 @@ static void OVA_RaceGhostFrame(gentity_t *ent) {
         if (run->start) OVA_RaceGhostStop(clientNum);
         return;
     }
-    record = RaceGhostRecord(route);
+    record = &raceGhostRecords[route];
     if (run->start != start) {
         OVA_RaceGhostStop(clientNum);
         run->start = start;
         run->step = RACE_GHOST_STEP_MS;
         OVA_RaceTopLoad(route);
-        if (record && (!ovaRaceTop[route].rows[0].time || record->header.finish == ovaRaceTop[route].rows[0].time))
+        if (!ovaRaceTop[route].loaded && !ovaRaceTop[route].pending) OVA_RaceTopRefresh(route);
+        if (!ovaRaceTop[route].rows[0].time || record->header.finish == ovaRaceTop[route].rows[0].time)
             run->ghostTime = record->header.finish;
     }
     elapsed = MAX(0, ent->client->ps.commandTime - start);
     RaceGhostSample(run, &ent->client->ps, elapsed);
-    if (!run->ghostTime || !record || record->header.finish != run->ghostTime || elapsed > run->ghostTime) {
+    if (!run->ghostTime || record->header.finish != run->ghostTime || elapsed > run->ghostTime) {
         if (run->actor) {
             G_FreeEntity(run->actor);
             run->actor = NULL;

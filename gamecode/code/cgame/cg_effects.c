@@ -732,6 +732,7 @@ static float OVA_SpawnRandom(void) {
     return (float)(ovaSpawnSeed&65535u)/65536.0f;
 }
 
+#include "gib_pose.inc"
 #include "ova_runtime119_better_gibs.inc"
 static localEntity_t *CG_LaunchGib(vec3_t origin,vec3_t velocity,qhandle_t hModel,qboolean extraLarge) {
 	localEntity_t	*le;
@@ -807,7 +808,7 @@ Generated a bunch of gibs launching out from the bodies location
 ===================
 */
 /* Gameplay state supplies the movement, incoming shot angle and hit strength. */
-void CG_GibPlayerDirected(vec3_t origin,const vec3_t victimVelocity,const vec3_t attackerOrigin,
+void CG_GibPlayerDirected(int victim,vec3_t origin,const vec3_t victimVelocity,const vec3_t attackerOrigin,
         const vec3_t hitDirection,qboolean hasAttacker,int mod,int damage,int overkill) {
     vec3_t direction,post;float impulse=MAX(0,damage)*5.0f;
     /* Legacy/local-corpse fallback has no authoritative knockback metadata.
@@ -816,7 +817,9 @@ void CG_GibPlayerDirected(vec3_t origin,const vec3_t victimVelocity,const vec3_t
     VectorMA(victimVelocity,impulse,direction,post); /* Local corpse impulse is cosmetic, not already in a player snapshot. */
     OVA_BetterPrepare(origin,post,direction,impulse,attackerOrigin,qfalse);
     ovaBetterSeed=(unsigned int)cg.time;ovaBetterActive=qtrue;
+    CG_StartGibPose(victim,origin);
     CG_GibPlayer(origin);ovaBetterActive=qfalse;
+    gibSource=NULL;
 }
 
 #define	GIB_VELOCITY	250
@@ -866,6 +869,11 @@ void CG_GibPlayer(vec3_t playerOrigin) {
         if(part)parts[placed++]=part;
     }
     if(ovaBetter.perPiece>0 || VectorLengthSquared(ovaBetter.velocity)>1)OVA_BalanceBurst(parts,placed);
+    if(gibSource)for(i=0;i<placed;i++) {
+        part=parts[i];
+        for(slot=0;slot<9;slot++)if(part->refEntity.hModel==models[slot])break;
+        part->gibPoseToken=CG_LinkGibPose(slot,i,part->refEntity.origin,part->pos.trDelta);
+    }
     /* Primary bodies allocate first. Use the same budget for drifting
      * cloud sprites and the existing ballistic droplets. */
     submerged=(CG_PointContents(playerOrigin,-1)&CONTENTS_WATER)!=0;
@@ -887,6 +895,7 @@ void CG_GibPlayer(vec3_t playerOrigin) {
             cloud = CG_SmokePuff(origin, velocity, 10.0f + 7.0f * OVA_SpawnRandom(),
                 .83f, .55f, .50f, .45f, 370, cg.time, 0, 0, cgs.media.bloodExplosionShader);
             if (!cloud) continue;
+            if(gibSource)cloud->gibPoseToken=CG_LinkGibPose(i%3==0?1:i%3==1?2:4,i,origin,velocity);
             OVA_TagBlood(cloud);
             cloud->leType = LE_GORE;
             cloud->pos.trType = TR_GRAVITY;

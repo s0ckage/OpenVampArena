@@ -1,9 +1,6 @@
 /* Event-driven effective live skill feeds the retained .26 boundary machine.
  * Requests ask for analysis; automatic events do not print no-change spam. */
 #define OVA_BALANCE_CONFIDENCE_SIGMA .75
-#define OVA_BALANCE_MIN_IMPROVEMENT .10
-#define OVA_BALANCE_MIN_SKILL_DELTA 50.0
-#define OVA_BALANCE_COOLDOWN_ROUNDS 2
 #define OVA_BALANCE_SEVERE_GAP .30
 #define OVA_BALANCE_TIE_SKILL 1.0
 static qboolean ovaBalancePending,ovaBalanceScheduled;
@@ -58,13 +55,13 @@ static qboolean OVA_BalancePair(int *redId,int *blueId) {
         int age=MIN(round-rs[i],round-bs[j]);
         /* Normally avoid repeatedly moving somebody within two rounds. Severe
          * differences (>30% stronger team total) may bypass that preference. */
-        if(age<OVA_BALANCE_COOLDOWN_ROUNDS && fabs(diff)/scale<OVA_BALANCE_SEVERE_GAP)continue;
-        if(changed>fabs(diff)*(1-OVA_BALANCE_MIN_IMPROVEMENT) || fabs(diff)-changed<OVA_BALANCE_MIN_SKILL_DELTA)continue;
+        if(age<ovaSwapCooldown && fabs(diff)/scale<OVA_BALANCE_SEVERE_GAP)continue;
+        if(changed>=fabs(diff) || changed>fabs(diff)*(1-ovaSwapImprovement) || fabs(diff)-changed<ovaSwapDelta)continue;
         if(changed<best-OVA_BALANCE_TIE_SKILL || (fabs(changed-best)<=OVA_BALANCE_TIE_SKILL && age>oldest)) {
             best=changed;oldest=age;*redId=reds[i];*blueId=blues[j];
         }
     }
-    return *redId>=0 && best<=fabs(diff)*(1-OVA_BALANCE_MIN_IMPROVEMENT); /* avoid cosmetic swaps */
+    return *redId>=0 && best<=fabs(diff)*(1-ovaSwapImprovement); /* avoid cosmetic swaps */
 }
 void OVA_AutomaticBalanceAnalysis(void) {
     int red,blue;
@@ -80,14 +77,14 @@ void OVA_RequestBalanceAnalysis(gentity_t *ent) {
         ovaBalancePending=qfalse;trap_SendServerCommand(ent?ent-g_entities:-1,"print \"BALANCE DISABLED BY SERVER\n\"");return;
     }
     if(level.time<ovaBalanceThrottle)return;ovaBalanceThrottle=level.time+5000;
-    trap_SendServerCommand(-1,"print \"BALANCE ANALYSIS REQUESTED\n\"");
+    if(OVA_ENABLED(OVA_MOD_BALANCE_UI))trap_SendServerCommand(-1,"print \"BALANCE ANALYSIS REQUESTED\n\"");
     if(!OVA_BalancePair(&red,&blue)) {
         ovaBalancePending=qfalse;
-        trap_SendServerCommand(-1,"print \"NO BALANCE REQUIRED (within tolerance or insufficient data)\n\"");
-        trap_SendServerCommand(-1,"ova_notice 3");return;
+        if(OVA_ENABLED(OVA_MOD_BALANCE_UI))trap_SendServerCommand(-1,"print \"NO BALANCE REQUIRED (within tolerance or insufficient data)\n\"");
+        if(OVA_ENABLED(OVA_MOD_BALANCE_UI))trap_SendServerCommand(-1,"ova_notice 3");return;
     }
     ovaBalancePending=qtrue;
-    trap_SendServerCommand(-1,"print \"BALANCE SCHEDULED FOR NEXT ROUND\n\"");
+    if(OVA_ENABLED(OVA_MOD_BALANCE_UI))trap_SendServerCommand(-1,"print \"BALANCE SCHEDULED FOR NEXT ROUND\n\"");
 }
 qboolean OVA_EliminationBalance(qboolean dryrun) {
     int red,blue;
@@ -102,8 +99,8 @@ int OVA_BalanceAftermathMillis(void) {
         ovaBalanceEntered[1]=level.clients[ovaBalanceBlue].pers.enterTime;
         Q_strncpyz(ovaBalanceGuid[0],level.clients[ovaBalanceRed].pers.guid,sizeof(ovaBalanceGuid[0]));
         Q_strncpyz(ovaBalanceGuid[1],level.clients[ovaBalanceBlue].pers.guid,sizeof(ovaBalanceGuid[1]));
-        trap_SendServerCommand(-1,va("ova_balancepair 1 %i %i",ovaBalanceRed,ovaBalanceBlue));
-        trap_SendServerCommand(-1,"print \"TEAM BALANCE RESERVED FOR NEXT PREROUND\n\"");
+        if(OVA_ENABLED(OVA_MOD_BALANCE_UI))trap_SendServerCommand(-1,va("ova_balancepair 1 %i %i",ovaBalanceRed,ovaBalanceBlue));
+        if(OVA_ENABLED(OVA_MOD_BALANCE_UI))trap_SendServerCommand(-1,"print \"TEAM BALANCE RESERVED FOR NEXT PREROUND\n\"");
     }
     ovaBalancePending=qfalse;return ovaBalanceScheduled?8000:4000;
 }
@@ -115,7 +112,7 @@ void OVA_ApplyRoundBalance(void) {
     if(!OVA_BalancePair(&red,&blue) || red!=ovaBalanceRed || blue!=ovaBalanceBlue ||
        level.clients[red].pers.enterTime!=ovaBalanceEntered[0] || level.clients[blue].pers.enterTime!=ovaBalanceEntered[1] ||
        strcmp(level.clients[red].pers.guid,ovaBalanceGuid[0]) || strcmp(level.clients[blue].pers.guid,ovaBalanceGuid[1])) {
-        trap_SendServerCommand(-1,"ova_notice 3");return;
+        if(OVA_ENABLED(OVA_MOD_BALANCE_UI))trap_SendServerCommand(-1,"ova_notice 3");return;
     }
     r=&level.clients[red];b=&level.clients[blue];
     OVA_RankPairMoved(red,blue);
@@ -132,6 +129,6 @@ void OVA_ApplyRoundBalance(void) {
     r->pers.teamState.state=b->pers.teamState.state=TEAM_BEGIN;
     OVA_UpdateQueueMembership(&g_entities[red],TEAM_RED);OVA_UpdateQueueMembership(&g_entities[blue],TEAM_BLUE);
     ClientUserinfoChanged(red);ClientUserinfoChanged(blue);CheckTeamLeader(TEAM_RED);CheckTeamLeader(TEAM_BLUE);
-    CalculateRanks();G_SendTeamPlayerCounts();trap_SendServerCommand(-1,va("ova_balancepair 2 %i %i",red,blue));
+    CalculateRanks();G_SendTeamPlayerCounts();if(OVA_ENABLED(OVA_MOD_BALANCE_UI))trap_SendServerCommand(-1,va("ova_balancepair 2 %i %i",red,blue));
     G_LogPrintf("OVA_BALANCE_PAIR: %i <-> %i before shared round respawn\n",red,blue);
 }

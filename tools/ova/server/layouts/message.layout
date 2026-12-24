@@ -1,0 +1,7 @@
+# OVA 1 | message | geometry, RGBA, timeline, rows, order
+v1 message any 0 warmup tc 0 88 244 50 111e 5556
+350 2800 160 260 -6 2 1 1 0 server
+names.plain
+box 0 0 4 50 712f
+title 15 10 220 13 ffff left mono WELCOME
+self 15 28 214 12 ffff left mono

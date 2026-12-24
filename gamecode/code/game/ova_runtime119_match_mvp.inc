@@ -133,6 +133,7 @@ static void OVA_BuildMatchMvpWeapons(void) {
     }
 }
 void OVA_SendMatchMvp(int target) {
+    if (!OVA_MATCH_MVP_MS) return;
     if(ovaMatchMvpPacket[0])trap_SendServerCommand(target,ovaMatchMvpPacket);
     if(ovaMatchWeaponPacket[0])trap_SendServerCommand(target,ovaMatchWeaponPacket);
     OVA_SendMvpPose(1,target);
@@ -153,7 +154,9 @@ void OVA_FinishMatchMvp(void) {
            (p->damage==ovaMatchMvpPlayers[ovaMatchMvpWinner].damage && p->kills>ovaMatchMvpPlayers[ovaMatchMvpWinner].kills))ovaMatchMvpWinner=i;
     }
     OVA_AwardMatchStatsFinished();
-    if(ovaMatchMvpWinner<0)return;p=&ovaMatchMvpPlayers[ovaMatchMvpWinner];
+    /* Only suppress presentation. Awards, archives and private stats use the winner above. */
+    if (!OVA_MATCH_MVP_MS || ovaMatchMvpWinner < 0) return;
+    p=&ovaMatchMvpPlayers[ovaMatchMvpWinner];
     for(w=1;w<WP_NUM_WEAPONS;w++)if(p->weaponDamage[w]>p->weaponDamage[best])best=w;
     OVA_NameHex(name,p->name);
     Com_sprintf(ovaMatchMvpPacket,sizeof(ovaMatchMvpPacket),"ova_matchmvp %i %s %i %i %i %i %i %i %i %i %i %i %i",

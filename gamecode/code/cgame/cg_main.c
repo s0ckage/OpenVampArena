@@ -100,7 +100,7 @@ intptr_t vmMain( int command, int arg0, int arg1, int arg2, int arg3, int arg4, 
 	case CG_OVA_PROCESS_SNAPSHOTS:
 		cg.time = arg0;
 		CG_ProcessSnapshots();
-		if ( arg1 ) CG_DrawLiveReplayOverlay();
+		if ( arg1 ) return CG_DrawLiveReplayOverlay(arg1,arg1==1?0:arg2);
 		return 0;
 	default:
 		CG_Error( "vmMain: unknown command %i", command );
@@ -193,7 +193,7 @@ vmCvar_t cg_ovaArenaDisplays;
 vmCvar_t cg_ovaArenaHighlights;
 static vmCvar_t ovaArenaProtocol;
 static vmCvar_t ovaArenaHistoryProtocol;
-vmCvar_t cg_muzzleFlash, cg_weaponLight;
+vmCvar_t cg_muzzleFlash, cg_weaponLight, cg_modernWeaponEffects;
 vmCvar_t cg_fragAnnouncer;
 vmCvar_t	cg_gun_frame;
 vmCvar_t	cg_gun_x;
@@ -789,8 +789,11 @@ static cvarTable_t cvarTable[] = { // bk001129
 	{ &cg_ratPlasmaTrailAlpha, "cg_ratPlasmaTrailAlpha", "0.1", CVAR_ARCHIVE},
     { &cg_wallSparkDensity,"cg_wallSparkDensity","2",CVAR_ARCHIVE },
     { &cg_gibQuantity,"cg_gibQuantity","2",CVAR_ARCHIVE },
+    { &cg_modernWeaponEffects,"r_weaponEffects","0",CVAR_ARCHIVE },
     { &cg_weaponLight,"cg_weaponLight","70",CVAR_ARCHIVE },
     { &cg_railBaseWidth,"r_railCoreWidth","6",0 },
+    { &cg_sizeCvars[OVA_OPACITY_ROCKET_FLAME],"cg_rocketFlameSize","50",CVAR_ARCHIVE },
+    { &cg_opacityCvars[OVA_OPACITY_ROCKET_FLAME],"cg_rocketFlameOpacity","50",CVAR_ARCHIVE },
     { &cg_sizeCvars[0],"cg_explosionSize","50",CVAR_ARCHIVE },
     { &cg_sizeCvars[1],"cg_railSize","50",CVAR_ARCHIVE },
     { &cg_sizeCvars[2],"cg_plasmaSize","50",CVAR_ARCHIVE },
@@ -899,10 +902,10 @@ static cvarTable_t cvarTable[] = { // bk001129
 
 	{ &cg_consoleSizeX , "cg_consoleSizeX", "4.5", 0},
 	{ &cg_consoleSizeY , "cg_consoleSizeY", "9", 0},
-	{ &cg_chatSizeX , "cg_chatSizeX", "5", 0},
-	{ &cg_chatSizeY , "cg_chatSizeY", "10", 0},
-	{ &cg_teamChatSizeX , "cg_teamChatSizeX", "5", 0},
-	{ &cg_teamChatSizeY , "cg_teamChatSizeY", "10", 0},
+	{ &cg_chatSizeX , "cg_chatSizeX", "4.5", 0},
+	{ &cg_chatSizeY , "cg_chatSizeY", "9", 0},
+	{ &cg_teamChatSizeX , "cg_teamChatSizeX", "4.5", 0},
+	{ &cg_teamChatSizeY , "cg_teamChatSizeY", "9", 0},
 
 	{ &cg_commonConsole , "cg_commonConsole", "0", CVAR_ARCHIVE},
 
@@ -2801,7 +2804,7 @@ static void CG_RegisterGraphics( void ) {
 	cgs.media.blueProxMine = trap_R_RegisterModel( "models/weaphits/proxmineb.md3" );
 	cgs.media.plasmaBallShader = trap_R_RegisterShader(OVA_PLASMA_PROJECTILE);
     cgs.media.ovaRailBeamShader=trap_R_RegisterShader(OVA_RAIL_BEAM);
-    cgs.media.ovaTeamPOIShader=trap_R_RegisterShaderNoMip("gfx/openvamparena/hud/teammate_poi");
+    cgs.media.ovaTeamPOIShader=trap_R_RegisterShader("gfx/openvamparena/hud/teammate_poi");
 	cgs.media.bloodTrailShader = trap_R_RegisterShader( "ova/blood/flesh_spray_red" );
 	//cgs.media.lagometerShader = trap_R_RegisterShader("lagometer" );
 	cgs.media.lagometerShader = trap_R_RegisterShader("gfx/2d/lag.tga" );

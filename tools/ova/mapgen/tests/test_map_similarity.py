@@ -11,8 +11,9 @@ import unittest
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from map_similarity import (DUO_HISTORY_LIMIT, EXACT_HISTORY_LIMIT, GRID, HISTORY_LIMIT,
-                            MapHistory, SimilarMapError, arena_distance, race_distance, race_signature)
+from map_similarity import (EXACT_HISTORY_LIMIT, HISTORY_LIMIT,
+                            MapHistory, SimilarMapError, race_distance, race_signature)
+from main import gameplay_bytes_checksum
 from server_worker import build_job, run, sha, write_receipt
 
 
@@ -74,16 +75,12 @@ class MapSimilarityTests(unittest.TestCase):
             self.assertEqual(receipt.read_text(encoding='ascii'), 'new\n')
             self.assertFalse(receipt.with_suffix('.tmp').exists())
 
-    def test_rotating_arena_does_not_make_a_new_layout(self):
-        left = dict(cells=[(2, 3, 0), (3, 3, 0), (2, 4, 1)],
-                    links=[((2, 3, 0), (3, 3, 0))], dimensions=(1000, 1400))
-        turn = lambda p: (p[1], GRID-1-p[0], p[2])
-        right = dict(cells=[turn(p) for p in left['cells']],
-                     links=[list(map(turn, link)) for link in left['links']],
-                     dimensions=left['dimensions'][::-1])
-        self.assertEqual(arena_distance(left, right), 0.)
-        right['links'].clear()
-        self.assertGreater(arena_distance(left, right), .16)
+    def test_only_race_recipes_reach_the_worker(self):
+        from server_worker import recipe
+        for code in ('43210000000101', '52270000000124', '59220000000130'):
+            with self.assertRaises(ValueError):
+                recipe(code)
+        self.assertEqual(recipe('75110000000101')[0], 'race')
 
     def test_mirrored_race_and_changed_elevation(self):
         left = dict(line=[(i/32, i/64, 0, .1, .1) for i in range(33)], length=8192)
@@ -113,46 +110,33 @@ class MapSimilarityTests(unittest.TestCase):
         self.assertGreater(race_distance(original, doubled_back), .036)
 
     def test_older_exact_layouts_are_remembered_in_the_same_category(self):
-        signature = dict(cells=[(2, 3, 0)], links=[], dimensions=(1000, 1000))
-        recent_code = '43210000000102'
+        signature = dict(line=[(i/32, i/64, 0, .1, .1) for i in range(33)], length=8192)
+        code, older = '75110000000102', '75110000000101'
         with TemporaryDirectory() as temp:
             file = Path(temp) / 'history.json'
-            older_code = '43210000000101'
-            MapHistory(file, older_code).remember(older_code, signature)
-            with self.assertRaisesRegex(SimilarMapError, older_code):
-                MapHistory(file, recent_code).check(recent_code, signature)
-            MapHistory(file, '43220000000102').check('43220000000102', signature)
-            for i in range(HISTORY_LIMIT):
-                code = f'4321{i+200:010d}'
-                MapHistory(file, code).remember(code, dict(signature, cells=[(i, 0, 0)]))
-            mirrored = dict(signature, cells=[(GRID-3, 3, 0)])
-            with self.assertRaisesRegex(SimilarMapError, older_code):
-                MapHistory(file, recent_code).check(recent_code, mirrored)
-            MapHistory(file, recent_code).check(recent_code, dict(signature, dimensions=(980, 1000)))
-            for i in range(HISTORY_LIMIT, EXACT_HISTORY_LIMIT):
-                code = f'4321{i+200:010d}'
-                MapHistory(file, code).remember(code, dict(signature, cells=[(0, 0, i)]))
-            MapHistory(file, recent_code).check(recent_code, signature)
+            history = MapHistory(file, code)
+            history.remember(older, signature)
+            with self.assertRaisesRegex(SimilarMapError, older):
+                history.check(code, signature)
+            MapHistory(file, '75120000000102').check('75120000000102', signature)
+            for i in range(EXACT_HISTORY_LIMIT):
+                history.remember(f'7511{i + 200:010d}', dict(signature, length=19000+i))
+            history.check(code, signature)
             saved = json.loads(file.read_text())
-            self.assertEqual(len(saved['categories']['elimination:1']), HISTORY_LIMIT)
-            self.assertEqual(len(saved['fingerprints']['elimination:1']), EXACT_HISTORY_LIMIT)
+            self.assertEqual(len(saved['categories']['race:1']), HISTORY_LIMIT)
+            self.assertEqual(len(saved['fingerprints']['race:1']), EXACT_HISTORY_LIMIT)
 
-    def test_duo_keeps_full_signatures_from_legacy_history(self):
-        oldest = '54220000000101'
-        code = '59220000000130'
-        signature = dict(cells=[(2, 3, 0)], links=[], dimensions=(1000, 1000))
+    def test_legacy_categories_remain_separate(self):
+        code = '75120000000130'
+        signature = dict(line=[(i/32, i/64, 0, .1, .1) for i in range(33)], length=8192)
         with TemporaryDirectory() as temp:
             file = Path(temp) / 'history.json'
-            legacy = dict(version=1, categories={'elimination:2': [dict(id=oldest, signature=signature)]})
-            file.write_text(json.dumps(legacy))
-            for i in range(HISTORY_LIMIT):
-                MapHistory(file, code).remember(code, dict(signature, cells=[(i, 0, 1)]))
-            near = dict(signature, dimensions=(980, 1000))
-            with self.assertRaisesRegex(SimilarMapError, oldest):
-                MapHistory(file, code).check(code, near)
-            for i in range(HISTORY_LIMIT, DUO_HISTORY_LIMIT):
-                MapHistory(file, code).remember(code, dict(signature, cells=[(i, 0, 1)]))
-            MapHistory(file, code).check(code, near)
+            legacy = [dict(id='54220000000101', signature=dict(cells=[[2, 3, 0]]))]
+            file.write_text(json.dumps(dict(version=1, categories={'elimination:2': legacy})))
+            history = MapHistory(file, code)
+            history.check(code, signature)
+            history.remember(code, signature)
+            self.assertEqual(json.loads(file.read_text())['categories']['elimination:2'], legacy)
 
     def test_older_race_geometry_is_canonical_across_a_mirror(self):
         signature = dict(line=[(i/32, i/64, 0, .1, .1) for i in range(33)], length=8192)
@@ -168,9 +152,9 @@ class MapSimilarityTests(unittest.TestCase):
                 MapHistory(file, code).check(code, reflected)
 
     def test_worker_records_only_published_geometry(self):
-        code = '43210000000101'
+        code = '75110000000101'
         name = 'ova_gen_' + code
-        signature = dict(cells=[(2, 3, 0)], links=[], dimensions=(1000, 1000))
+        signature = dict(line=[(i/32, i/64, 0, .1, .1) for i in range(33)], length=8192)
 
         def build_fixture(mode, options, work, *, source_check, **kwargs):
             source_check(None)
@@ -204,7 +188,7 @@ class MapSimilarityTests(unittest.TestCase):
 
         with TemporaryDirectory() as temp:
             queue = Path(temp)
-            code = '52270000000124'
+            code = '75130000000124'
             working, receipt = queue / 'working', queue / 'receipt'
             report_stopped_worker(queue)
             self.assertFalse(receipt.exists())
@@ -222,7 +206,7 @@ class MapSimilarityTests(unittest.TestCase):
             self.assertFalse(working.exists())
 
     def test_inconsistent_compiler_package_is_never_published(self):
-        code = '52270000000124'
+        code = '75130000000124'
         name = 'ova_gen_' + code
 
         for issue, message in (('partial output', 'could not be read'),
@@ -248,7 +232,7 @@ class MapSimilarityTests(unittest.TestCase):
                 self.assertFalse((game / f'map_{name}.pk3').exists())
 
     def test_worker_limits_expanded_packages_before_reading_members(self):
-        code = '59220000000130'
+        code = '75120000000130'
         name = 'ova_gen_' + code
 
         def build_fixture(mode, options, work, **kwargs):
@@ -269,8 +253,8 @@ class MapSimilarityTests(unittest.TestCase):
             read_members.assert_not_called()
             self.assertFalse((game / f'map_{name}.pk3').exists())
 
-    def test_explicit_package_survives_map_rotation(self):
-        code = '52270000000124'
+    def test_existing_course_ignores_lighting_and_protects_collision(self):
+        code = '75130000000124'
         name = 'ova_gen_' + code
         world = b'worldspawn'
         lighting = b'first light bake'
@@ -284,6 +268,7 @@ class MapSimilarityTests(unittest.TestCase):
             package = work / f'{name}.pk3'
             with ZipFile(package, 'w') as out:
                 out.writestr(f'maps/{name}.bsp', bsp)
+                out.writestr(f'maps/{name}.racekey', gameplay_bytes_checksum(bsp))
             return work, {'pk3_sha256': sha(package)}
 
         with TemporaryDirectory() as temp, patch('server_worker.build', side_effect=build_fixture):
@@ -292,17 +277,12 @@ class MapSimilarityTests(unittest.TestCase):
             queue.mkdir()
             original = build_job(game, code, None)
             package = game / f'map_{name}.pk3'
-            cached = queue / 'explicit-packages' / package.name
-            self.assertEqual(sha(cached), original)
-
-            package.unlink()
+            self.assertEqual(sha(package), original)
             lighting = b'second light bake'
             self.assertEqual(build_job(game, code, None), original)
             self.assertEqual(sha(package), original)
 
-            package.unlink()
             world = b'changed collision'
             with self.assertRaisesRegex(ValueError, 'different validated collision geometry'):
                 build_job(game, code, None)
-            self.assertFalse(package.exists())
-            self.assertEqual(sha(cached), original)
+            self.assertEqual(sha(package), original)

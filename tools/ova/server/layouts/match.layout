@@ -1,0 +1,13 @@
+# OVA 1 | match | geometry, RGBA, timeline, rows, order
+v1 match any 0 any cc 0 0 428 174 111e 5556
+0 0 180 0 12 9 1 1 0 server
+names.plain
+original
+# Replace original with the following block to use a custom panel.
+# box 0 0 4 174 712f
+# title 15 10 404 13 ffff left mono MATCH_MVP
+# name 15 44 395 30 ffff left shadow
+# title 15 100 395 12 bbcf left mono KILLS____________DAMAGE___________ROUND_MVPS
+# kills 15 123 88 26 ffff left mono
+# damage 121 123 110 26 ffff left mono
+# mvps 229 123 120 26 ffff left mono

@@ -16,7 +16,7 @@ import unittest
 from zipfile import ZipFile, ZipInfo, ZIP_STORED
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/ova"))
-from verify_release import verify, verify_release_tools, verify_software_maps
+from verify_release import GAMECODE_PACKAGE, verify, verify_release_tools, verify_software_maps
 
 
 def make_zip(entries):
@@ -91,18 +91,22 @@ class ReleaseVerification(unittest.TestCase):
         installer[stock_path]["sha256"] = "4c97751a7b82e268175a7404306e8f6ecbdebdad95d6635455331efe098b2c97"
         verify_software_maps(installer)
 
-    def test_approved_builtin_race_requires_exact_course_pair(self):
+    def test_legacy_race_pack_is_not_an_exception_to_map_exclusion(self):
         path = "openvamparena/map_ova_free_race.pk3"
         members = [{"path": "maps/ova_race_circuit.bsp"}, {"path": "maps/ova_race_slalom.bsp"}]
-        approve = {"asset_origin": "CC0 generator fixture", "members": members}
         for executable in ("openvamparena.x64.exe", "bin/openvamparena.ded.x64"):
-            with self.subTest(executable=executable):
-                verify_software_maps({path: approve, executable: {}})
-        for altered in (members[:1], members + [{"path": "maps/other.bsp"}]):
-            with self.assertRaisesRegex(ValueError, "built-in Race maps"):
-                verify_software_maps({path: dict(approve, members=altered)})
-        with self.assertRaisesRegex(ValueError, "Additional map content"):
-            verify_software_maps({path: {"members": members}})
+            for entries in (members, members[:1], members + [{"path": "maps/other.bsp"}]):
+                for origin in ({}, {"asset_origin": "CC0 generator fixture"}):
+                    with self.subTest(executable=executable, entries=entries, origin=origin):
+                        with self.assertRaisesRegex(ValueError, "Additional map content"):
+                            verify_software_maps({path: dict(origin, members=entries), executable: {}})
+
+    def test_hud_preview_exemption_is_member_and_origin_specific(self):
+        preview = {"path": "maps/ova_hud_preview.bsp", "asset_origin": "fixture"}
+        verify_software_maps({GAMECODE_PACKAGE: {"members": [preview]}})
+        for entry in ({"path": preview["path"]}, dict(preview, path="maps/other.bsp")):
+            with self.assertRaisesRegex(ValueError, "Additional map content"):
+                verify_software_maps({GAMECODE_PACKAGE: {"members": [entry]}})
 
     def test_packaged_tool_hash_matches_declared_commit(self):
         tool = "tools/ova/prepare_local_assets.py"

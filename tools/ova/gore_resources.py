@@ -24,6 +24,21 @@ def encode(obj):
     return (json.dumps(obj, indent=2, ensure_ascii=False) + '\n').encode()
 
 
+def reviewed_media(name, origins):
+    data = (ART / name).read_bytes()
+    expected = origins['gamecode_assets'][name]['sha256']
+    digest = sha256(data).hexdigest()
+    if digest != expected and name.endswith('.shader'):
+        # The approved text files use both LF and CRLF. Only return bytes
+        # that match the exact catalog hash, regardless of checkout settings.
+        lf = data.replace(b'\r\n', b'\n')
+        data = lf if lf != data else lf.replace(b'\n', b'\r\n')
+        digest = sha256(data).hexdigest()
+    if digest != expected:
+        raise ValueError(f'Unexpected asset {name}')
+    return data, digest
+
+
 def stage_media(source, target, *, core, omitted=()):
     """Rebuild a reviewed core or gamecode ZIP. Preserve unrelated member data."""
     required = NEUTRAL if core else NEUTRAL | CONTACT
@@ -38,10 +53,7 @@ def stage_media(source, target, *, core, omitted=()):
         if name in omitted or name in LEGACY or name == RECORD:
             continue
         if name in required:
-            data = (ART / name).read_bytes()
-            digest = sha256(data).hexdigest()
-            if digest != origins['gamecode_assets'][name]['sha256']:
-                raise ValueError(f'Unexpected asset {name}')
+            data, digest = reviewed_media(name, origins)
             files[name] = digest
         else:
             data = source.read(member)
@@ -57,10 +69,7 @@ def stage_media(source, target, *, core, omitted=()):
             data = encode(policy)
         target.writestr(copy(member), data)
     for name in sorted(required - files.keys()):
-        data = (ART / name).read_bytes()
-        digest = sha256(data).hexdigest()
-        if digest != origins['gamecode_assets'][name]['sha256']:
-            raise ValueError(f'Unexpected asset {name}')
+        data, digest = reviewed_media(name, origins)
         target.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED, compresslevel=6)
         files[name] = digest
     if core:

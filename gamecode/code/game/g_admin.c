@@ -1192,6 +1192,27 @@ void OVA_AdminPermission_f(void) {
     G_LogPrintf("OVA_PERMISSION: console slot %u serial %u role %s\n",slot,serial,role);
 }
 
+/* An extra filter on client commands, never a grant of privileges.
+ * Match complete slash-delimited names, including the command namespace. */
+qboolean G_ActionAllowed(const char *setting, const char *prefix, const char *action) {
+    char list[MAX_STRING_CHARS], token[64];
+    trap_Cvar_VariableStringBuffer(setting, list, sizeof(list));
+    if (!strcmp(list, "*")) return qtrue;
+    if (!*action || strchr(action, '/') || strlen(prefix) + strlen(action) + 3 > sizeof(token))
+        return qfalse;
+    Com_sprintf(token, sizeof(token), "/%s%s/", prefix, action);
+    return Q_stristr(list, token) != NULL;
+}
+
+/* Legacy aliases always use their canonical keyword in the filter. */
+static qboolean AdminLegacyAllowed(gentity_t *ent, const char *name, qboolean custom) {
+    if (!ent) return qtrue;
+    if (!custom && (!Q_stricmp(name,"help") || !Q_stricmp(name,"listplayers") ||
+                    !Q_stricmp(name,"admintest") || !Q_stricmp(name,"time"))) return qtrue;
+    return AdminPanelAccess(ent) == OVA_ADMIN_ACCESS_PERMANENT &&
+        G_ActionAllowed("g_adminActions", custom ? "custom:" : "legacy:", name);
+}
+
 static qboolean AdminGameplayAction(const char *action) {
     static const char *allowed[] = {
         "info", "kick", "move", "mute", "unmute", "ready", "restart", "pause", "resume",
@@ -1581,6 +1602,10 @@ void G_AdminPanelCommand(gentity_t *ent) {
         ADMP("Permission 1 required.\n");
         return;
     }
+    if (!G_ActionAllowed("g_adminActions", "", action)) {
+        ADMP("Admin action disabled by server.\n");
+        return;
+    }
     activeRanked = level.ovaRulesMatchStarted && (level.ovaRulesRankEligible || g_ranked.integer);
     if (!Q_stricmp(action,"rankinfo") || !Q_stricmp(action,"rankreset")) {
         if (access == OVA_ADMIN_ACCESS_PERMANENT && argc == 2)
@@ -1825,7 +1850,7 @@ qboolean G_admin_cmd_check( gentity_t *ent, qboolean say )
     if( Q_stricmp( cmd, g_admin_commands[ i ]->command ) )
       continue;
 
-    if( (!ent || AdminPanelAccess(ent) == OVA_ADMIN_ACCESS_PERMANENT) && admin_command_permission( ent, cmd ) )
+    if( AdminLegacyAllowed(ent, cmd, qtrue) && admin_command_permission( ent, cmd ) )
     {
       // flooding say will have already been accounted for in ClientCommand
       if( !say && G_FloodChatLimited( ent ) )
@@ -1849,11 +1874,7 @@ qboolean G_admin_cmd_check( gentity_t *ent, qboolean say )
 	    }
     }
 
-    /* The legacy GUID list is not an independent credential. Public help
-     * stays public. Moderation must go through the audited panel. */
-    if (ent && AdminPanelAccess(ent) != OVA_ADMIN_ACCESS_PERMANENT &&
-        Q_stricmp(g_admin_cmds[i].keyword,"help") && Q_stricmp(g_admin_cmds[i].keyword,"listplayers") &&
-        Q_stricmp(g_admin_cmds[i].keyword,"admintest") && Q_stricmp(g_admin_cmds[i].keyword,"time")) {
+    if (!AdminLegacyAllowed(ent, g_admin_cmds[i].keyword, qfalse)) {
         ADMP("Use the admin panel for authorized actions.\n");
         return qtrue;
     }
@@ -4016,15 +4037,8 @@ qboolean G_admin_help( gentity_t *ent, int skiparg )
     ADMBP_begin();
     for( i = 0; i < adminNumCmds; i++ )
     {
-      /* The legacy GUID list is not an independent credential. Public help
-     * stays public. Moderation must go through the audited panel. */
-    if (ent && AdminPanelAccess(ent) != OVA_ADMIN_ACCESS_PERMANENT &&
-        Q_stricmp(g_admin_cmds[i].keyword,"help") && Q_stricmp(g_admin_cmds[i].keyword,"listplayers") &&
-        Q_stricmp(g_admin_cmds[i].keyword,"admintest") && Q_stricmp(g_admin_cmds[i].keyword,"time")) {
-        ADMP("Use the admin panel for authorized actions.\n");
-        return qtrue;
-    }
-    if( G_admin_permission( ent, g_admin_cmds[ i ].flag ) )
+      if (AdminLegacyAllowed(ent, g_admin_cmds[i].keyword, qfalse) &&
+          G_admin_permission(ent, g_admin_cmds[i].flag))
       {
         ADMBP( va( "^3!%-12s", g_admin_cmds[ i ].keyword ) );
         j++;
@@ -4039,7 +4053,8 @@ qboolean G_admin_help( gentity_t *ent, int skiparg )
     }
     for( i = 0; i < MAX_ADMIN_COMMANDS && g_admin_commands[ i ]; i++ )
     {
-      if( ! admin_command_permission( ent, g_admin_commands[ i ]->command ) )
+      if (!AdminLegacyAllowed(ent, g_admin_commands[i]->command, qtrue) ||
+          !admin_command_permission(ent, g_admin_commands[i]->command))
         continue;
       ADMBP( va( "^3!%-12s", g_admin_commands[ i ]->command ) );
       j++;
@@ -4072,7 +4087,8 @@ qboolean G_admin_help( gentity_t *ent, int skiparg )
     {
       if( !Q_stricmp( cmd, g_admin_cmds[ i ].keyword ) )
       {
-        if( !G_admin_permission( ent, g_admin_cmds[ i ].flag ) )
+        if (!AdminLegacyAllowed(ent, g_admin_cmds[i].keyword, qfalse) ||
+            !G_admin_permission(ent, g_admin_cmds[i].flag))
         {
           ADMBP( va( "^3!help: ^7you do not have permission to use '%s'\n",
                    g_admin_cmds[ i ].keyword ) );
@@ -4097,7 +4113,8 @@ qboolean G_admin_help( gentity_t *ent, int skiparg )
     {
       if( !Q_stricmp( cmd, g_admin_commands[ i ]->command ) )
       {
-        if( !admin_command_permission( ent, g_admin_commands[ i ]->command ) )
+        if (!AdminLegacyAllowed(ent, g_admin_commands[i]->command, qtrue) ||
+            !admin_command_permission(ent, g_admin_commands[i]->command))
         {
           ADMBP( va( "^3!help: ^7you do not have permission to use '%s'\n",
                    g_admin_commands[ i ]->command ) );

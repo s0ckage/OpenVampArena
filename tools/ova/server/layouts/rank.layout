@@ -1,0 +1,14 @@
+# OVA 1 | rank | geometry, RGBA, timeline, rows, order
+v1 rank any 0 any tc 0 32 492 275 111e 5556
+0 0 120 0 8 6 1 10 22 server
+names.plain
+original
+# Replace original with the following block to use a custom panel.
+# box 0 0 4 275 712f
+# title 15 10 220 13 ffff left mono SERVER_RANKING
+# title 285 12 190 10 bbcf right mono RANK_CHANGE_____ELO_____DELTA
+# place 15 44 40 14 ffff left mono
+# name 60 44 195 14 ffff left mono
+# change 270 44 52 14 bbcf right mono
+# elo 330 44 66 14 ffff right mono
+# delta 401 44 72 14 dddf right mono

@@ -107,9 +107,22 @@ class ReleaseTests(unittest.TestCase):
             (live/"runtime").mkdir(parents=True)
             (live/server_update.BUILD).write_text(json.dumps(dict(role="Dedicated",platform=platform,version="0.9.9")))
             (live/"private.cfg").write_bytes(b"unchanged")
-            build=dict(sourceCommit="e"*40,version=release.VERSION,platform=platform,role="Dedicated")
+            pack = base/"ova11.pk3"
+            modules = {name: name.encode() for name in ("ui", "cgame", "qagame")}
+            with release.zipfile.ZipFile(pack, "w") as archive:
+                for name, data in modules.items():
+                    archive.writestr("vm/"+name+".qvm", data)
+            build=dict(sourceCommit="e"*40,version=release.VERSION,platform=platform,role="Dedicated",
+                       channel="release", qvmSha256={k: hashlib.sha256(v).hexdigest() for k,v in modules.items()})
             files={server_update.BUILD:json.dumps(build).encode(),"install-server.py":b"# fixture",
+                    "openvamparena/ova11.pk3":pack.read_bytes(),
+                    "openvamparena/vm/ova_startup.qvm":modules["ui"],
                     "bin/openvamparena.ded.x64"+(".exe" if win else ""):b"fixture"}
+            payload = {name:(data,0o644) for name,data in files.items()}
+            release.check_game_modules(payload)
+            payload["openvamparena/vm/ova_startup.qvm"] = (b"older UI",0o644)
+            with self.assertRaisesRegex(ValueError, "Startup UI"):
+                release.check_game_modules(payload)
             meta=dict(schema=1,source=build["sourceCommit"],platform=platform.lower(),files={})
             for name,b in files.items():
                 path=stage/name

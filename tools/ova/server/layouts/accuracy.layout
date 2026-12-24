@@ -1,0 +1,13 @@
+# OVA 1 | accuracy | geometry, RGBA, timeline, rows, order
+v1 accuracy any 0 any cr -6 0 178 345 111e 5556
+0 0 0 0 0 7 0 20 14 server
+names.plain
+original
+# Replace original with the following block to use a custom panel.
+# box 0 0 4 345 712f
+# title 15 10 154 13 ffff left mono ACCURACY
+# title 52 29 113 9 bbcf right mono NOW____LAST____ALL
+# weapon 14 50 28 11 ffff left mono
+# current 44 50 36 11 ffff right mono
+# last 85 50 36 11 bbcf right mono
+# overall 125 50 40 11 ffff right mono

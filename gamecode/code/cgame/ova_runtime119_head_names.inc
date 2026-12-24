@@ -37,7 +37,7 @@ static void OVA_CapturePlayerNameAnchor(centity_t *cent, clientInfo_t *ci,
 }
 void OVA_DrawPlayerNames(int target) {
     int client, end;
-    float depth, x, y, width, height = OVA_PLAYER_NAME_HEIGHT, charWidth = CG_HeightToWidth(OVA_PLAYER_NAME_HEIGHT);
+    float depth, x, y, width, height = OVA_PLAYER_NAME_HEIGHT, charWidth = CG_HeightToWidth(OVA_PLAYER_NAME_HEIGHT*.60f);
     float fx, fy;
     char label[OVA_NAME_PLAIN_CAPACITY+4];
     int cells;

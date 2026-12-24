@@ -239,7 +239,14 @@ class ReleaseAssembly(unittest.TestCase):
         subprocess.run([*git, "init", "--quiet"], check=True)
         workers = ("mapgen/LICENSE.txt", "mapgen/RANDOM-MAPS.md", "mapgen/src/server_worker.py",
                    "mapgen/src/race.py", "mapgen/config/race.json", "replay_transfer.py")
-        for template in (*workers, "dedicated_default.cfg", "dedicated_readme.txt", "install_dedicated.py",
+        modules = tuple("server/modules/" + item.name for item in
+                        (Path(__file__).resolve().parents[2] / "tools/ova/server/modules").glob("*.cfg"))
+        self.assertEqual(len(modules), 11)
+        layouts = tuple("server/layouts/" + item.name for item in
+                        (Path(__file__).resolve().parents[2] / "tools/ova/server/layouts").glob("*.layout"))
+        self.assertEqual(len(layouts), 16)
+        for template in (*workers, *modules, *layouts, "server/LAYOUTS.md", "dedicated_default.cfg", "dedicated_readme.txt", "install_dedicated.py",
+                         "server/race/votemaps.cfg", "server/vamp-classic/votemaps.cfg",
                          "run_windows_dedicated.cmd", "run_linux_dedicated.sh", "prepare_dedicated_assets.py",
                          "prepare_local_maps.py", "local_map_layout.json", "configure_linux_fleet.py", "LINUX-FLEET.md"):
             path = checkout / "tools/ova" / template
@@ -287,6 +294,15 @@ class ReleaseAssembly(unittest.TestCase):
                                resolved_manifest=resolved, paired_client=(self.stage, paired_manifest))
             members = {f"tools/ova/{template}" for template in workers}
             self.assertTrue(members.issubset(receipt["files"]))
+            self.assertIn("LAYOUTS.md", receipt["files"])
+            for layout in layouts:
+                self.assertIn("openvamparena/layouts/" + Path(layout).name, receipt["files"])
+            for module in modules:
+                self.assertIn("openvamparena/modules/" + Path(module).name, receipt["files"])
+            for category in ("race", "vamp-classic"):
+                member = f"openvamparena/{category}/votemaps.cfg"
+                expected = f"fixture for server/{category}/votemaps.cfg\n".encode()
+                self.assertEqual(receipt["files"][member]["sha256"], sha256(expected).hexdigest())
             self.assertEqual(receipt["files"]["tools/ova/replay_transfer.py"]["sha256"],
                              sha256(b"fixture for replay_transfer.py\n").hexdigest())
             manifest = json.loads(resolved.read_text(encoding="utf-8"))["files"]

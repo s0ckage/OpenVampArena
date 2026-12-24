@@ -1116,7 +1116,8 @@ void CG_NewClientInfo( int clientNum ) {
 	const qboolean allowForcedModels = cg.replayPlayback || (cgs.ratFlags & RAT_ALLOWFORCEDMODELS);
 	const qboolean allowBright = cg.replayPlayback || (cgs.ratFlags & RAT_BRIGHTMODEL);
 
-	ci = &cgs.clientinfo[clientNum];
+	CG_ForgetGibPose(clientNum);
+    ci = &cgs.clientinfo[clientNum];
 
 	configstring = CG_ConfigString( clientNum + CS_PLAYERS );
 	if ( !configstring[0] ) {
@@ -1126,6 +1127,8 @@ void CG_NewClientInfo( int clientNum ) {
             memset(cg.muzzleBlood[clientNum],0,sizeof(cg.muzzleBlood[clientNum]));
         cg.ovaGauntletSpawn[clientNum]=0;
         cgs.ovaScoreStatsValid[clientNum]=qfalse;
+        CG_ForgetLayoutPlayer(clientNum);
+        if(cg.ovaAccuracySubject==clientNum)cg.ovaAccuracyValid=qfalse;
         cgs.ovaScoreFooterRevision++;
 		return;		// player just left
 	}
@@ -4234,6 +4237,7 @@ void CG_Player( centity_t *cent ) {
 	CG_SubmitPlayerMotionPart( &head, &cent->currentState, ci, 1, autoHeadColors );
 
     OVA_CaptureLocalCorpse(cent,&legs,&torso,&head);
+    CG_RecordGibPose(cent,&legs,&torso,&head);
 	CG_BreathPuffs(cent, &head);
 
 	CG_DustTrail(cent);

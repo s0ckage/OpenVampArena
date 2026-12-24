@@ -88,13 +88,6 @@ static const ovaScoreRowText_t *OVA_ScoreRowText(const score_t *score) {
     }
     return row;
 }
-static void OVA_MvpBar(float x,float y,float w,float h,const float *ink) {
-    static qhandle_t bar;
-    if(!bar)bar=trap_R_RegisterShaderNoMip("gfx/openvamparena/ui/final/header-bar");
-    trap_R_SetColor(ink);
-    CG_DrawPic(OVA_HudX(x),y,w*OVA_HudWidthScale(),h,bar);
-    trap_R_SetColor(NULL);
-}
 /* Position is reconstructed from the server epoch, including after a seek.
  * The cue starts with the same visible transition and is never caught up late. */
 static float OVA_PanelEntrance( int start ) {
@@ -105,7 +98,7 @@ static float OVA_PanelEntrance( int start ) {
 static void OVA_PanelEnterCue( int start, ovaPanelPhase_t phase ) {
     const sfxHandle_t sound = phase == OVA_PANEL_RANK ? cgs.media.ovaPresentationRankSound :
         cgs.media.ovaPresentationSlideSound;
-    if ( !sound || start <= 0 || cg.time < start || cg.time - start > 120 || cg.ovaPanelCueStamp[phase] == start )
+    if ( !OVA_ENABLED(OVA_MOD_CUES) || !sound || start <= 0 || cg.time < start || cg.time - start > 120 || cg.ovaPanelCueStamp[phase] == start )
         return;
     cg.ovaPanelCueStamp[phase] = start;
     trap_S_StartLocalSound( sound, CHAN_LOCAL_SOUND );
@@ -128,7 +121,7 @@ static void OVA_PanelHeader( const char *title, int start, ovaPanelPhase_t phase
         height=36;width=height*(2098.0f/318)*CG_HeightToWidth(1);
         available=(236-53-6)*OVA_HudWidthScale();
         if(width>available){height*=available/width;width=available;}
-        OVA_MvpBar(236 + shift,42,351,36,wine);
+        OVA_HudRect(236 + shift,42,351,36,wine);
         if(logo)CG_DrawPic(OVA_HudX(53),60-height*.5f,width,height,logo);
         OVA_ScoreText(574 + shift,53,title,ovaWhite,15,220,2);
         return;
@@ -151,6 +144,17 @@ static void OVA_ScoreHeaderText(void) {
     else if(cgs.gametype==GT_CTF_ELIMINATION)mode="CTF ELIMINATION";
     else if(!Q_stricmp(rule,"VAMP"))mode="VAMP ELIMINATION";
     else if(!Q_stricmp(rule,"CLASSIC"))mode="CLASSIC ELIMINATION";
+    {
+        static qhandle_t logo;
+        vec4_t wine={.298f,.0275f,.0824f,1};
+        float width=MIN(170*OVA_HudWidthScale(),28*(2098.0f/318)*CG_HeightToWidth(1));
+        float height=width/(2098.0f/318)/CG_HeightToWidth(1);
+        if(!logo)logo=trap_R_RegisterShaderNoMip("gfx/openvamparena/ui/final/header-logo");
+        trap_R_SetColor(NULL);
+        if(logo)CG_DrawPic(OVA_HudX(16),42-height*.5f,width,height,logo);
+        OVA_HudRect(190,28,434,28,wine);
+        OVA_ScoreText(606,35,cgs.gametype==GT_RACE?"RACE":"SCOREBOARD",ovaWhite,14,205,2);
+    }
     OVA_ScoreText(24,77,mode,ovaWhite,11,210,0);
     Q_strncpyz(map,cgs.mapname,sizeof(map));
     if(!Q_strncmp(map,"maps/",5))memmove(map,map+5,strlen(map+5)+1);
@@ -188,7 +192,7 @@ qboolean OVA_DrawScoreboard(void) {
     ovaScoreboardRow_t rows[2 * OVA_SCORE_TEAM_ROWS];
     const score_t *sp;
     const clientInfo_t *ci;
-    qboolean roundMvp;const float *rowColor;
+    qboolean roundMvp,effects;const float *rowColor;
     char text[128];
     vec4_t readyInk={.2f,1,.2f,1};
     vec4_t stripe[2]={{.078f,.078f,.086f,.88f},{.098f,.098f,.110f,.88f}};
@@ -198,16 +202,28 @@ qboolean OVA_DrawScoreboard(void) {
     roundMvp=CG_OVARoundMvpActive();
     if(!roundMvp && !cg.showScores && cg.predictedPlayerState.pm_type!=PM_INTERMISSION)return qfalse;
     /* Accepted frozen MVP presentation and its six-second lifecycle unchanged. */
+    if(roundMvp && !cg.showScores && OL_Draw(OL_ROUND,cgs.ovaMvpEnd-OVA_ROUND_MVP_MS))return qtrue;
     if(roundMvp) {
         {vec4_t background={0,0,0,.72f};CG_FillRect(0,0,SCREEN_WIDTH,SCREEN_HEIGHT,background);}if(!cg.showScores){OVA_DrawFrozenRoundMvp();return qtrue;}
     }
     if(cg.scoresRequestTime+1000<cg.time){cg.scoresRequestTime=cg.time;trap_SendClientCommand("score");}
-    trap_OVA_HudTransform(.90f, 32 * cgs.screenXScale, 6 * cgs.screenYScale);
+    if(!olBoardTime)olBoardTime=cg.time;
+    if(OL_Draw(cg.showScores?OL_BOARD:OL_FINAL,olBoardTime))return qtrue;
+    effects=!olOriginal || OL_NameEffects();
+    {
+        float scale=olOriginal?MIN(olOriginal->w/640.f,olOriginal->h/400.f):.90f;
+        float center=olOriginal?olOriginal->x+olOriginal->w*.5f:320;
+        float top=olOriginal?olOriginal->y:6;
+        /* Keep space for the independent accuracy window, even at 4:3. */
+        if(cg.showAcc){scale=MIN(scale,.72f);center=234;}
+        trap_OVA_HudTransform(scale,(center-320*scale)*cgs.screenXScale,top*cgs.screenYScale);
+    }
     OVA_ScoreHeaderBackground();
     localTeam=cg.clientNum>=0 && cg.clientNum<MAX_CLIENTS?cgs.clientinfo[cg.clientNum].team:TEAM_SPECTATOR;
     for(order=0;order<2;order++) {
         team=order?TEAM_RED:TEAM_BLUE;x=order?328:16;
-        teamBar[0]=order?.38f:.12f;teamBar[1]=order?.12f:.24f;teamBar[2]=order?.18f:.34f;
+        if(olOriginal){Vector4Copy(olOriginal->palette[order],teamBar);}
+        else {teamBar[0]=order?.30f:.13f;teamBar[1]=order?.03f:.19f;teamBar[2]=order?.08f:.27f;teamBar[3]=1;}
         OVA_HudRect(x,108,296,27,teamBar);
         /* Separate columns, a single baseline for both labels and every player. */
         OVA_HudRect(x,141,296,24,heading);
@@ -232,7 +248,7 @@ qboolean OVA_DrawScoreboard(void) {
     for (i = 0; i < rowCount; ++i) {
         ci = &cgs.clientinfo[rows[i].score->client];
         rowColor = ci->isDead ? dead : ovaWhite;
-        CG_DrawPreparedNameBackgrounds(OVA_HudX(rows[i].x + 42), rows[i].y + 4,
+        if(effects)CG_DrawPreparedNameBackgrounds(OVA_HudX(rows[i].x + 42), rows[i].y + 4,
             &ci->ovaPreparedScoreName, rowColor[3], nameCell * OVA_HudWidthScale(), 13, nameLimit);
     }
     OVA_ScoreHeaderText();
@@ -250,12 +266,12 @@ qboolean OVA_DrawScoreboard(void) {
         x = order ? 328 : 16;
         /* Uniform fixed-cell column labels; no independent font fitting. */
         OVA097_RowText(x+42,147,"PLAYER",muted,10,78,qfalse);
-        OVA097_RowText(x+142,147,"SCORE",muted,10,26,qtrue);
-        OVA097_RowText(x+174,147,"K/D",muted,10,26,qtrue);
-        OVA097_RowText(x+210,147,"DMG",muted,10,30,qtrue);
-        OVA097_RowText(x+248,147,"WEAP",muted,10,32,qtrue);
-        OVA097_RowText(x+268,147,"MVP",muted,10,14,qtrue);
-        OVA097_RowText(x+292,147,"PING",muted,10,20,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_SCORE)OVA097_RowText(x+142,147,"SCORE",muted,10,26,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_KD)OVA097_RowText(x+174,147,"K/D",muted,10,26,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_DAMAGE)OVA097_RowText(x+210,147,"DMG",muted,10,30,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_WEAPON)OVA097_RowText(x+248,147,"WEAP",muted,10,32,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_MVP)OVA097_RowText(x+268,147,"MVP",muted,10,14,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_PING)OVA097_RowText(x+292,147,"PING",muted,10,20,qtrue);
     }
 
     /* Row pictures and text occupy disjoint columns. Draw them in groups
@@ -265,9 +281,9 @@ qboolean OVA_DrawScoreboard(void) {
         ci = &cgs.clientinfo[sp->client];
         x = rows[i].x;
         y = rows[i].y;
-        if (ci->ovaCountryFlag)
+        if (ci->ovaCountryFlag && ci->ovaCountry[0] && Q_stricmp(ci->ovaCountry,"XX"))
             CG_DrawPic(OVA_HudX(x+3),y+7,12*OVA_HudWidthScale(),8,ci->ovaCountryFlag);
-        if (cgs.ovaScoreStatsValid[sp->client]) {
+        if ((ovaPolicy.board & OVA_BOARD_WEAPON) && cgs.ovaScoreStatsValid[sp->client]) {
             best = cgs.ovaScoreStats[sp->client][6];
             if (best > 0 && best < WP_NUM_WEAPONS && cg_weapons[best].weaponIcon) {
                 trap_R_SetColor(ci->isDead ? dead : ovaWhite);
@@ -286,15 +302,17 @@ qboolean OVA_DrawScoreboard(void) {
         if (cg.warmup < 0 && cgs.startWhenReady && sp->client < 32 &&
             ((unsigned int)cg.readyMask & (1u << sp->client)))
             OVA097_RowText(x+34,y+4,"R",readyInk,13,6,qfalse);
-        CG_DrawPreparedNameGlyphs(OVA_HudX(x + 42), y + 4, &ci->ovaPreparedScoreName,
+        if(effects)CG_DrawPreparedNameGlyphs(OVA_HudX(x + 42), y + 4, &ci->ovaPreparedScoreName,
+            rowColor, nameCell * OVA_HudWidthScale(), 13, nameLimit);
+        else CG_DrawStaticName(OVA_HudX(x + 42), y + 4, &ci->ovaPreparedScoreName,
             rowColor, nameCell * OVA_HudWidthScale(), 13, nameLimit);
         columns = OVA_ScoreRowText(sp);
-        OVA097_RowText(x+142,y+4,columns->score,rowColor,13,22,qtrue);
-        OVA097_RowText(x+174,y+4,columns->kd,rowColor,13,26,qtrue);
-        OVA097_RowText(x+210,y+4,columns->damage,rowColor,13,30,qtrue);
-        OVA097_RowText(x+248,y+4,columns->accuracy,rowColor,13,18,qtrue);
-        OVA097_RowText(x+268,y+4,columns->mvp,rowColor,13,14,qtrue);
-        OVA097_RowText(x+292,y+4,columns->ping,rowColor,13,18,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_SCORE)OVA097_RowText(x+142,y+4,columns->score,rowColor,13,22,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_KD)OVA097_RowText(x+174,y+4,columns->kd,rowColor,13,26,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_DAMAGE)OVA097_RowText(x+210,y+4,columns->damage,rowColor,13,30,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_WEAPON)OVA097_RowText(x+248,y+4,columns->accuracy,rowColor,13,18,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_MVP)OVA097_RowText(x+268,y+4,columns->mvp,rowColor,13,14,qtrue);
+        if(ovaPolicy.board & OVA_BOARD_PING)OVA097_RowText(x+292,y+4,columns->ping,rowColor,13,18,qtrue);
     }
     OVA_DrawScoreFooterText(muted);
     OVA975_DrawScoreClock(muted);

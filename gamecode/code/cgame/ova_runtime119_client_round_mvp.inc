@@ -1,11 +1,6 @@
 /* Validate an entire server MVP packet before replacing visible cached data. */
-static qboolean OVA_MvpInteger(const char *text,int *out) {
-    unsigned int n=0;
-    if(!text || !*text)return qfalse;
-    while(*text){unsigned int d;if(*text<'0' || *text>'9')return qfalse;d=*text++-'0';
-        if(n>(2147483647u-d)/10u)return qfalse;n=n*10u+d;}
-    *out=(int)n;return qtrue;
-}
+#include "ova_decimal.h"
+#define OVA_MvpInteger OVA_WireInteger
 static int OVA_HexDigit(char c){return c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:-1;}
 static qboolean OVA_MvpName(const char *in,char out[OVA_NAME_PLAIN_CAPACITY]) {
     int i=0,a,b;
@@ -97,7 +92,7 @@ static void OVA_PrepareMvpDisplay(ovaPreparedName_t *display,int id,const char *
 static void OVA_RoundMvpCommand(void) {
     int round,end,count,winner,i,j,team,slot,id,clients[2]={MAX_CLIENTS,MAX_CLIENTS},values[2][8];
     qboolean seen[2]={qfalse,qfalse};char names[2][OVA_NAME_PLAIN_CAPACITY];
-    if(cgs.gametype!=GT_ELIMINATION || trap_Argc()<5 ||
+    if(!OVA_ROUND_MVP_MS || cgs.gametype!=GT_ELIMINATION || trap_Argc()<5 ||
        !OVA_MvpInteger(CG_Argv(1),&round) || !round ||
        !OVA_MvpInteger(CG_Argv(2),&end) || end<=cg.time || end-cg.time>10000 ||
        !OVA_MvpInteger(CG_Argv(3),&count) || count>2 || !OVA_MvpInteger(CG_Argv(4),&winner) || winner>TEAM_BLUE || trap_Argc()!=5+11*count)return;

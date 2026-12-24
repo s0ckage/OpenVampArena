@@ -118,8 +118,8 @@ static void assert_placement(int count) {
     assert(drawCount == count && nameCount == count);
     for (i = 0; i < drawCount; i++) {
         const ovaPoiRect_t *marker = &drawn[i];
-        assert(fabs(marker->bottom - marker->top - 27.0) < .01);
-        assert(fabs(marker->right - marker->left - 27.0 * OVA_TEAM_POI_ASPECT) < .01);
+        assert(fabs(marker->bottom - marker->top - 22.0) < .01);
+        assert(fabs(marker->right - marker->left - 22.0 * OVA_TEAM_POI_ASPECT) < .01);
         for (j = 0; j < ovaPoiObstacleCount; j++) {
             const ovaPoiRect_t *headAndName = &ovaPoiObstacles[j];
             assert(marker->right <= headAndName->left + .01 || marker->left >= headAndName->right - .01 ||

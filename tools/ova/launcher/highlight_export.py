@@ -100,6 +100,23 @@ def render(root, work, profile, config, update):
     return movie
 
 
+def publish_movie(movie, final):
+    """Stage on the destination volume and never replace a completed export."""
+    if final.exists():
+        raise FileExistsError(final.name)
+    out = tempfile.NamedTemporaryFile(dir=final.parent, suffix='.partial', delete=False)
+    partial = Path(out.name)
+    try:
+        with out, movie.open('rb') as src:
+            shutil.copyfileobj(src, out, 1024 * 1024)
+        if os.name == 'nt':
+            partial.rename(final)
+        else:
+            os.link(partial, final)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
 def export(root, job):
     if not re.fullmatch(r'capture-[0-9]+-[0-9]+\.txt',job.name):
         raise ValueError('Unexpected capture descriptor')
@@ -156,12 +173,7 @@ def export(root, job):
             movie=render(root,work,profile,dict(config),update)
             # Do not overwrite a previous job even on another volume.
             final=target/f'{job.stem}-Highlight-{rank}.mp4'
-            if final.exists():
-                raise FileExistsError(final.name)
-            partial=final.with_suffix('.partial')
-            with movie.open('rb') as src, partial.open('xb') as out:
-                shutil.copyfileobj(src,out,1024*1024)
-            partial.rename(final)
+            publish_movie(movie, final)
             update(100)
 
 

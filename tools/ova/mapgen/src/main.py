@@ -100,6 +100,10 @@ def safe_extract(archive,destination):
             if (info.external_attr>>16)&0o170000==0o120000:raise ValueError('ZIP-Symlinks sind nicht erlaubt')
         z.extractall(destination)
 
+class CompilerUnavailable(RuntimeError):
+    """No local compiler is installed. Corrupt or invalid inputs fail separately."""
+
+
 def find_compiler(explicit=None,no_download=False,tools_dir=None):
     manifest=json.loads((ROOT/'config/q3map2.json').read_text(encoding='utf-8-sig'))
     if explicit:
@@ -130,7 +134,7 @@ def find_compiler(explicit=None,no_download=False,tools_dir=None):
         installed=Path('/usr/bin/q3map2')
         if installed.is_file():
             return installed,{'source':'system_q3map2','sha256':sha(installed)}
-        raise RuntimeError('Unter Linux den vorhandenen q3map2 mit --compiler-path angeben.')
+        raise CompilerUnavailable('Unter Linux den vorhandenen q3map2 mit --compiler-path angeben.')
     tools.mkdir(parents=True,exist_ok=True)
     archive=tools/('netradiant-'+manifest['release']+'.zip')
     # Accept only the locally supplied, pinned archive.
@@ -148,7 +152,7 @@ def find_compiler(explicit=None,no_download=False,tools_dir=None):
               '\nDatei entfernen und RETTEN_BUILD.bat erneut starten. Keine unbekannten Archive werden entpackt.')
         print('WARNUNG: Ungeprueftes manuelles ZIP ignoriert: '+str(candidate))
     if selected is None:
-        raise RuntimeError('Kein gepruefter q3map2 vorhanden, Downloads sind deaktiviert.\n'+
+        raise CompilerUnavailable('Kein gepruefter q3map2 vorhanden, Downloads sind deaktiviert.\n'+
          'Original-ZIP von '+manifest['release_url']+' in tools/ ablegen.')
     lock=tools/'compiler-install.lock'
     try:fd=os.open(lock,os.O_CREAT|os.O_EXCL|os.O_WRONLY)
@@ -272,6 +276,16 @@ def finish_race_scene(scene, parameters):
     audit(scene)
 
 
+def compiler_args(base, threads, toolinfo):
+    # The Quake 3 game already selects baseq3. Older NetRadiant versions
+    # misread -fs_basegame as a stage and then try to parse a BSP as text.
+    # Preserve the original arguments for the pinned custom compiler.
+    args = ['-game', 'quake3', '-fs_basepath', str(base.parent)]
+    if toolinfo.get('matches_pinned_binary') or toolinfo['source'] in ('verified_archive', 'verified_existing'):
+        args.extend(('-fs_basegame', 'baseq3'))
+    return [*args, '-fs_homepath', str(base.parent), '-threads', str(threads)]
+
+
 def light_compile_args(quality):
     if quality == 'normal':
         # Supersample baked shadow edges without changing lightmap dimensions.
@@ -368,7 +382,7 @@ def build(mode,parameters,output_root=None,source_only=False,compiler_path=None,
             print('Ausgabe: '+str(folder));return folder,report
         compiler,toolinfo=find_compiler(compiler_path,no_download);report['compiler']=toolinfo
         threads=1 if server_map else max(1,min(8,os.cpu_count() or 2))
-        common=['-game','quake3','-fs_basepath',str(base.parent),'-fs_basegame','baseq3','-fs_homepath',str(base.parent),'-threads',str(threads)]
+        common=compiler_args(base, threads, toolinfo)
         stages=[]
         if progress is not None: progress("COMPILE")
         stages.append(compile_step(compiler,[*common,'-bsp','-meta','-leaktest',mappath],'01-BSP',folder))
@@ -494,7 +508,7 @@ def recover_failed_map(path,compiler_path=None,no_download=False,quality='normal
     print('Original-Map SHA256 PASS; Seed %s; %d Brushes; %d Kollisionsproben.'%(p['seed'],len(scene.brushes),len(scene.probe_points)))
     # Compiler setup occurs only after all input/source comparisons passed.
     compiler,toolinfo=find_compiler(compiler_path,no_download)
-    common=['-game','quake3','-fs_basepath',str(base.parent),'-fs_basegame','baseq3','-fs_homepath',str(base.parent),'-threads',str(max(1,min(8,os.cpu_count() or 2)))]
+    common=compiler_args(base, max(1,min(8,os.cpu_count() or 2)), toolinfo)
     stages=[]
     try:
         stages.append(compile_step(compiler,[*common,'-bsp','-meta','-leaktest',mappath],'01-BSP',folder))

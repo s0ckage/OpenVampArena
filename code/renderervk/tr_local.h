@@ -459,6 +459,7 @@ typedef struct {
 } fogParms_t;
 
 typedef struct shader_s {
+    byte bloodParticle, weaponParticle;
 	char		name[MAX_QPATH];		// game path, including extension
 	int			lightmapSearchIndex;	// for a shader to match, both name and lightmapIndex must match
 	int			lightmapIndex;			// for rendering
@@ -596,7 +597,8 @@ typedef struct {
 
 typedef struct image_s {
     struct image_s *reliefNormal, *reliefPbr;
-    qboolean reliefChecked;
+    color4ub_t boltTint;
+    qboolean reliefChecked, reliefHeight;
 	char		*imgName;			// image path, including extension
 	char		*imgName2;			// image path with real file extension
 	struct image_s *next;			// for hash search
@@ -1340,6 +1342,8 @@ typedef struct {
 	float					fogTable[FOG_TABLE_SIZE];
 
 	qboolean				mapLoading;
+    qboolean legacyRegistration;
+    int legacyHint, legacyCount, legacyHits, legacyBytes, legacyGroups[5];
 
 	int						needScreenMap;
 #ifdef USE_VULKAN
@@ -1647,6 +1651,8 @@ void		R_SetColorMappings( void );
 void		R_GammaCorrect( byte *buffer, int bufSize );
 void		R_ColorShiftLightingBytes( const byte in[4], byte out[4], qboolean hasAlpha );
 
+extern cvar_t *r_legacyMaterials, *r_legacyParticles, *r_weaponEffects;
+int R_LegacyShaderHint(const char *name,const char *text);
 void	R_ImageList_f( void );
 void	R_SkinList_f( void );
 

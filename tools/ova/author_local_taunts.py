@@ -346,6 +346,7 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
         def previous_inputs(inputs):
             # Weapon-only LOD changes leave the existing body and gesture caches valid.
             for author, hq, reducer in (
+                ('4e033454894434ed8f35ea55c0a5bea0b93a50cda38605f143dcd58473f8b64d', 'a76af83baef2f50d4e4c260373b0fe2a078e7a9a2a94492bf37173c95a2323e4', '508e9a360e54770f8e1c7da756f730b50829c9c5892104dea65b04cd2619daf1'),
                 ('66dd3fe078aa7fa50a22631c30f4670fb971aa42372ae6879d296a0df7a6c168', '14829244edcbca390838678b291552b98be58e1e3121cbbc3e0da40e418d4eea', '508e9a360e54770f8e1c7da756f730b50829c9c5892104dea65b04cd2619daf1'),
                 ('66dd3fe078aa7fa50a22631c30f4670fb971aa42372ae6879d296a0df7a6c168', 'ff8485292fe25442c9da9bb1510e77bdc058e26aae156e44ea2e52bdee4fdb72', '508e9a360e54770f8e1c7da756f730b50829c9c5892104dea65b04cd2619daf1'),
                 ("b1cad7934bd1cdd6826e14ec7b04dc8d9c468e85923da675b90f1899935284e6",

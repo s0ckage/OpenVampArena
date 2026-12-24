@@ -1,0 +1,13 @@
+# OVA 1 | round | geometry, RGBA, timeline, rows, order
+v1 round any 0 any cc 0 -28 462 140 111e 5556
+0 0 130 0 10 8 1 2 34 server
+names.plain
+original
+# Replace original with the following block to use a custom panel.
+# box 0 0 4 140 712f
+# title 15 10 210 13 ffff left mono ROUND_MVP
+# title 285 18 155 10 bbdf right mono KILLS___DAMAGE
+# team 15 48 48 12 dddf left mono
+# name 72 44 192 18 ffff left shadow
+# kills 280 44 56 18 ffff right mono
+# damage 350 44 90 18 dddf right mono

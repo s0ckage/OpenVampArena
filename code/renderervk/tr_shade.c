@@ -1058,10 +1058,13 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
 			pushUniform = qtrue;
 		}
 
-		if ( pStage->worldParallaxMap ) {
+		if ( pStage->worldParallaxMap || pStage->worldBakedNormalMap ) {
 			VectorCopy( backEnd.or.viewOrigin, uniform.eyePos );
-			uniform.light.pos[3] = r_lightmap->integer ? 0.0f : Com_Clamp( 0.0f, 0.1f, r_baseParallax->value );
-			vk_update_descriptor( VK_DESC_TEXTURE2, pStage->worldParallaxMap->descriptor );
+			// Zero keeps the normal response without displacing the UV.
+			uniform.light.pos[3] = r_lightmap->integer ? -1.0f : !pStage->worldParallaxMap ? 0.0f :
+				Com_Clamp( 0.0f, 0.1f, r_baseParallax->value );
+			if ( pStage->worldParallaxMap )
+				vk_update_descriptor( VK_DESC_TEXTURE2, pStage->worldParallaxMap->descriptor );
 			if ( pStage->worldParallaxAOMap )
 				vk_update_descriptor( VK_DESC_WORLD_PARALLAX_AO,
 					( r_lightmap->integer ? tr.whiteImage : pStage->worldParallaxAOMap )->descriptor );
@@ -1090,12 +1093,14 @@ static void RB_IterateStagesGeneric( const shaderCommands_t *input )
 		     backEnd.currentEntity == &tr.worldEntity && backEnd.viewParms.portalView == PV_NONE ) {
 			pipeline = pStage->worldBakedDirectionPipeline[fog_stage] - 1;
 			vk_update_descriptor( VK_DESC_TEXTURE2, pStage->worldBakedNormalMap->descriptor );
-			vk_update_descriptor( VK_DESC_WORLD_PARALLAX_AO, pStage->worldBakedDirectionMap->descriptor );
+			if ( pStage->worldBakedDirectionMap )
+				vk_update_descriptor( VK_DESC_WORLD_PARALLAX_AO, pStage->worldBakedDirectionMap->descriptor );
 			if ( pStage->worldMaterialAO ) {
 				const image_t *ao = pStage->worldParallaxAOMap ? pStage->worldParallaxAOMap : pStage->bundle[2].image[0];
 				vk_update_descriptor( VK_DESC_WORLD_BAKED_AO, ao->descriptor );
 			}
-			backEnd.materialMapsDrawn |= VK_WORLD_MATERIAL_BAKED_DIRECTION;
+			backEnd.materialMapsDrawn |= VK_WORLD_MATERIAL_NORMAL;
+			if ( pStage->worldBakedDirectionMap ) backEnd.materialMapsDrawn |= VK_WORLD_MATERIAL_BAKED_DIRECTION;
 		} else if ( backEnd.viewParms.portalView == PV_MIRROR ) {
 			pipeline = pStage->vk_mirror_pipeline[fog_stage];
 		} else {

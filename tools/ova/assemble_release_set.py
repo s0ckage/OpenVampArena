@@ -17,11 +17,13 @@ from zipfile import BadZipFile, ZipFile
 from assemble_release import assemble
 from build_openal_soft_windows import SOURCE_SHA256 as OPENAL_SOURCE_SHA256
 from pack_corresponding_source import package, source_prefix
-from private_delivery import ROLES
 from release_asset_policy import AssetPolicy, DEFAULT_CATALOG, GAMECODE_MODULES, GAMECODE_PACKAGE
 from verify_release import exclusion_hashes, manifest_files, stock_hashes
 
 
+# Keep offline assembly independent of the private delivery environment.
+ROLES = ("Windows-x64-Update.zip", "Linux-x64-Update.tar.gz",
+         "Windows-x64-Dedicated.zip", "Linux-x64-Dedicated.tar.gz", "Source.tar.gz")
 PACKAGE_ROLES = ("Windows-Client", "Linux-Client", "Windows-Dedicated", "Linux-Dedicated")
 OPENAL_LICENSES = "LICENSES/OpenAL-Soft/"
 OPENAL_SOURCE = OPENAL_LICENSES + "openal-soft-1.25.2-source.zip"
@@ -159,13 +161,13 @@ def fresh_install(archive, source, output):
         target = root / "New dedicated runtime"
         args = [sys.executable, str(fresh / "install-server.py"), str(target)]
         result = subprocess.run(args, check=True, capture_output=True, text=True)
-        metadata = json.loads((target / "BUILD-INFO.json").read_bytes())
+        metadata = json.loads((target / "runtime" / "BUILD-INFO.json").read_bytes())
         if metadata["sourceCommit"] != source:
             raise ValueError("Fresh Dedicated installation reported a different source commit")
         repeat = subprocess.run(args, capture_output=True, text=True)
         if repeat.returncode == 0 or "already exists" not in repeat.stderr:
             raise ValueError("Dedicated installer did not refuse a repeated installation to the same path")
-        manifest = json.loads((target / "INSTALL-MANIFEST.json").read_bytes())
+        manifest = json.loads((target / "runtime" / "INSTALL-MANIFEST.json").read_bytes())
         return {"files": len(manifest["files"]), "repeatRefused": True, "stdout": result.stdout.strip()}
 
 

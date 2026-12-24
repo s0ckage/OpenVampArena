@@ -175,12 +175,73 @@ vec3 safeNormalize(vec3 v) {
 #endif
 
 #ifdef USE_ENTITY_MATERIAL
+// Stock skins mix bare steel, oxidised blades and paint on one atlas.
+// Use the authored metal channel for coloured alloys and neutral cut steel
+// on coated parts. Keep black grips and low-specular recesses dark.
+float weaponSteel(vec3 skin, float metal, float smoothness) {
+    float peak = max(skin.r, max(skin.g, skin.b));
+    float chroma = peak - min(skin.r, min(skin.g, skin.b));
+    // Shadows painted into a legacy skin must not switch the finish at
+    // a joint. Trust neutral metal with a resolved conductor channel,
+    // retaining the original rejection of black texels and paint.
+    float signal = mix(smoothstep(.12, .38, peak), smoothstep(.025, .145, peak),
+                       smoothstep(.23, .37, metal));
+    float bare = (1. - smoothstep(.08, .24, chroma)) * signal;
+    // Machined returns share dark atlas texels with the painted shell.
+    // Trust the cut-metal channel even there to avoid black triangles.
+    float alloy = .43 * smoothstep(.32, .45, metal) + .57 * smoothstep(.53, .65, metal);
+    return smoothstep(.10, .19, metal) * smoothstep(.12, .36, smoothness)
+         * mix(alloy, 1., bare);
+}
+
+// A dark baked return is not a second occlusion map. Keep a broad
+// ambient component on bare metal where the directional lobe misses.
+// Match the original hue and vanish on black, paint and bright highlights.
+vec3 metalReturn(vec3 skin, float metal, float lobe) {
+    float peak=max(skin.r,max(skin.g,skin.b));
+    float shadow=1.-smoothstep(.12,.51,peak);
+    float conductor=smoothstep(.23,.37,metal);
+    return skin*(shadow*conductor*(1.-lobe));
+}
+
+// Use a smooth roughness-dependent lobe around the actual grid light.
+// A fixed horizontal strip would follow the model through every room.
+float brushedLobe(vec3 ray, vec3 key, float roughness) {
+    float width = .24 + .55 * roughness;
+    vec3 delta = ray - key;
+    float d = dot(delta, delta);
+    float band = width * width / (width * width + d);
+    return band * (.52 + .48 * band);
+}
+
+// Compare the authored value to a local low frequency reference. Limit
+// the return to moderate dips on neutral conductors. Never replace RGB
+// with a coarse mip (neighbouring UV islands can contain paint or skin).
+float steelRecovery(vec3 skin, vec2 uv, float steel) {
+    if (steel <= 0.) return 1.;
+    vec3 mean = textureLod(texture0, uv, 2.5).rgb;
+    const vec3 luma = vec3(.2126, .7152, .0722);
+    float y = dot(skin,luma);
+    float delta = dot(mean,luma) - y;
+    float neutral = 1. - smoothstep(.06,.19,max(skin.r,max(skin.g,skin.b))-min(skin.r,min(skin.g,skin.b)));
+    float support = smoothstep(.055,.16,y) * (1.-smoothstep(.14,.28,delta));
+    vec3 chromaShift = (mean-skin) - vec3(delta);
+    support *= 1. - smoothstep(.0025,.012,dot(chromaShift,chromaShift));
+    return 1. + steel * neutral * support * clamp(.56*delta/max(.12,y),0.,.26);
+}
+
 vec3 shadeEntityPbr(vec3 albedo, vec3 material, float dielectricF0, float ambientVisibility,
-		vec3 normal, vec3 toLight, float nl) {
-	vec3 base = MaterialAlbedoLinear(albedo);
+		vec3 normal, vec3 toLight, float nl, vec2 uv) {
 	float metallic = material.g;
 	float roughness = max(1.0 - material.r, 0.08);
-	vec3 diffuse = base * (1.0 - metallic);
+    float steel = 0.;
+    if (eyePos.w > .5) {
+        steel = weaponSteel(albedo, metallic, material.r);
+        roughness = mix(roughness, clamp(roughness, .44, .65), steel);
+    }
+    albedo *= steelRecovery(albedo, uv, steel);
+    vec3 base = MaterialAlbedoLinear(albedo);
+    vec3 diffuse = base * (1.0 - metallic);
 	vec3 toEye = safeNormalize(eyePos.xyz - material_position);
 	float nv = max(dot(normal, toEye), 0.0);
 	vec3 halfVector = safeNormalize(toLight + toEye);
@@ -192,7 +253,7 @@ vec3 shadeEntityPbr(vec3 albedo, vec3 material, float dielectricF0, float ambien
 	float visibility = MaterialSmithVisibility(nl, nv, alphaSquared);
 	vec3 f0 = MaterialF0(base, dielectricF0, metallic);
 	vec3 fresnel = MaterialFresnel(f0, vh);
-	vec3 reflected = MaterialDirectBRDF(diffuse, fresnel, distribution * visibility * step(1e-5, nv));
+	vec3 reflected = MaterialDirectBRDF(diffuse, fresnel, distribution * visibility * mix(step(1e-5, nv), smoothstep(0., .12, nv), steel));
 #ifdef USE_ENTITY_F0
 	diffuse *= MaterialAmbientDiffuse(f0);
 #endif
@@ -201,8 +262,8 @@ vec3 shadeEntityPbr(vec3 albedo, vec3 material, float dielectricF0, float ambien
 	// The analytic environment fills uncovered weapon surfaces only.
 	if (eyePos.w > 0.5) {
 		vec3 ray = reflect(-toEye, normal);
-        // A rough surface reflects a broad, dim lobe. A constant white
-        // grazing term washes out black oxide, especially down a long barrel.
+        // Scale the reflection by local irradiance and finish. A constant
+        // grazing term washes out black oxide on long barrels.
         float facing = max(dot(ray, toLight), 0.0);
         float polish = 1.0 - roughness;
         float lobe = pow(facing, mix(2.0, 15.0, polish*polish));
@@ -210,7 +271,15 @@ vec3 shadeEntityPbr(vec3 albedo, vec3 material, float dielectricF0, float ambien
                         + lightVector.rgb * (.30*lobe);
         vec3 grazing = mix(f0, max(f0,vec3(polish)), pow(1.0-clamp(nv,0.,1.),5.));
         float occlusion = clamp(ambientVisibility,0.,1.);
-        result *= mix(.60,1.,occlusion);
+        float band = brushedLobe(ray, toLight, roughness);
+        // Keep the original diffuse colour between specular highlights.
+        // Return a fraction of the skin's own bounce only on bare cuts.
+        float cut = steel * smoothstep(.53, .65, metallic);
+        result += lightColor.rgb * occlusion * (.115 * cut * albedo
+                + .22 * steel * metalReturn(albedo,metallic,band));
+        irradiance = mix(irradiance, (.06 + .32 * band) * lightColor.rgb
+                        + .59 * band * lightVector.rgb, steel);
+        result *= mix(.84,1.,occlusion);
         result += irradiance * grazing * polish * occlusion;
         // A satin clear coat reflects the dominant light across painted
         // plates. Retain the shape of the highlight at grazing angles.
@@ -220,7 +289,7 @@ vec3 shadeEntityPbr(vec3 albedo, vec3 material, float dielectricF0, float ambien
         float alignment=max(0.,dot(ray,coatKey));
         float coat=pow(alignment,mix(8.,24.,polish))*(.045+.15*paint);
         float edge=pow(1.-clamp(nv,0.,1.),3.);
-        result+=lightVector.rgb*occlusion*(coat*(.38+.62*edge)
+        result+=lightVector.rgb*occlusion*(1.-steel)*paint*(coat*(.38+.62*edge)
             +.065*paint*edge*pow(facing,3.));
         // Smooth shoulder preserves the colour and bevels on polished rims.
         result /= 1.0 + 0.32 * max(result.r, max(result.g, result.b));
@@ -230,12 +299,21 @@ vec3 shadeEntityPbr(vec3 albedo, vec3 material, float dielectricF0, float ambien
 #endif
 
 #if defined(USE_ENTITY_MATERIAL) || defined(USE_WORLD_PARALLAX)
-vec2 MaterialParallaxUV(vec2 uv, vec2 dx, vec2 dy, vec3 eye) {
+// Legacy charts include triangles collapsed onto one UV line. Compare
+// the oriented area to the footprint, independent of distance and UV scale.
+float chartQuality(vec2 dx, vec2 dy) {
+    float area = abs(dx.x*dy.y - dx.y*dy.x);
+    return smoothstep(.0001,.001,area/max(dot(dx,dx)+dot(dy,dy),1e-20));
+}
+#endif
+
+#if defined(USE_ENTITY_MATERIAL) || defined(USE_WORLD_PARALLAX)
+vec2 MaterialParallaxUV(vec2 uv, vec2 dx, vec2 dy, vec3 eye, float quality) {
 	if (lightPos.w <= 0.0)
 		return uv;
 	const int layers = 12;
 	const float stepDepth = 1.0 / float(layers);
-	float grazingFade = smoothstep(0.08, 0.28, eye.z);
+	float grazingFade = quality * smoothstep(0.08, 0.28, eye.z);
 	vec2 stepUV = -eye.xy * (lightPos.w * grazingFade * stepDepth / max(eye.z, 0.28));
 	float depth = 1.0 - textureGrad(normal_map, uv, dx, dy).a;
 	if (depth <= 0.0 || grazingFade <= 0.0)
@@ -267,6 +345,7 @@ float metalCell(vec2 cell) {
 float metalBand(vec2 uv,vec2 frequency) {
     vec2 p=uv*frequency;
     float area=max(length(dFdx(p)),length(dFdy(p)));
+    if (area >= 1.) return 0.;
     vec2 cell=floor(p), f=smoothstep(vec2(0.),vec2(1.),fract(p));
     float a=mix(metalCell(cell),metalCell(cell+vec2(1,0)),f.x);
     float b=mix(metalCell(cell+vec2(0,1)),metalCell(cell+vec2(1,1)),f.x);
@@ -317,7 +396,8 @@ vec4 shadeEntityMaterial(vec2 uv) {
 		tangent -= normal * dot(normal, tangent);
 		vec3 bitangent = dpdy * duvdx.x - dpdx * duvdy.x;
 		mat3 tangentToModel = mat3(1.0);
-		bool validBasis = abs(determinant) > 1e-12 && dot(tangent, tangent) > 1e-12;
+		float quality = chartQuality(duvdx, duvdy);
+        bool validBasis = quality > 0. && abs(determinant) > 1e-12 && dot(tangent, tangent) > 1e-12;
 		if (validBasis) {
 			tangent = safeNormalize(tangent) * sign(determinant);
 			vec3 crossTangent = cross(normal, tangent);
@@ -325,13 +405,13 @@ vec4 shadeEntityMaterial(vec2 uv) {
 			tangentToModel = mat3(tangent, bitangent, normal);
 			if ((material_maps & 8) != 0) {
 				vec3 toEye = safeNormalize(eyePos.xyz - material_position);
-				uv = MaterialParallaxUV(uv, duvdx, duvdy, toEye * tangentToModel);
+				uv = MaterialParallaxUV(uv, duvdx, duvdy, toEye * tangentToModel, quality);
 			}
 		}
 		vec3 detail = entityMaterialSample(normal_map, uv, duvdx, duvdy).xyz * 2.0 - 1.0;
-		if (eyePos.w > .5) detail.xy=detail.xy*1.12+.16*tooling;
+		if (eyePos.w > .5) detail.xy=detail.xy*.88+.028*tooling;
         if (validBasis)
-            normal = safeNormalize(tangentToModel * detail);
+            normal = safeNormalize(mix(normal,tangentToModel * detail,quality));
 	}
 	vec4 albedo = entityMaterialSample(texture0, uv, duvdx, duvdy);
 	float ambientVisibility = 1.0;
@@ -356,11 +436,11 @@ vec4 shadeEntityMaterial(vec2 uv) {
 		if (eyePos.w > .5) {
             float wear=dot(tooling,vec2(.72,.55))*(.55+.45*smoothstep(.12,.52,material.r));
             float variance=dot(dFdx(normal),dFdx(normal))+dot(dFdy(normal),dFdy(normal));
-            material.r=clamp(material.r+.08*material.g-.23*wear-.14*smoothstep(.002,.08,variance),0.,.83);
-            albedo.rgb*=1.+.23*wear;
+            material.r=clamp(material.r-.045*wear-.14*smoothstep(.002,.08,variance),0.,.83);
+            albedo.rgb*=1.+.045*wear;
         }
         return vec4(shadeEntityPbr(albedo.rgb, material, dielectricF0, ambientVisibility,
-			normal, toLight, diffuse), albedo.a);
+			normal, toLight, diffuse, uv), albedo.a);
 	}
 	vec3 result = albedo.rgb * clamp(lightColor.rgb * ambientVisibility + lightVector.rgb * diffuse, 0.0, 1.0);
 	if ((material_maps & 2) != 0) {
@@ -379,13 +459,14 @@ vec4 shadeWorldParallax(vec2 uv) {
 	vec2 dx = dFdx(uv), dy = dFdy(uv);
 	vec3 positionDx = dFdx(material_position), positionDy = dFdy(material_position);
 	vec3 N = safeNormalize(material_normal);
+	float quality = chartQuality(dx,dy);
 	float determinant = dx.x * dy.y - dx.y * dy.x;
 	vec3 T = positionDx * dy.y - positionDy * dx.y;
 	T -= N * dot(N, T);
 #ifdef USE_WORLD_BAKED_DIRECTION
 	vec3 direction = texture(worldBakedDirection, frag_tex_coord1).rgb * 2.0 - 1.0;
 	float response = 1.0;
-	if (abs(determinant) > 1e-12 && dot(T,T) > 1e-12) {
+	if (quality > 0. && abs(determinant) > 1e-12 && dot(T,T) > 1e-12) {
 		T = safeNormalize(T) * sign(determinant);
 		vec3 crossTangent = cross(N,T);
 		vec3 B = positionDy * dx.x - positionDx * dy.x;
@@ -393,11 +474,11 @@ vec4 shadeWorldParallax(vec2 uv) {
 		mat3 tangentToWorld = mat3(T,B,N);
 		if ((material_maps & 8) != 0) {
 			vec3 eye = safeNormalize(eyePos.xyz - material_position);
-			uv = MaterialParallaxUV(uv, dx, dy, eye * tangentToWorld);
+			uv = MaterialParallaxUV(uv, dx, dy, eye * tangentToWorld, quality);
 		}
 		if (dot(direction,direction) > 0.01) {
 			vec3 detail = textureGrad(normal_map, uv, dx, dy).rgb * 2.0 - 1.0;
-			vec3 detailedNormal = safeNormalize(tangentToWorld * detail);
+			vec3 detailedNormal = safeNormalize(mix(N, tangentToWorld * detail, quality));
 			vec3 L = normalize(direction);
 			float geometric = max(dot(N, L), 0.0);
 			float mapped = max(dot(detailedNormal, L), 0.0);
@@ -420,26 +501,36 @@ vec4 shadeWorldParallax(vec2 uv) {
 	// A scalar lightmap has no incident vector. Only perturb its existing
 	// illumination, using a bounded gradient in the plane of the surface.
 	float response = 1.0;
+	vec2 lobe = vec2(0.);
 	vec3 baked = texture(texture1, frag_tex_coord1).rgb;
 	vec2 slope = vec2(dFdx(dot(baked, vec3(.2126,.7152,.0722))),
 	                  dFdy(dot(baked, vec3(.2126,.7152,.0722))));
-	if (abs(determinant) > 1e-12 && dot(T,T) > 1e-12 && lightPos.w > 0.0) {
+	if (quality > 0. && abs(determinant) > 1e-12 && dot(T,T) > 1e-12 && lightPos.w >= 0.0) {
 		T = safeNormalize(T) * sign(determinant);
 		vec3 crossTangent = cross(N,T);
 		vec3 B = positionDy * dx.x - positionDx * dy.x;
 		B = crossTangent * sign(dot(crossTangent, B) * determinant);
 		vec3 eye = safeNormalize(eyePos.xyz - material_position);
 		mat3 tangentToWorld = mat3(T,B,N);
-		uv = MaterialParallaxUV(uv, dx, dy, eye * tangentToWorld);
+		if ((material_maps & 8) != 0)
+			uv = MaterialParallaxUV(uv, dx, dy, eye * tangentToWorld, quality);
 		vec3 detail = textureGrad(normal_map, uv, dx, dy).rgb * 2.0 - 1.0;
-		vec3 mapped = safeNormalize(tangentToWorld * detail);
+		vec3 mapped = safeNormalize(mix(N, tangentToWorld * detail, quality));
 		vec3 gradient = cross(positionDy,N)*slope.x + cross(N,positionDx)*slope.y;
 		float area = dot(positionDx, cross(positionDy,N));
 		gradient *= sign(area) / max(abs(area), 1e-6);
 		gradient *= inversesqrt(dot(gradient,gradient) + 0.00004);
-		vec3 ambient = 0.22 * gradient + vec3(0.0,0.0,0.13);
+		#ifdef USE_WORLD_BAKED_PBR
+		// The scalar lightmap has no specular channel. Bound the lobe
+		// by directional evidence and use the same irradiance as diffuse.
+		vec3 key = safeNormalize(N + .85*gradient);
+		lobe = vec2(max(0.,dot(reflect(-eye,mapped),key)), dot(gradient,gradient)*quality);
+#endif
+		// Follow the measured direction across a lit chart. Uniform
+        // areas retain the weak ambient cue, with no invented key.
+        vec3 ambient = 0.62 * gradient + vec3(0.0,0.0,0.13);
 		response = clamp(1.0 + dot(mapped - N, ambient + 0.10 * eye)
-		                     - 0.19 * max(0.0,1.0 - dot(mapped,N)), 0.74, 1.14);
+		                     - 0.19 * max(0.0,1.0 - dot(mapped,N)), 0.83, 1.17);
 	}
 	vec4 albedo = textureGrad(texture0, uv, dx, dy);
 #ifdef USE_WORLD_BAKED_PBR
@@ -447,7 +538,10 @@ vec4 shadeWorldParallax(vec2 uv) {
 #ifdef WORLD_BAKED_F0_SET
 	reflectivity = MaterialDielectricF0(textureGrad(worldBakedSpecularMap, uv, dx, dy).rgb);
 #endif
-	albedo.rgb *= WorldBakedDiffuseWeight(albedo.rgb, textureGrad(worldBakedMaterial, uv, dx, dy).rgb, reflectivity);
+	vec3 surface = textureGrad(worldBakedMaterial, uv, dx, dy).rgb;
+	vec3 tint = mix(vec3(reflectivity), albedo.rgb, surface.g);
+	albedo.rgb *= WorldBakedDiffuseWeight(albedo.rgb, surface, reflectivity);
+	albedo.rgb += tint * (surface.r * lobe.y * pow(min(1.,lobe.x),mix(4.,34.,surface.r)));
 #endif
 #ifdef USE_WORLD_PARALLAX_AO
 	albedo.rgb *= textureGrad(worldOcclusionMap, uv, dx, dy).rgb;

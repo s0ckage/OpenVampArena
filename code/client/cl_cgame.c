@@ -29,6 +29,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 extern	botlib_export_t	*botlib_export;
 static qboolean cl_backgroundSnapshots;
+qboolean cl_replayLayoutDrawn;
 
 //extern qboolean loadCamera(const char *name);
 //extern void startCamera(int time);
@@ -174,7 +175,7 @@ static qboolean CL_GetSnapshot( int snapshotNumber, snapshot_t *snapshot ) {
 }
 
 void CL_CopyCgameSnapshot( const clSnapshot_t *clSnap, const entityState_t *entities, snapshot_t *snapshot ) {
-	int i, count;
+	int count;
 	snapshot->snapFlags = clSnap->snapFlags;
 	snapshot->serverCommandSequence = clSnap->serverCommandNum;
 	snapshot->ping = clSnap->ping;
@@ -187,9 +188,13 @@ void CL_CopyCgameSnapshot( const clSnapshot_t *clSnap, const entityState_t *enti
 		count = MAX_ENTITIES_IN_SNAPSHOT;
 	}
 	snapshot->numEntities = count;
-	for ( i = 0 ; i < count ; i++ ) {
-		snapshot->entities[i] =
-			entities[ ( clSnap->parseEntitiesNum + i ) & (MAX_PARSE_ENTITIES-1) ];
+	if (count > 0) {
+		// A snapshot spans at most two contiguous runs in the parse ring.
+		const int start = clSnap->parseEntitiesNum & (MAX_PARSE_ENTITIES - 1);
+		const int first = MIN(count, MAX_PARSE_ENTITIES - start);
+		Com_Memcpy(snapshot->entities, entities + start, first * sizeof(entityState_t));
+		if (first < count)
+			Com_Memcpy(snapshot->entities + first, entities, (count - first) * sizeof(entityState_t));
 	}
 }
 
@@ -596,6 +601,8 @@ static qboolean CL_GetValue( char* value, int valueSize, const char* key ) {
 		Com_sprintf( value, valueSize, "%i %i", shader, presentation );
 		return qtrue;
 	}
+    if(!replaySyscall && !strcmp(key,"ova.cgame.liveReplayPlayer"))
+        return CL_LiveReplayPlayer(value,valueSize);
 	if ( !strcmp( key, "ova.arenaReplay.player" ) && !replaySyscall ) {
 		CL_ArenaReplayPlayer( value, valueSize );
 		return qtrue;
@@ -1440,6 +1447,7 @@ CL_CGameRendering
 =====================
 */
 void CL_CGameRendering( stereoFrame_t stereo ) {
+    cl_replayLayoutDrawn=qfalse;
 	cl_cgameDrawing = qtrue;
 	cl_hudScale = 0;
 	cl_hudMeasuring = qfalse;
@@ -1453,7 +1461,9 @@ void CL_CGameRendering( stereoFrame_t stereo ) {
 			VM_Call( cgvm, 3, CG_DRAW_ACTIVE_FRAME, cl.serverTime, stereo, clc.demoplaying );
 		} else if ( cl_backgroundSnapshots ) {
 			const qboolean drawOverlay = !CL_VideoRecording() || CL_ReplayCapturePaused();
-			VM_Call( cgvm, 2, CG_OVA_PROCESS_SNAPSHOTS, cl.serverTime, drawOverlay );
+			int start=0;
+            const int kind=drawOverlay?CL_LiveReplayLayout(&start):0;
+            cl_replayLayoutDrawn = VM_Call(cgvm,3,CG_OVA_PROCESS_SNAPSHOTS,cl.serverTime,kind,start)==561;
 		}
 	} else {
 		CL_HistoricalArenaTick();

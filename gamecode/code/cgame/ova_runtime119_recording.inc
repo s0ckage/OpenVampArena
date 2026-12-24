@@ -14,7 +14,8 @@ void OVA_RecordCommand(void) {
     if(cg.demoPlayback || cgs.gametype!=GT_ELIMINATION || trap_Argc()!=2 || !OVA_MvpInteger(CG_Argv(1),&phase) || phase<1 || phase>2 || phase<=cgs.ovaRecordPhase)return;
     cgs.ovaRecordPhase=phase;trap_Cvar_Set("cl_ovaMatchRecordPhase",phase==1?"1":"2");
     if(phase==2) {
-        cgs.ovaRecordEndTime=(cgs.ovaTop.epoch ? cgs.ovaTop.epoch : cg.time) + OVA_MATCH_REVIEW_MS;cgs.ovaEndShotFrame=-1;
+        const int epoch=cgs.ovaTop.epoch ? cgs.ovaTop.epoch : cgs.ovaMatchMvpStart;
+        cgs.ovaRecordEndTime=(epoch ? epoch : cg.time) + OVA_MATCH_REVIEW_MS;cgs.ovaEndShotFrame=-1;
         trap_Cvar_VariableStringBuffer("cl_autoEndScoreboardShot",value,sizeof(value));
         cgs.ovaEndShotPending=atoi(value)!=0;
         trap_Cvar_Set("cl_ovaEndShotDone","0");

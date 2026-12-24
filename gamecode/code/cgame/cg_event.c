@@ -1542,7 +1542,7 @@ void CG_EntityEvent( centity_t *cent, vec3_t position ) {
             else VectorSet(direction,0,0,1);
             if(es->pos.trType==TR_INTERPOLATE)VectorCopy(es->pos.trDelta,velocity);
             else BG_EvaluateTrajectoryDelta(&es->pos,cg.time,velocity);
-            CG_GibPlayerDirected(cent->lerpOrigin,velocity,
+            CG_GibPlayerDirected(es->number,cent->lerpOrigin,velocity,
                 validAttacker ? cg_entities[attacker].lerpOrigin : cent->lerpOrigin,
                 direction,validAttacker,weapon==WP_ROCKET_LAUNCHER?MOD_ROCKET:
                 weapon==WP_GRENADE_LAUNCHER?MOD_GRENADE:MOD_UNKNOWN,0,0);

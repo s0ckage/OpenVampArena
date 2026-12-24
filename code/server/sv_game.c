@@ -22,6 +22,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // sv_game.c -- interface to the game dll
 
 #include "server.h"
+#include "../qcommon/ova_race_ghost.h"
 #include "../../gamecode/code/qcommon/ova_admin_store.h"
 #include "../../gamecode/code/game/ova_admin_sanctions.h"
 #include "../../gamecode/code/qcommon/ova_rank_store.h"
@@ -409,7 +410,8 @@ enum {
 	G_OVA_RACE_FINISH_TIMED = 632,
 	G_OVA_RACE_BOARD = 633,
 	G_OVA_ADMIN_DELEGATE = 634,
-	G_OVA_ADMIN_RESET_POOL = 635
+	G_OVA_ADMIN_RESET_POOL = 635,
+	G_OVA_RACE_GHOST_IO = 636
 };
 
 static intptr_t SV_GameSystemCalls( intptr_t *args ) {
@@ -590,6 +592,17 @@ static intptr_t SV_GameSystemCalls( intptr_t *args ) {
 			}
 		}
 		return 0;
+	}
+	case G_OVA_RACE_GHOST_IO: {
+		const char *key;
+		void *header, *poses;
+		if ( Q_stricmp( FS_GetCurrentGameDir(), DEFAULT_GAME ) || args[2] < 0 || args[2] > 1 ||
+		     args[5] < 1 || args[5] > OVA_RACE_GHOST_SAMPLES * OVA_RACE_GHOST_POSE_BYTES ) return 0;
+		key = VM_BoundedArgString( gvm, args[1], 65 );
+		header = VM_BoundedArgPtr( gvm, args[3], sizeof(raceGhostHeader_t) );
+		poses = VM_BoundedArgPtr( gvm, args[4], (size_t)args[5] );
+		if ( !key || !header || !poses ) return 0;
+		return SV_RaceGhostIO( key, (int)args[2], header, poses, (int)args[5], args[6] != 0 );
 	}
 	case G_OVA_RACE_BOARD: {
 		const char *dir, *board;

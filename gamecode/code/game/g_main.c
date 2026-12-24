@@ -570,6 +570,8 @@ static cvarTable_t		gameCvarTable[] = {
 
         //Votes start:
 	{ &g_allowVote, "g_allowVote", "1", CVAR_SERVERINFO | CVAR_ARCHIVE, 0, qfalse },
+        { NULL, "g_teamVoteNames", "/leader/", 0, 0, qfalse },
+        { NULL, "g_adminActions", "*", 0, 0, qfalse },
         { &g_maxvotes, "g_maxVotes", MAX_VOTE_COUNT, CVAR_ARCHIVE, 0, qfalse },
         { &g_voteRepeatLimit, "g_voteRepeatLimit", "0", CVAR_ARCHIVE, 0, qfalse },
         { &g_voteNames, "g_voteNames", "/map_restart/nextmap/map/randommap/clientkick/g_doWarmup/timelimit/fraglimit/capturelimit/shuffle/bots/botskill/votenextmap/elimination_activewarmup/balance/g_maxTeamSize/g_preroundShooting/g_ovaBalanceEnable/g_teamBalance/g_teleMissiles/g_pushGrenades/hitbox/moveplayer/normalwarmup/", CVAR_ARCHIVE, 0, qfalse }, //clientkick g_doWarmup timelimit fraglimit
@@ -1612,6 +1614,8 @@ G_RegisterCvars
 */
 void G_UpdateRatFlags(void);
 static qboolean OVA_MovementRuleValue(const char *name,char *value,int size);
+#include "ova_module_config.inc"
+#include "ova_layout_server.inc"
 #include "ova_runtime119_rule_profiles.inc"
 #include "ova_runtime119_movement-config.inc"
 #include "ova_runtime119_team_queue.inc"
@@ -1622,7 +1626,7 @@ static int OVA_PreRoundMillis(void);
 #include "ova_beta090_mvp_pose_game.inc"
 #include "ova_runtime119_round_mvp.inc"
 static void OVA_RecordReplayCue(int cue) {
-    if (ovaReplayConfigured)
+    if (ovaReplayConfigured && OVA_ENABLED(OVA_MOD_CUES))
         trap_SetConfigstring(CS_OVA_REPLAY_CUE, va("ova_replay_cue %i %i", level.time, cue));
 }
 #include "ova_runtime119_match_score.inc"
@@ -2063,15 +2067,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	
 	level.time = levelTime;
 	level.startTime = levelTime;
-    OVA_InitTeamQueue();
-    OVA_InitRoundMvp();
-    OVA_InitBalanceWindow();
-    OVA_InitMatchScore();
-    OVA_InitRankLive();
-    OVA_InitAwardStatistics();
-    OVA_InitMatchMvp();
-    OVA_InitMatchRecording();
-    OVA_InitRuleProfiles();
+    OVA_Dispatch(OVA_MAP_INIT);
 	G_ReplayClassicWeaponRules();
 
     G_SoundIndex("sound/player/talk1.wav"); /* Bot admission cue, precached before joins. */
@@ -2262,9 +2258,7 @@ void G_InitGame( int levelTime, int randomSeed, int restart ) {
 	CalculateRanks();
 
 	G_PrintDelagMaxTimeshift();
-    OVA_RankPrepareIndex();
-    /* An already prepared ID is available immediately on map restart. */
-    ovaArchiveMatch=trap_OVA_ArchiveReserve();
+    OVA_Dispatch(OVA_MAP_READY);
 }
 
 
@@ -3698,11 +3692,7 @@ void BeginIntermission( void ) {
         if(level.clients[i].pers.connected==CON_CONNECTED)
             OVA_ScorePhaseEnd(&g_entities[i],"match_end",TEAM_NONE);
     }
-    OVA_EndVisualRound();
-    OVA_FinishMatchMvp();
-    OVA_RankMatchFinished();
-    if (g_gametype.integer == GT_RACE) OVA_ArchiveComplete(qfalse, 0);
-    OVA_SendRankSummary(-1);
+    OVA_Dispatch(OVA_MATCH_SETTLE);
 	level.intermissiontime = level.time;
 	// move all clients to the intermission point
 	for (i=0 ; i< level.maxclients ; i++) {
@@ -4546,13 +4536,14 @@ void CheckExitRules( void ) {
 static int ovaHudNextSendTime = 0;
 
 static void OVA_SendHudState( void ) {
-    int redAlive,blueAlive,phase=0,remaining=0,clock;
+    static int heartbeat, sent[10];
+    int state[10], redAlive,blueAlive,phase=0,remaining=0,clock;
     if(!G_IsElimGT())return;
     /* level.time freezes during timeout; realtime shares snapshot server time.
      * Keep broadcasting a frozen remaining value during the existing pause. */
     if(level.realtime<ovaHudNextSendTime)return;
     ovaHudNextSendTime=level.realtime+250;
-    OVA_UpdateAccuracyWindows();
+    if(ovaPolicy.accuracy)OVA_UpdateAccuracyWindows();
     redAlive=TeamLivingCount(-1,TEAM_RED);
     blueAlive=TeamLivingCount(-1,TEAM_BLUE);
     if(!level.warmupTime && !level.intermissiontime && !level.ovaRoundResetAt &&
@@ -4570,6 +4561,20 @@ static void OVA_SendHudState( void ) {
             if(level.timeout)phase=3;
         }
     }
+    /* Client extrapolates an active clock from server time. Compare the
+     * deadline inputs, not the changing countdown. Keep the refresh well
+     * inside the two-second HUD expiry, even if a telemetry send is missed.
+     * Accuracy subscriptions above must never wait for a scoreboard change. */
+    state[0]=level.roundStartTime;
+    state[1]=g_elimination_roundtime.integer;
+    state[2]=redAlive; state[3]=blueAlive;
+    state[4]=level.roundNumber;
+    state[5]=level.teamScores[TEAM_RED]; state[6]=level.teamScores[TEAM_BLUE];
+    state[7]=phase; state[8]=phase==3?remaining:0;
+    state[9]=level.numConnectedClients;
+    if(level.realtime<heartbeat && OVA_RankEqual(sent,state,sizeof(state)))return;
+    memcpy(sent,state,sizeof(state));
+    heartbeat=level.realtime+750;
     /* Append fields: existing first eight values retain their exact meaning.
      * Phase 0 hidden,1 preparation,2 active,3 frozen timeout; -1 unlimited. */
     trap_OVA_BroadcastTelemetry(va("ovahud %i %i %i %i %i %i %i %i %i %i",
@@ -4584,6 +4589,7 @@ static void OVA_SendRoundStats( void ) {
 	int i;
 	int w;
 
+    if (!OVA_ENABLED(OVA_MOD_STATS_UI))return;
 	Q_strncpyz( command, "ovars", sizeof(command) );
 
 	for ( i = 0; i < level.maxclients; i++ ) {
@@ -4615,7 +4621,7 @@ static void OVA_SendRoundStats( void ) {
 				client->pers.elimRoundAccuracyBase[bestWeapon][0];
 			hits = client->accuracy[bestWeapon][1] -
 				client->pers.elimRoundAccuracyBase[bestWeapon][1];
-			if ( shots > 0 ) accuracy = ( hits * 100 ) / shots;
+			if ( shots > 0 ) accuracy = (int)(100.0 * MIN(shots,MAX(hits,0)) / shots);
 		}
 
 		Com_sprintf( entry, sizeof(entry), " %i %i %i %i %i",
@@ -6535,6 +6541,15 @@ void CheckTeamVote( int team ) {
 	if ( !level.teamVoteTime[cs_offset] ) {
 		return;
 	}
+	if ( !Q_strncmp("leader ", level.teamVoteString[cs_offset], 7) ) {
+		int slot = atoi(level.teamVoteString[cs_offset] + 7);
+		if (slot < 0 || slot >= level.maxclients || level.clients[slot].pers.connected != CON_CONNECTED ||
+		    level.clients[slot].sess.sessionTeam != team) {
+			level.teamVoteTime[cs_offset] = 0;
+			trap_SetConfigstring(CS_TEAMVOTE_TIME + cs_offset, "");
+			return;
+		}
+	}
 	if ( level.time - level.teamVoteTime[cs_offset] >= VOTE_TIME ) {
 		trap_SendServerCommand( -1, "print \"Team vote failed.\n\"" );
 	} else {
@@ -6549,7 +6564,7 @@ void CheckTeamVote( int team ) {
 			else {
 				trap_SendConsoleCommand( EXEC_APPEND, va("%s\n", level.teamVoteString[cs_offset] ) );
 			}
-		} else if ( level.teamVoteNo[cs_offset] >= level.numteamVotingClients[cs_offset]/2 ) {
+		} else if ( level.numteamVotingClients[cs_offset] - level.teamVoteNo[cs_offset] <= level.numteamVotingClients[cs_offset]/2 ) {
 			// same behavior as a timeout
 			trap_SendServerCommand( -1, "print \"Team vote failed.\n\"" );
 		} else {
@@ -6613,6 +6628,8 @@ G_RunFrame
 Advances the non-player objects in the world
 ================
 */
+#include "ova_module_events.inc"
+
 void G_RunFrame( int levelTime ) {
 	int			i;
 #ifdef WITH_MULTITOURNAMENT
@@ -6620,7 +6637,6 @@ void G_RunFrame( int levelTime ) {
 #endif
 	gentity_t	*ent;
 	int			msec;
-	OVA_SendHudState();
 
 	// if we are waiting for the level to restart, do nothing
 	if ( level.restarted ) {
@@ -6650,8 +6666,8 @@ void G_RunFrame( int levelTime ) {
 	if (!level.timeout)
 		level.time = levelTime;
 	level.realtime = levelTime;
-    OVA_RankPollCommit();
-    G_AdminExpireMutes();
+    OVA_Dispatch(OVA_CLOCK_ADVANCED);
+    OVA_SendHudState();
 
 	msec = level.time - level.previousTime;
 
@@ -6849,12 +6865,7 @@ void G_RunFrame( int levelTime ) {
 	// update to team status?
 	CheckTeamStatus();
 
-	// cancel vote if timed out
-	CheckVote();
-
-	// check team votes
-	CheckTeamVote( TEAM_RED );
-	CheckTeamVote( TEAM_BLUE );
+    OVA_Dispatch(OVA_VOTE_DEADLINES);
 
 	// for tracking changes
 	CheckCvars();
@@ -6885,14 +6896,12 @@ void G_RunFrame( int levelTime ) {
 	level.frameStartTime = trap_Milliseconds();
 //unlagged - backward reconciliation #4
 
-    if (g_gametype.integer == GT_RACE && !ovaRaceArchiveStartAttempted && ovaArchiveMatch &&
-        !level.intermissiontime && level.numPlayingClients > 0)
-        OVA_ArchiveStart();
+    if(g_gametype.integer==GT_RACE)OVA_Dispatch(OVA_RACE_ACTIVE);
 
 	if ( ovaReplayConfigured && g_gametype.integer != GT_SINGLE_PLAYER ) {
 		int phase = level.intermissiontime ? OVA_REPLAY_INTERMISSION :
 			(!level.warmupTime && level.numPlayingClients > 0 ? OVA_REPLAY_LIVE : OVA_REPLAY_WAITING);
-		if(g_gametype.integer==GT_RACE)OVA_RaceBoardFrame();
+
 		if (g_gametype.integer == GT_ELIMINATION) {
 			int deadline = 0, display = 0;
 			/* The presentation follows GAME's actual state, including a cancelled
@@ -6911,7 +6920,7 @@ void G_RunFrame( int levelTime ) {
 			}
 		}
 		if (phase == OVA_REPLAY_INTERMISSION && g_gametype.integer == GT_ELIMINATION &&
-			level.time - level.intermissiontime < OVA_MATCH_REVIEW_MS - OVA_MATCH_INTRO_MS + level.ovaReplayReviewDelay) {
+			level.time - level.intermissiontime < OVA_REVIEW_HOLD_MS + level.ovaReplayReviewDelay) {
 			phase = OVA_REPLAY_REVIEW;
 		}
 		level.ovaReplayReviewDelay = Com_Clamp( 0, OVA_PODIUM_LIMIT_MS,

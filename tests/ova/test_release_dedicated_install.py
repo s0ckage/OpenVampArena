@@ -20,7 +20,8 @@ class DedicatedInstall(unittest.TestCase):
             package.mkdir()
             launcher = package / "run-server.sh"
             shutil.copyfile(Path(__file__).resolve().parents[2] / "tools/ova/run_linux_dedicated.sh", launcher)
-            engine = package / "openvamparena.ded.x64"
+            engine = package / "bin/openvamparena.ded.x64"
+            engine.parent.mkdir()
             engine.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n", encoding="utf-8", newline="\n")
             engine.chmod(0o755)
             args = [shutil.which("sh"), str(launcher), "+set", "fs_homepath", "Local profile + history",
@@ -28,7 +29,9 @@ class DedicatedInstall(unittest.TestCase):
             result = subprocess.check_output(args, cwd=temporary, text=True).splitlines()
             self.assertEqual(result[:2], ["+set", "fs_basepath"])
             self.assertTrue(result[2].endswith('/Fresh install + Demo"'), result)
-            self.assertEqual(result[3:], ["+set", "fs_homepath", '"Local profile + history"',
+            self.assertEqual(result[3:], ["+set", "fs_basegame", "baseoa", "+set", "fs_game", "openvamparena",
+                                          "+set", "dedicated", "1", "+set", "sv_pure", "1",
+                                          "+set", "fs_homepath", '"Local profile + history"',
                                           "+set", "fs_homestatepath", '"Already engine quoted"',
                                           "+map", "ova_race_circuit"])
             version = subprocess.check_output(args[:2] + ["--version"], cwd=temporary, text=True)
@@ -55,17 +58,17 @@ class DedicatedInstall(unittest.TestCase):
             record = profile / "rankings"
             record.write_bytes(b"existing league data")
             for platform, executable, launcher in (
-                ("linux", "openvamparena.ded.x64", "run-server.sh"),
-                ("windows", "openvamparena.ded.x64.exe", "run-server.cmd"),
+                ("linux", "bin/openvamparena.ded.x64", "run-server.sh"),
+                ("windows", "bin/openvamparena.ded.x64.exe", "run-server.cmd"),
             ):
                 source = root / platform
-                (source / "openvamparena").mkdir(parents=True)
                 revision = "1" * 40
-                files = {"BUILD-INFO.json": json.dumps(dict(sourceCommit=revision)).encode(), executable: b"executable",
+                files = {"runtime/BUILD-INFO.json": json.dumps(dict(sourceCommit=revision)).encode(), executable: b"executable",
                          launcher: b"launcher", "openvamparena/default.cfg": b"configuration"}
                 for name, content in files.items():
+                    (source / name).parent.mkdir(parents=True, exist_ok=True)
                     (source / name).write_bytes(content)
-                manifest = {name: dict(bytes=len(content), sha256=sha256(content).hexdigest(), executable=name == launcher)
+                manifest = {name: dict(bytes=len(content), sha256=sha256(content).hexdigest(), executable=name in (launcher, executable))
                             for name, content in files.items()}
                 (source / MANIFEST).write_text(json.dumps(dict(schema=1, source=revision, platform=platform, files=manifest)))
                 destination = root / (platform + "-runtime")

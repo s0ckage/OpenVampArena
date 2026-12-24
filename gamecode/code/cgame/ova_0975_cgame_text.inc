@@ -100,8 +100,9 @@ static void OVA975_DrawRun(const ovaPreparedGlyph_t *glyphs,int count,int styleF
     float step=cw*2,span=0,pen;
     qboolean flow=(styleFlags & (OVA_GLYPH_PALETTE_ONLY|OVA_GLYPH_FLOW))!=0;
     if (flow) {
-        float room=(styleFlags&OVA_GLYPH_PALETTE_ONLY) ? SCREEN_WIDTH-x-4 : shown*cw;
-        for(i=0;i<shown;i++)span+=OVA_SansWidth(i<keep?glyphs[i].ink.scalar:'.');
+        float room=(styleFlags&OVA_GLYPH_PALETTE_ONLY) ? MAX(1,CG_HudChatRight()-x-2) : shown*cw;
+        if(!(styleFlags&OVA_GLYPH_PALETTE_ONLY))
+            for(i=0;i<shown;i++)span+=OVA_SansWidth(i<keep?glyphs[i].ink.scalar:'.');
         if (span>0 && span*step>room) step=room/span;
         if (!(styleFlags&OVA_GLYPH_PALETTE_ONLY)) x+=(room-span*step)*.5f;
     }
@@ -124,6 +125,13 @@ static void OVA975_DrawRun(const ovaPreparedGlyph_t *glyphs,int count,int styleF
             alpha=base[3]*opacity;if(alpha<=0)continue;
             if(!pass && ink==OVA_NO_INK)alpha=Com_Clamp(0,.5f,alpha*2/3);
             OVA_TextInk(ink,pass?base:colorBlack,alpha,color);
+            /* Keep dark palette names legible on charcoal. Explicit RGB,
+             * backgrounds and pulse timing remain the author's choice. */
+            if(pass && !force && ink!=OVA_NO_INK && (ink&OVA_PALETTE_INK) &&
+               !(styleFlags&OVA_GLYPH_PALETTE_ONLY) && g && g->ink.background==OVA_NO_INK &&
+               color[0]*.21f+color[1]*.72f+color[2]*.07f<.25f){
+                color[0]=.4f+.6f*color[0];color[1]=.4f+.6f*color[1];color[2]=.4f+.6f*color[2];
+            }
             if(!inkValid || color[0]!=lastColor[0] || color[1]!=lastColor[1] || color[2]!=lastColor[2] || color[3]!=lastColor[3]){trap_R_SetColor(color);memcpy(lastColor,color,sizeof(color));inkValid=1;}
             OVA975_Glyph(left+(pass?0:CG_HeightToWidth(offset)),y+(pass?0:offset),advance,ch,atlas);
         }
@@ -228,6 +236,29 @@ static ovaChatRow_t *OVA975_ChatRow(const console_t *console, int row) {
     return NULL;
 }
 
+/* Measure once at insertion. The message separator follows the plain
+ * sender and optional team location. Palette escapes have no advance. */
+void OVA_MeasureChat(console_t *console,int first){
+    int i;
+    float prefix=0,widest=0;
+    first=MAX(first,console->insertIdx-CONSOLE_MAXHEIGHT);
+    for(i=first;i<console->insertIdx;i++){
+        int row=i%CONSOLE_MAXHEIGHT,colon=0;
+        const char *line=console->msgs[row];
+        ovaTextCursor_t cursor;
+        ovaTextGlyph_t glyph;
+        float width=prefix;
+        console->indent[row]=prefix;
+        OVA_TextBegin(&cursor,line,OVA_TEXT_STATIC);
+        while(OVA_TextNext(&cursor,&glyph)){
+            width+=OVA_SansWidth(glyph.scalar);
+            if(i==first && !prefix && colon && glyph.scalar==' ')prefix=width;
+            colon=glyph.scalar==':';
+        }
+        if(width>widest)widest=width;
+    }
+    for(i=first;i<console->insertIdx;i++)console->span[i%CONSOLE_MAXHEIGHT]=widest;
+}
 void CG_InvalidateConsoleRow(const console_t *console, int row) {
     ovaChatRow_t *entry = OVA975_ChatRow(console, row);
     if (entry) entry->count = -1;
@@ -247,10 +278,10 @@ void CG_DrawConsoleRow(const console_t *console, int row, float x, float y,
         entry->count = OVA975_PrepareGlyphs(text, entry->glyphs, CONSOLE_WIDTH,
             OVA_TEXT_STATIC, &entry->styleFlags);
     }
-    /* Omit cells beyond the safe edge. Chat uses ordinary Quake colors. */
+    /* Fit every wrapped row inside the transformed safe edge. Chat uses ordinary Quake colors. */
     {
         int shown = entry->count;
-        float right = SCREEN_WIDTH - 4.0f;
+        float right = CG_HudChatRight();
         /* Use the same whole-pixel cell advance as the native chat input.
          * Snap the baseline once per row to preserve Unicode glyph metrics. */
         if (cgs.screenXScale > 0 && cgs.screenYScale > 0) {
@@ -260,6 +291,10 @@ void CG_DrawConsoleRow(const console_t *console, int row, float x, float y,
             y = (int)(y*cgs.screenYScale+.5f) / cgs.screenYScale;
         }
         if (x>=right) return;
+        if(console->span[row]>0){
+            cw=MIN(cw,(right-x-2)/(.0001f+2*console->span[row]));
+            x+=console->indent[row]*2*cw;
+        }
         if (shown) OVA975_DrawRun(entry->glyphs, shown, OVA_GLYPH_PALETTE_ONLY,
             x, y, ink, 0, 1, 0, cw, ch, 0);
     }

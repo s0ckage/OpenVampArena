@@ -3853,7 +3853,15 @@ void CL_PrepareInput( void ) {
 		}
 	}
 	if ( re.PrepareInput ) {
+		const qboolean live = cls.state == CA_ACTIVE && !clc.demoplaying &&
+			!com_sv_running->integer && clc.netchan.remoteAddress.type != NA_LOOPBACK &&
+			gw_active && !gw_minimized && !com_timedemo->integer && !CL_VideoRecording();
+		const int64_t begin = live ? Sys_Microseconds() : 0;
 		re.PrepareInput( !com_timedemo->integer && !gw_minimized && gw_active );
+		// Consume snapshots received during a blocking driver wait before
+		// sampling input. The normal send and simulation clocks stay in charge.
+		if ( live && Sys_Microseconds() - begin >= 250 )
+			NET_Sleep( 0 );
 	} else {
 		const int mode = cl_lowLatencyMode->integer == OVA_LATENCY_OFF ? OVA_LATENCY_OFF : OVA_LATENCY_NATIVE;
 		if ( cl_lowLatencyActive->integer != mode )

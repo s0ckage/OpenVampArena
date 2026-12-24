@@ -1,0 +1,10 @@
+# Live HUD default inks | red, blue, neutral. Local HUD editor takes precedence.
+live1 f78f 8bff ffff
+# Optional offset x, y, scale %. Applies only to unmodified HUD placements.
+scores 0 0 100
+timer 0 0 100
+alive 0 0 100
+red 0 0 100
+blue 0 0 100
+race 0 0 100
+accuracy 0 0 100

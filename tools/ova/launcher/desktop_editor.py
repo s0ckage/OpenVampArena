@@ -20,7 +20,7 @@ def atomic(path, payload):
     finally:
         tmp.unlink(missing_ok=True)
 
-SETTING=re.compile(rb'(?im)^[ \t]*(?:set[au]?|sets)[ \t]+(\w+)[ \t]+(?:"([^"\r\n]*)"|([^\s;]+))[ \t]*(?://[^\r\n]*)?\r?$')
+SETTING=re.compile(rb'(?im)^(?:\A\xef\xbb\xbf)?[ \t]*(?:set[au]?|sets)[ \t]+(\w+)[ \t]+(?:"([^"\r\n]*)"|([^\s;]+))[ \t]*(?://[^\r\n]*)?\r?$')
 class Config:
     def __init__(self, paths):
         self.files={}
@@ -38,6 +38,10 @@ class Config:
         # Prefer the existing file. Imported CFGs execute last. Preserve comments,
         # binds and unrelated values, including non-UTF8 bytes.
         pending={}
+        # Each renderer preset changes many keys. Scan the profile once,
+        # independent of the number of edits, retaining the last file wins rule.
+        present={path:{m[1].lower() for m in SETTING.finditer(data)}
+                 for path,data in self.files.items()}
         for k,v in edits.items():
             script=re.fullmatch(r'cg_weaponConfig(?:_(?:g|mg|sg|gl|rl|lg|rg|pg|bfg|gh|ng|pl|cg|hmg))?',k)
             if (not re.fullmatch(r'\w+',k) or re.search(r'["\\\x00-\x1f\x7f]',v)
@@ -45,9 +49,9 @@ class Config:
                 raise ValueError('Invalid '+k)
             key=k.lower().encode()
             target=next(iter(self.files))
-            for path,data in self.files.items():
-                if path.name=='repconfig.cfg' and key.startswith(b'cg_'):target=path
-                if any(m[1].lower()==key for m in SETTING.finditer(data)):target=path
+            for path,keys in present.items():
+                if key in keys or (path.name=='repconfig.cfg' and key.startswith(b'cg_')):
+                    target=path
             pending.setdefault(target,{})[key]=f'seta {k} "{v}"'.encode()
         for path,original in self.files.items():
             if (path.read_bytes() if path.exists() else b'')!=original:
@@ -56,16 +60,17 @@ class Config:
             original=self.files[path]
             def replace(m):
                 if m[1].lower() not in changes:return m[0]
-                return changes[m[1].lower()]+(b'\r' if m[0].endswith(b'\r') else b'')
-            updated=SETTING.sub(replace,original)
-            present={m[1].lower() for m in SETTING.finditer(original)}
-            for key,line in changes.items():
-                if key not in present:
-                    if updated and not updated.endswith(b'\n'):updated+=b'\n'
-                    updated+=line+b'\n'
+                bom=b'\xef\xbb\xbf' if m[0].startswith(b'\xef\xbb\xbf') else b''
+                return bom+changes[m[1].lower()]+(b'\r' if m[0].endswith(b'\r') else b'')
+            updated=SETTING.sub(replace,original) if present[path].intersection(changes) else original
+            extra=[line for key,line in changes.items() if key not in present[path]]
+            if extra:
+                if updated and not updated.endswith(b'\n'):updated+=b'\n'
+                updated+=b'\n'.join(extra)+b'\n'
             if updated!=original:
                 atomic(path,updated)
                 if refresh:self.files[path]=updated
+        if refresh:self.values.update({k.lower():v for k,v in edits.items()})
 
 class Assets:
     def __init__(self,root,ql,ova):
@@ -121,7 +126,7 @@ class Assets:
         with zipfile.ZipFile(pk) as z:
             for m in z.infolist():
                 key=m.filename.lower()
-                if key.startswith(('models/','sound/','ui/qz/','scripts/','textures/','gfx/openvamparena/fx/','gfx/openvamparena/weaphits/','gfx/misc/','ova/source/images/marks/','gfx/overquake/two_tone_alpha.tga','gfx/openvamparena/models/two_tone_alpha.tga')) and m.file_size<=8*1024**2:
+                if key.startswith(('models/','sound/','ui/qz/','scripts/','textures/','gfx/openvamparena/fx/','gfx/openvamparena/weapon/rocket_fireball.tga','gfx/openvamparena/weaphits/','gfx/misc/','ova/source/images/marks/','gfx/overquake/two_tone_alpha.tga','gfx/openvamparena/models/two_tone_alpha.tga')) and m.file_size<=8*1024**2:
                     self.index[prefix+key]=(pk,m.filename)
     def data(self,key):
         pk,item=self.index[key]
@@ -2189,7 +2194,7 @@ def scene_picture(root,game,ql,ova,preset,renderer,profile,receipt=None,pending=
     """Run one bounded offline scene in a private home without user scripts."""
     from PIL import Image
     if renderer not in ('vulkan','opengl1','opengl2','opengl','gl1','gl2'):raise ValueError('Renderer')
-    if preset not in ('Competitive','Visibility','Balanced','Normal','Cinema','Custom'):raise ValueError('Profile')
+    if preset not in ('Competitive','Visibility','Balanced','Normal','High','Cinema','Custom'):raise ValueError('Profile')
     win=os.name=='nt'
     if ova:binary=root/('bin/openvamparena.x64.exe' if win else 'bin/openvamparena.x64')
     else:binary=root/('quakezero.x86_64.exe' if win else 'quakezero.x86_64')
@@ -2368,7 +2373,7 @@ def restore_profile(path,game,ova,profile):
     if ova:
         import tomllib
         opts=tomllib.loads(data['settings'].decode('utf8'))
-        if opts.get('quality') not in range(6):raise ValueError('Invalid preset')
+        if opts.get('quality') not in range(7):raise ValueError('Invalid preset')
     elif not isinstance(json.loads(data['settings']),dict):raise ValueError('Invalid launcher settings')
     previous={k:read_local(f) for k,f in files.items()}
     before=game.parent/('before-restore-'+str(time.time_ns())+('.ovaprofile' if ova else '.oqprofile'))
@@ -3201,7 +3206,6 @@ def weapon_config(parent,cfg,ova,current,language):
         except (OSError,ValueError) as exc:
             messagebox.showerror(tr('Weapon CFG'),editor_error(exc,language),parent=win)
             return
-        cfg.values.update({k.lower():v for k,v in edits.items()})
         win.destroy()
     for key,fn,bg in [('Save',save,'#df4734'),('Cancel',win.destroy,'#303640')]:
         tk.Button(actions,text=tr(key),command=fn,bg=bg,fg='white',relief='flat',width=12).pack(side='right',padx=4)
@@ -3478,11 +3482,18 @@ def show_demos(parent,game,language):
 
 
 
-EFFECTS=(('plasma','Plasma ball',7),('explosion','Rocket / grenade',4),('lightning','Lightning beam',5),
+EFFECTS=(('plasma','Plasma ball',7),('explosion','Rocket / grenade',4),('rocketFlame','Rocket flame',-1),('lightning','Lightning beam',5),
          ('rail','Rail beam',6),('decal','Wall decals',1))
 
 LOCAL_TEXT.update({
     "Plasma ball":["Plasmaball","Boule de plasma","Sfera di plasma","Bola de plasma"],
+    "Rocket flame":["Raketenflamme","Flamme de fusée","Fiamma del razzo","Llama del cohete"],
+    "Weapon effects":["Waffeneffekte","Effets des armes","Effetti delle armi","Efectos de armas"],
+    "Classic FX":["Klassisch","Classiques","Classici","Clásicos"],
+    "Modern FX":["Modern","Modernes","Moderni","Modernos"],
+    "Changing the style saves the current graphics as Custom.":["Ein Stilwechsel speichert die aktuelle Grafik als Custom.","Changer de style enregistre les réglages dans Custom.","Il cambio di stile salva la grafica attuale in Custom.","Cambiar el estilo guarda los gráficos en Custom."],
+    "Modern FX require Vulkan depth effects and picmip 0.":["Modern erfordert Vulkan mit Tiefeneffekten und Picmip 0.","Les effets modernes nécessitent Vulkan, un effet de profondeur et picmip 0.","Gli effetti moderni richiedono Vulkan con effetti di profondità e picmip 0.","Los efectos modernos requieren Vulkan con efectos de profundidad y picmip 0."],
+    "Size preview":["Größenvorschau","Aperçu de la taille","Anteprima dimensioni","Vista del tamaño"],
     "Rocket / grenade":["Rakete / Granate","Roquette / grenade","Razzo / granata","Cohete / granada"],
     "Lightning beam":["Blitzstrahl","Éclair","Fulmine","Rayo"],
     "Rail beam":["Rail-Strahl","Rayon rail","Raggio rail","Haz de rail"],
@@ -3516,7 +3527,10 @@ def effect_sprite(assets,index,size,opacity,color,style,frame):
     thin='gfx/openvamparena/fx/beamthin.tga'
     tint=None
     mode='add'
-    if index==7:
+    if index==-1:
+        key='gfx/openvamparena/weapon/rocket_fireball.tga'
+        w=h=round(70*scale)
+    elif index==7:
         key='gfx/openvamparena/fx/soft_contact.jpg'
         w=h=round(118*scale)
         tint=color
@@ -3550,7 +3564,14 @@ def effect_sprite(assets,index,size,opacity,color,style,frame):
     mask=image.getchannel('A').point(lambda i:round(i*alpha))
     return Image.composite(rgb,Image.new('RGB',image.size),mask),mode
 
-def effects_editor(parent,win,cfg,assets,gl,language):
+def weapon_style_edits(cfg,preset,edits):
+    """Commit a style change to the same ordered Custom slot as My profiles."""
+    if 'r_weaponEffects' not in edits:return edits
+    values=graphics_values(cfg,True,'VK',preset)
+    values['r_weaponEffects']=edits['r_weaponEffects']
+    return {**edits,**graphics_edits(True,'VK',values)}
+
+def effects_editor(parent,win,cfg,assets,gl,language,preset,renderer):
     import tkinter as tk
     from tkinter import ttk
     from PIL import Image,ImageTk,ImageChops
@@ -3566,8 +3587,8 @@ def effects_editor(parent,win,cfg,assets,gl,language):
     right.pack(side='left',anchor='n')
     def title(p,text,colour=fg):
         return tk.Label(p,text=tr(text),bg=bg,fg=colour,font=face,anchor='w',justify='left',wraplength=472)
-    options=[7,4,3,5,6,1]
-    pick=ttk.Combobox(right,values=[NAMES[i] for i in options],state='readonly',font=face)
+    options=[7,4,3,-1,5,6,1]
+    pick=ttk.Combobox(right,values=[tr('Rocket flame') if i==-1 else NAMES[i] for i in options],state='readonly',font=face)
     pick.current(0)
     pick.pack(fill='x',pady=(0,10))
     picture=tk.Label(right,bg='#414853',bd=0)
@@ -3590,8 +3611,9 @@ def effects_editor(parent,win,cfg,assets,gl,language):
         if anim[1]:win.after_cancel(anim[1])
         anim[1]=None
         if i is not None and not (i==4 and pick.current()==2):pick.current(options.index(i))
-        idx=options[pick.current()]
-        key='cg_'+next(k for k,_,n in EFFECTS if n==(4 if idx==3 else idx))
+        effect=options[pick.current()]
+        idx=4 if effect==-1 else effect
+        key='cg_'+next(k for k,_,n in EFFECTS if n==(4 if effect==3 else effect))
         size=value(key+'Size')
         opacity=value(key+'Opacity')
         if key=='cg_decal' and not value('cg_marks'):opacity=0
@@ -3605,7 +3627,7 @@ def effects_editor(parent,win,cfg,assets,gl,language):
         gun,name=cache[idx]
         canvas.paste(gun,(100,197))
         try:
-            sprite=effect_sprite(assets,idx,size,opacity,palette_rgb(cfg.get('color1','white')),
+            sprite=effect_sprite(assets,effect,size,opacity,palette_rgb(cfg.get('color1','white')),
                                  number(cfg.get('cg_lightningStyle','5'),5),anim[0])
             if sprite:
                 tile,blend=sprite
@@ -3616,17 +3638,17 @@ def effects_editor(parent,win,cfg,assets,gl,language):
             message=f'{size}%  /  {opacity}%' if sprite else tr('Hidden')
         except (KeyError,OSError,ValueError):
             message=tr('Preview unavailable')
-        status.configure(text=f'{name}    ·    {tr("Preview")}    ·    {message}')
+        status.configure(text=f'{name}    ·    {tr("Size preview")}    ·    {message}')
         picture.photo=ImageTk.PhotoImage(canvas,master=win)
         picture.configure(image=picture.photo)
-        if idx in (3,4) and size and opacity:
+        if effect in (3,4) and size and opacity:
             anim[0]+=1
             anim[1]=win.after(160,refresh)
     def scale(key,initial,target,row,col):
         widget=tk.Scale(left,variable=var(key,initial),from_=0,to=100,resolution=1,orient='horizontal',
-                        length=150,width=10,bg=bg,fg=fg,bd=0,highlightthickness=0,troughcolor='#424953',
+                        length=142,width=10,bg=bg,fg=fg,bd=0,highlightthickness=0,troughcolor='#424953',
                         activebackground=accent,font=('Segoe UI',-13),sliderlength=16)
-        widget.grid(row=row,column=col,padx=5,pady=6,sticky='ew')
+        widget.grid(row=row,column=col,padx=4,pady=3,sticky='ew')
         state[key].trace_add('write',lambda *_:refresh(target))
         return widget
     for col,heading in enumerate(('Effects','Size','Opacity')):
@@ -3638,7 +3660,22 @@ def effects_editor(parent,win,cfg,assets,gl,language):
         field.bind('<Button-1>',lambda e,n=i:refresh(n))
         scale('cg_'+kind+'Size',50,i,row,1)
         scale('cg_'+kind+'Opacity',100 if kind=='decal' else 50,i,row,2)
-    title(left,'50% is normal size. Zero size or opacity hides the effect.',muted).grid(row=6,columnspan=3,pady=12,sticky='w')
+    title(left,'50% is normal size. Zero size or opacity hides the effect.',muted).grid(row=7,columnspan=3,pady=5,sticky='w')
+    graphics=graphics_values(cfg,True,'VK',preset) if renderer=='vulkan' else {}
+    supported=graphics.get('r_picmip')=='0' and any(
+        number(graphics.get('r_vk'+flag,'0'),1) and number(graphics.get(strength,'0'),100)
+        for flag,strength in [('SSAO','r_ssaoStrength'),('DepthOfField','r_depthOfFieldStrength'),
+                              ('ScreenSpaceReflections','r_screenSpaceReflectionStrength'),('SunRays','r_sunRayStrength')])
+    title(left,'Weapon effects').grid(row=8,column=0,sticky='w')
+    style=var('r_weaponEffects',0)
+    old['r_weaponEffects']=number(graphics.get('r_weaponEffects','0'),1)
+    style.set(old['r_weaponEffects'])
+    for n,label in enumerate(('Classic FX','Modern FX')):
+        tk.Radiobutton(left,text=tr(label),variable=style,value=n,font=face,fg=fg,bg=bg,
+                       selectcolor=accent,activeforeground=fg,activebackground=bg,
+                       state='normal' if supported or not n else 'disabled').grid(row=8,column=n+1,sticky='w')
+    title(left,'Changing the style saves the current graphics as Custom.' if supported else
+          'Modern FX require Vulkan depth effects and picmip 0.',muted).grid(row=9,columnspan=3,sticky='w')
     def toggle(key,text,row,col):
         box=tk.Checkbutton(left,text=tr(text),variable=var(key,1),font=face,fg=fg,bg=bg,selectcolor=accent,
                            activeforeground=fg,activebackground=bg,command=update)
@@ -3647,10 +3684,10 @@ def effects_editor(parent,win,cfg,assets,gl,language):
         lamp.configure(state='normal' if value('r_dynamicLight') else 'disabled')
         refresh()
     for col,(key,text) in enumerate((('cg_marks','Wall decals'),('cg_bloodDecals','Blood decals'),('cg_gibs','Gibs'))):
-        toggle(key,text,7,col)
-    toggle('r_dynamicLight','Dynamic lights',8,0)
-    title(left,'Projectile / flash').grid(row=8,column=1,sticky='w')
-    lamp=scale('cg_weaponLight',70,None,8,2)
+        toggle(key,text,10,col)
+    toggle('r_dynamicLight','Dynamic lights',11,0)
+    title(left,'Projectile / flash').grid(row=11,column=1,sticky='w')
+    lamp=scale('cg_weaponLight',70,None,11,2)
     pick.bind('<<ComboboxSelected>>',lambda e:refresh())
     def stop(event):
         if event.widget==win and anim[1]:win.after_cancel(anim[1])
@@ -3850,19 +3887,20 @@ def _graphics_tables():
             raise ValueError('Malformed graphics declaration')
         name, mask, *values = [field.strip().strip('"') for field in line[1:-2].split(",")]
         paths = list(tables) if mask == 'GFX_ALL' else [v[4:] for v in mask.split('|')]
-        if len(values) not in (5, 6) or not re.fullmatch(r'[a-zA-Z0-9_]+', name):
+        if len(values) not in (5, 6, 7) or not re.fullmatch(r'[a-zA-Z0-9_]+', name):
             raise ValueError(name)
         for backend in paths:
             if name in tables[backend]:
                 raise ValueError(name)
             row = values[:5]
-            if backend == 'VK' and len(values) == 6:
-                row[-1] = values[-1]
+            if backend == 'VK' and len(values) >= 6:
+                row[-1] = values[5]
+            row.append(values[6] if len(values)==7 else row[-1])
             tables[backend][name] = row
     return tables
 
 GRAPHICS_TABLES = _graphics_tables()
-PRESET_COLUMNS=('Competitive','Balanced','Visibility','Normal','Cinema')
+PRESET_COLUMNS=('Competitive','Balanced','Visibility','Normal','Cinema','High')
 def profile_dir(game,kind):
     folder=game/kind
     if folder.resolve()!=folder.absolute():raise ValueError('Linked profile folder')
@@ -3887,11 +3925,14 @@ def graphics_slot(ova,backend):
 def graphics_values(cfg,ova,backend,preset):
     table,key,signature=graphics_slot(ova,backend)
     slot=cfg.get(key).split(',')
+    # Accept only a matching ordered prefix. Never shift values across fields.
+    names=list(table)
     if ova and backend=='GL2' and slot[0]=='2431201740' and len(slot)==49:
-        # The 1.0.0 GL2 slot ended in focal length and f-stop, with no depth.
-        existing=dict(zip((k for k in table if k!='r_baseParallax'),slot[1:]))
-    else:
-        existing=dict(zip(table,slot[1:])) if slot[0]==signature and len(slot)==len(table)+1 else {}
+        names.remove('r_baseParallax')
+    h=1
+    for k in names[:len(slot)-1]:
+        for ch in (k+chr(0)).encode():h=(33*h+ch)&0xffffffff
+    existing=dict(zip(names,slot[1:])) if slot[0]==str(h) and len(slot)<=len(names)+1 else {}
     out={}
     for k,options in table.items():
         v=options[PRESET_COLUMNS.index(preset)] if preset in PRESET_COLUMNS else existing.get(k)
@@ -4081,7 +4122,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
             values=input_menu(body,cfg,ova,win,language,root,ql)
         elif page=='effects' and ova:
             gl=Turntable(root,True)
-            values=effects_editor(body,win,cfg,assets,gl,language)
+            values=effects_editor(body,win,cfg,assets,gl,language,preset,renderer)
         elif page=='crosshair':
             values=aim_editor(body,cfg,assets,ova,win,width,height)
         elif page=='preview':
@@ -5000,10 +5041,14 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
                 return dict(adjustments,**{k:v for m in dirty for k,v in layouts[m][1]().items()})
         else:raise ValueError('Unknown page')
         footer.pack(fill='x',pady=(0,18),padx=18)
+        style_saved=False
         def submit():
-            nonlocal cfg
+            nonlocal cfg,style_saved
             try:
-                cfg.save(values())
+                changes=values()
+                changed=page=='effects' and ova and 'r_weaponEffects' in changes
+                cfg.save(weapon_style_edits(cfg,preset,changes) if changed else changes)
+                style_saved=changed
                 if page in ('player','weapons'):
                     cfg=Config(paths)
                     edits.clear()
@@ -5041,6 +5086,7 @@ def show(parent, page, root, game, ql, ova, use=False, profile='ova-profile.cfg'
         win.lift()
         win.grab_set()
         win.wait_window()
+        if style_saved:return 4
     finally:
         if audition:audition.close()
         if previews:previews.close()

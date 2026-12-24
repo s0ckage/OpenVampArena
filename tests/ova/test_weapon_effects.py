@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Profile, VM, translation and Vulkan contracts for client effects."""
+import json
+from pathlib import Path
+import runpy
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+LAUNCHER = ROOT / "tools/ova/launcher"
+EDITOR = runpy.run_path(str(LAUNCHER / "desktop_editor.py"))
+
+
+class WeaponEffects(unittest.TestCase):
+    def test_profile_defaults_and_independent_flame(self):
+        table = EDITOR["GRAPHICS_TABLES"]
+        self.assertEqual(table["VK"]["r_weaponEffects"], ["0", "1", "0", "0", "1", "1"])
+        for backend, rows in table.items():
+            self.assertNotIn("cg_rocketFlameSize", rows)
+            self.assertNotIn("cg_rocketFlameOpacity", rows)
+            if backend != "VK":
+                self.assertNotIn("r_weaponEffects", rows)
+
+    def test_roundtrip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profile.cfg"
+            path.write_bytes(b'bind MOUSE1 "+attack"\r\nseta sensitivity "2.35"\r\n')
+            cfg = EDITOR["Config"]([path])
+            sliders = {"cg_rocketFlameSize": "81", "cg_rocketFlameOpacity": "33"}
+            apply = EDITOR["weapon_style_edits"]
+            self.assertEqual(apply(cfg, "Cinema", sliders), sliders)
+            cfg.save(apply(cfg, "Cinema", dict(sliders, r_weaponEffects="0")))
+            saved = EDITOR["Config"]([path])
+            custom = EDITOR["graphics_values"](saved, True, "VK", "Custom")
+            original = EDITOR["graphics_values"](cfg, True, "VK", "Cinema")
+            self.assertEqual(custom, dict(original, r_weaponEffects="0"))
+            self.assertEqual(saved.get("sensitivity"), "2.35")
+            self.assertIn(b'bind MOUSE1 "+attack"', path.read_bytes())
+            self.assertEqual(saved.get("cg_rocketFlameOpacity"), "33")
+
+    def test_guide_and_menu(self):
+        guide = json.loads((LAUNCHER / "cvars.json").read_bytes())
+        menu = (ROOT / "gamecode/code/q3_ui/ui_preferences.c").read_text()
+        client = (ROOT / "gamecode/code/cgame/cg_main.c").read_text()
+        for key in ("cg_rocketFlameSize", "cg_rocketFlameOpacity", "r_weaponEffects"):
+            self.assertIn(key, client)
+            self.assertIn(key, menu)
+        self.assertTrue(EDITOR["GRAPHICS_TABLES"]["VK"].keys() <= guide.keys())
+        for key in ("cg_rocketFlameSize", "cg_rocketFlameOpacity", "r_weaponEffects",
+                    "r_legacyParticles", "r_legacyMaterials", "cg_gibTransition"):
+            strings = {EDITOR["guide_description"](guide[key][1], lang)
+                       for lang in ("en", "fr", "de", "it", "es")}
+            self.assertEqual(len(strings), 5)
+            self.assertNotIn("", strings)
+
+    def test_fallback_and_shader_budget(self):
+        vk = ROOT / "code/renderervk"
+        queue = (vk / "weapon_fx.inc").read_text()
+        self.assertIn("!r_weaponEffects->integer", queue)
+        self.assertIn("weaponCount>=ARRAY_LEN(weaponDraws)", queue)
+        self.assertEqual(queue.count("qvkCmdDraw("), 1)
+        self.assertIn("backEnd.refdef.time", queue)
+        fragment = (vk / "shaders/weapon_fx.frag").read_text()
+        self.assertIn("depthAt(point)", fragment)
+        self.assertIn("uvec4 bits", fragment)
+        self.assertNotIn("fract(v*.1031)", fragment)
+        self.assertIn("!r_picmip->integer", (vk / "vk.c").read_text())
+        for filename in ("cg_ents.c", "cg_unlagged.c"):
+            self.assertIn("CG_AddRocketFireball(&", (ROOT / "gamecode/code/cgame" / filename).read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

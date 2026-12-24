@@ -85,7 +85,7 @@ static void OVA_NameHex(char *out,const char *name) {
     if(!i){out[0]='2';out[1]='d';i=1;}out[i*2]=0;
 }
 void OVA_SendRoundMvp(int target) {
-    if(ovaMvpPacket[0] && level.time>=ovaMvpShowAt && level.time<ovaMvpExpires)
+    if(OVA_ROUND_MVP_MS && ovaMvpPacket[0] && level.time>=ovaMvpShowAt && level.time<ovaMvpExpires)
         {trap_SendServerCommand(target,ovaMvpPacket);if(ovaRoundWeaponPacket[0])trap_SendServerCommand(target,ovaRoundWeaponPacket);OVA_SendMvpPose(0,target);}
 }
 void OVA_UpdateRoundMvp(void) {
@@ -223,7 +223,7 @@ void OVA_FinishRoundMvp(void) {
     /* Match/rank accounting keeps its existing global damage-priority award. */
     OVA_CollectMatchMvpRound(mvp, qtrue);
     OVA_SendArenaRoundHighlights();
-    if (level.ovaFinalRound) {
+    if (level.ovaFinalRound || !OVA_ROUND_MVP_MS) {
         ovaMvpPacket[0] = ovaRoundWeaponPacket[0] = 0;
         ovaMvpBroadcast = qtrue;
         return;
@@ -254,7 +254,7 @@ void OVA_FinishRoundMvp(void) {
     }
     /* Freeze statistics at the kill, but let its world effects remain visible
      * for two authoritative seconds before broadcasting the fixed endscreen. */
-    ovaMvpExpires=level.ovaRoundResetAt;ovaMvpShowAt=level.time+2000;
+    ovaMvpExpires=level.ovaRoundResetAt;ovaMvpShowAt=ovaMvpExpires-OVA_ROUND_MVP_MS;
     ovaMvpBroadcast=qfalse;
     G_LogPrintf("OVA_ROUND_MVP: round=%i winner=%i show=%i end=%i\n",level.ovaVisualRoundId,OVA_RoundWinnerFromScores(),ovaMvpShowAt,ovaMvpExpires);
 }

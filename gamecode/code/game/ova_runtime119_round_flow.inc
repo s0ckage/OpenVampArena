@@ -55,10 +55,7 @@ void OVA_RoundStarted(void) {
             ent->damage=0;ent->splashDamage=0;
         }
     }
-    OVA_RosterMatchClock(qtrue);
-    OVA_StartRuleMatch();
-    OVA_MvpRoundStarted();
-    OVA_RankRoundStarted();
+    OVA_Dispatch(OVA_ROUND_OPEN);
     if(g_gametype.integer!=GT_ELIMINATION)return;
     level.ovaRoundCountdown=qfalse;
     OVA_RoundSnapshotState(qtrue);
@@ -69,15 +66,10 @@ void OVA_RoundStarted(void) {
 static void OVA_QueueRoundEnd(void) {
     if(level.ovaRoundResetAt)return;
     OVA_RoundSnapshotState(qfalse);
-    OVA_RosterMatchClock(qfalse);
-    OVA_LockMatchTeamSize();
-    OVA_UpdateMatchScore();
-    OVA_RankRoundFinished();
-    OVA_AutomaticBalanceAnalysis();
-    OVA_BalanceAftermathMillis(); /* Keep the existing pending-pair reservation. */
+    OVA_Dispatch(OVA_ROUND_SETTLE);
     level.ovaFinalRound = OVA_EliminationMatchFinished();
     if(level.ovaFinalRound)OVA_AnnounceMatchEnd();
-    level.ovaRoundResetAt = level.time + 2000 + (level.ovaFinalRound ? 0 : OVA_ROUND_MVP_MS);
+    level.ovaRoundResetAt = level.time + (level.ovaFinalRound || !OVA_ROUND_MVP_MS ? 2000 : ovaMvpDelay + OVA_ROUND_MVP_MS);
     OVA_FinishRoundMvp();
     if(OVA_RoundWinnerFromScores()==TEAM_NONE)
         trap_SendServerCommand(-1,va("ova_roundcue 8 %i %i",level.ovaVisualRoundId,level.ovaRoundResetAt));

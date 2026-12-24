@@ -126,6 +126,27 @@ def archive_name(platform, role):
     return f"{PROJECT}-v{VERSION}-{platform}-x64{tail}{suffix}"
 
 
+def check_game_modules(files):
+    """Check the exact bytes that will be signed, for both package roles."""
+    pack = "openvamparena/ova11.pk3"
+    startup = "openvamparena/vm/ova_startup.qvm"
+    build = "runtime/BUILD-INFO.json"
+    require({pack, startup, build} <= files.keys(), "Missing game module inputs")
+    info = json.loads(files[build][0])
+    require(info.get("version") == VERSION and info.get("channel") == "release"
+            and not info.get("workingTreeModified"), "Wrong game build")
+    with zipfile.ZipFile(io.BytesIO(files[pack][0])) as archive:
+        names = [name.casefold() for name in archive.namelist()]
+        for module in ("ui", "cgame", "qagame"):
+            path = "vm/" + module + ".qvm"
+            require(names.count(path) == 1, "Missing or duplicate " + path)
+            data = archive.read(path)
+            require(data and hashlib.sha256(data).hexdigest() == info.get("qvmSha256", {}).get(module),
+                    "Game module digest mismatch for " + module)
+            if module == "ui":
+                require(data == files[startup][0], "Startup UI differs from game UI")
+
+
 def package(root, out, platform, key, dedicated=False):
     root = root.resolve(strict=True)
     check_audio_inputs(root)
@@ -151,9 +172,12 @@ def package(root, out, platform, key, dedicated=False):
         require(server.get("sourceCommit") == install["source"] and
                 server.get("role") == "Dedicated" and server.get("platform") == platform and
                 server.get("version") == VERSION, "Wrong server build")
+        check_game_modules(files)
         roles = {"Dedicated":files}
     else:
         files = prepared(root, platform)
+        if client.OVA:
+            check_game_modules(files)
         require(files["runtime/update_client.py"][0].replace(b"\r\n", b"\n") ==
                 Path(client.__file__).read_bytes().replace(b"\r\n", b"\n"), "Wrong release helper")
         if not win and not client.OVA:

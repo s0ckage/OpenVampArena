@@ -437,7 +437,7 @@ static void S_PaintChannelFrom16_scalar( channel_t *ch, const sfx_t *sc, int cou
 	short					*samples;
 	float					ooff, fdata[2], fdiv, fleftvol, frightvol;
 
-	if (sc->soundChannels <= 0) {
+	if ((sc->soundChannels != 1 && sc->soundChannels != 2) || !sc->soundData) {
 		return;
 	}
 
@@ -464,7 +464,7 @@ static void S_PaintChannelFrom16_scalar( channel_t *ch, const sfx_t *sc, int cou
 		}
 	}
 
-	if (!ch->doppler || ch->dopplerScale==1.0f) {
+	if (!ch->doppler || !(ch->dopplerScale > 1.0f)) {
 		leftvol = ch->leftvol*snd_vol;
 		rightvol = ch->rightvol*snd_vol;
 		samples = chunk->sndChunk;
@@ -490,14 +490,15 @@ static void S_PaintChannelFrom16_scalar( channel_t *ch, const sfx_t *sc, int cou
 		fleftvol = ch->leftvol*snd_vol;
 		frightvol = ch->rightvol*snd_vol;
 
-		ooff = sampleOffset;
+		ooff = (float)sampleOffset / sc->soundChannels;
 		samples = chunk->sndChunk;
 
 		for ( i=0 ; i<count ; i++ ) {
 
-			aoff = ooff;
-			ooff = ooff + ch->dopplerScale * sc->soundChannels;
-			boff = ooff;
+			// A fractional advance must never start a stereo pair on its right channel.
+			aoff = (int)ooff * sc->soundChannels;
+			ooff += ch->dopplerScale;
+			boff = (int)ooff * sc->soundChannels;
 			fdata[0] = fdata[1] = 0;
 			for (j=aoff; j<boff; j += sc->soundChannels) {
 				if (j == SND_CHUNK_SIZE) {
@@ -506,7 +507,7 @@ static void S_PaintChannelFrom16_scalar( channel_t *ch, const sfx_t *sc, int cou
 						chunk = sc->soundData;
 					}
 					samples = chunk->sndChunk;
-					ooff -= SND_CHUNK_SIZE;
+					ooff -= SND_CHUNK_SIZE / sc->soundChannels;
 				}
 				if ( sc->soundChannels == 2 ) {
 					fdata[0] += samples[j&(SND_CHUNK_SIZE-1)];

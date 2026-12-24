@@ -61,11 +61,15 @@ static void OVA_DrawTopSnapshot(int phase,int start) {
         if ( ink == changed && fraction > 0 ) OVA_HudRect( x + 6, y + 22, 284 * fraction, 1, changed );
         Com_sprintf(text, sizeof(text), "%i", row + 1);
         OVA_ScoreText(x + 6, y + 2, text, ink, 11, 24, 0);
-        if (s->display[phase][row].width)
-            CG_DrawFrozenName(OVA_HudX(x+32),y+1,&s->display[phase][row],ovaWhite,
+        if (s->display[phase][row].width){
+            if(OL_NameEffects())CG_DrawPreparedName(OVA_HudX(x+32),y+1,&s->display[phase][row],ovaWhite,
                                 5.5f*OVA_HudWidthScale(),11,26);
+            else CG_DrawStaticName(OVA_HudX(x+32),y+1,&s->display[phase][row],ovaWhite,
+                                5.5f*OVA_HudWidthScale(),11,26);
+        }
         else
             OVA_ScoreWrapName(x + 32, y, s->names[phase][row], 146, 146, ovaWhite, 2);
+        if (!OVA_ENABLED(OVA_MOD_ELO_UI)) continue;
         Com_sprintf(text, sizeof(text), "%i", s->ratings[phase][row]);
         OVA_ScoreText(x + 290, y + 1, text, ink, 11, 75, 2);
         if (phase && s->complete[0]) {
@@ -100,10 +104,11 @@ static void OVA_DrawFilmRank(void) {
         Com_sprintf(label,sizeof(label),"%02i",row+1);
         OVA_ScoreText(36,y,label,ovaWhite,12,32,0);
         OVA_ScoreText(79,y,s->names[1][row],ovaWhite,12,218,0);
+        if (!OVA_ENABLED(OVA_MOD_ELO_UI)) continue;
         Com_sprintf(label,sizeof(label),"%i",s->ratings[1][row]);
         OVA_ScoreText(380,y,label,ovaWhite,12,72,2);
     }
-    if (cgs.ovaRankCardReady && cgs.ovaRankCard[0]==s->epoch && cgs.ovaRankCard[5]) {
+    if (OVA_ENABLED(OVA_MOD_ELO_UI) && cgs.ovaRankCardReady && cgs.ovaRankCard[0]==s->epoch && cgs.ovaRankCard[5]) {
         Com_sprintf(label,sizeof(label),"YOUR RATING   %i  (%+i)",cgs.ovaRankCard[2],cgs.ovaRankCard[2]-cgs.ovaRankCard[1]);
         OVA_ScoreText(36,413,label,ovaWhite,13,338,0);
     }
@@ -111,12 +116,12 @@ static void OVA_DrawFilmRank(void) {
 
 static qboolean OVA_DrawRankEnd(void) {
     vec4_t panel={0,0,0,.72f};int elapsed;char text[128];
-    const int epoch = cg.replayPlayback ? cgs.ovaMatchMvpStart : cgs.ovaTop.epoch;
-    if (!cg.replayPlayback && trap_OVA_GetEngineValue(text,sizeof(text),"ova.cgame.liveReplayReviewTime")) {
+    const int epoch = OVA_PresentationEpoch();
+    if (OVA_ENABLED(OVA_MOD_HIGHLIGHT) && !cg.replayPlayback && trap_OVA_GetEngineValue(text,sizeof(text),"ova.cgame.liveReplayReviewTime")) {
         int phase=atoi(text);
         if (phase==OVA_REVIEW_SCORE) return qfalse;
         if (phase==OVA_REVIEW_DONE) return qtrue;
-        if (phase==OVA_REVIEW_SELECT) { OVA_DrawFilmRank(); return qtrue; }
+        if (phase==OVA_REVIEW_SELECT) { if (OVA_RANKED_MS) OVA_DrawFilmRank(); return qtrue; }
         if (phase==OVA_REVIEW_PLAYING) return qtrue;
     }
     if(!CG_OVAMatchPresentationActive()) {
@@ -128,6 +133,10 @@ static qboolean OVA_DrawRankEnd(void) {
     if(!cgs.ovaRankSequenceStart)cgs.ovaRankSequenceStart=epoch+OVA_MATCH_INTRO_MS;
     if(cg.time<cgs.ovaRankSequenceStart)return qfalse;
     elapsed=cg.time-cgs.ovaRankSequenceStart;if(elapsed>=OVA_MATCH_PANELS_MS)return qfalse;
+    if(elapsed<OVA_MATCH_MVP_MS && cgs.ovaMatchMvpStart==epoch &&
+       OL_Draw(OL_MATCH,cgs.ovaRankSequenceStart))return qtrue;
+    if(elapsed>=OVA_MATCH_MVP_MS && cgs.ovaTop.complete[1] && cgs.ovaTop.counts[1] &&
+       OL_Draw(OL_RANK,cgs.ovaRankSequenceStart+OVA_MATCH_MVP_MS))return qtrue;
     CG_FillRect(0,0,SCREEN_WIDTH,SCREEN_HEIGHT,panel);
     if(elapsed<OVA_MATCH_MVP_MS) {
         if(cgs.ovaMatchMvpStart==epoch) {
@@ -144,9 +153,11 @@ static qboolean OVA_DrawRankEnd(void) {
         OVA_DrawTopSnapshot( 1, cgs.ovaRankSequenceStart + OVA_MATCH_MVP_MS );
         if(cgs.ovaRankCardReady && cgs.ovaRankCard[0]==cgs.ovaTop.epoch) {
             const int *v=cgs.ovaRankCard;
-            if(v[5])Com_sprintf(text,sizeof(text),"YOUR RATING: %i -> %i (%+i)",v[1],v[2],v[2]-v[1]);
-            else Q_strncpyz(text,"YOUR RATING NOT UPDATED",sizeof(text));
-            OVA_ScoreText(24,72,text,ovaWhite,11,290,0);
+            if (OVA_ENABLED(OVA_MOD_ELO_UI)) {
+                if(v[5])Com_sprintf(text,sizeof(text),"YOUR RATING: %i -> %i (%+i)",v[1],v[2],v[2]-v[1]);
+                else Q_strncpyz(text,"YOUR RATING NOT UPDATED",sizeof(text));
+                OVA_ScoreText(24,72,text,ovaWhite,11,290,0);
+            }
             if(v[3] && v[4]){Com_sprintf(text,sizeof(text),"YOUR RANK: #%i -> #%i",v[3],v[4]);OVA_ScoreText(616,72,text,ovaWhite,11,290,2);}
         }
     }

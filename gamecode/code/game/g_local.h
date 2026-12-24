@@ -23,9 +23,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 // g_local.h -- local definitions for game module
 
 #include "../qcommon/q_shared.h"
-#include "../qcommon/ova_0975_round_timing.h"
 #include "../qcommon/ova_name_style.h"
 #include "bg_public.h"
+#define OVA_VM_PRESENTATION
+#include "../qcommon/ova_0975_round_timing.h"
+#undef OVA_VM_PRESENTATION
 #include "g_public.h"
 #include "challenges.h"
 
@@ -1336,6 +1338,7 @@ void OVA_RaceGhostShot(gentity_t *ent);
 int trap_OVA_RaceFinish(const char *dir,const char *key,const char *board,const char *player,
     const char *name,int route,int elapsed);
 void trap_OVA_RaceBoard(const char *dir,const char *board);
+int trap_OVA_RaceGhostIO(const char *key,int bank,void *header,void *poses,int bytes,int pending);
 int trap_OVA_RaceFinishTimed(const char *dir,const char *key,const char *board,const char *player,
     const char *name,int route,int elapsed,int clientNum,int start);
 int trap_OVA_AdminStoreSubmit(const char *path, const void *data, int bytes);

@@ -256,3 +256,4 @@ equ trap_OVA_ReplayShot -611
 equ trap_OVA_ReplayAward -632
 equ trap_OVA_RaceFinishTimed -633
 equ trap_OVA_RaceBoard -634
+equ trap_OVA_RaceGhostIO -637

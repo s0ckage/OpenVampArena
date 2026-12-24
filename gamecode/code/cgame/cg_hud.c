@@ -387,10 +387,27 @@ float CG_HudElementOpacity(int element) {
     return (30 + hudView[element].opacity * 10) / 100.0f;
 }
 
+/* Map-scoped hints only. Never serialize them into the player's profile. */
+static hudPlacement_t hudServer[OVA_HUD_COUNT];
+void CG_HudDefaults(int element,int dx,int dy,int percent){
+    if((unsigned)element>=HUD_EDITABLE_COUNT)return;
+    hudServer[element].dx=dx;hudServer[element].dy=dy;hudServer[element].percent=percent;
+}
+static const hudPlacement_t *Hud_Effective(int element,hudPlacement_t *copy){
+    const hudPlacement_t *p=&hudView[element],*hint=&hudServer[element];
+    if(!hint->percent || p->dx || p->dy || p->percent!=100 || hudEditing)return p;
+    *copy=*p;
+    copy->dx=hint->dx;copy->dy=hint->dy;copy->percent=hint->percent;
+    return copy;
+}
+static float chatRight=636;
+float CG_HudChatRight(void){return chatRight;}
+
 qboolean CG_HudBegin(int element) {
     const hudPlacement_t *placement;
+    hudPlacement_t effective;
     if ((unsigned)element >= HUD_EDITABLE_COUNT) return qfalse;
-    placement = &hudView[element];
+    placement = Hud_Effective(element,&effective);
     if (!placement->visible && !hudPreviewDrawing) return qfalse;
     if (element != OVA_HUD_PORTRAIT &&
         (placement->rgb != HUD_DEFAULT_RGB || placement->opacity != HUD_MAX_OPACITY)) {
@@ -410,6 +427,11 @@ qboolean CG_HudBegin(int element) {
         Hud_Origin(element, &x, &y);
         offsetX = placement->dx + x * (1 - scale);
         offsetY = placement->dy + y * (1 - scale);
+        if(element==OVA_HUD_CHAT){
+            offsetX=Com_Clamp(2-4*scale,MAX(2-4*scale,640-240*scale),offsetX);
+            offsetY=Com_Clamp(2-245*scale,478-432*scale,offsetY);
+            chatRight=MIN(636,(638-offsetX)/scale);
+        }
         if (hudPreviewDrawing) {
             offsetX = HUD_PREVIEW_X + offsetX * HUD_PREVIEW_SCALE;
             offsetY = HUD_PREVIEW_Y + offsetY * HUD_PREVIEW_SCALE;
@@ -434,6 +456,7 @@ void CG_HudClearTint(void) {
 }
 
 void CG_HudEnd(void) {
+    chatRight=636;
     CG_HudClearTint();
     if (hudTransform) {
         trap_OVA_HudTransform(0, 0, 0);

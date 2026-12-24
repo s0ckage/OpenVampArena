@@ -40,6 +40,8 @@ PUBLIC_PRESENTATION_COMMANDS = {
 CLASSIC_SWITCH_CONFIG = CONFIGSTRINGS + 7
 HIGHLIGHT_CONFIG = CONFIGSTRINGS + 8
 HIGHLIGHT_QUEUE_CONFIG = CONFIGSTRINGS + 9
+MODULE_POLICY = CONFIGSTRINGS + 10
+MODULE_LIMITS = (2047, 10000, 10000, 10000, 5000, 10000, 63, 7)
 HIGHLIGHT_METRIC_BOUNDS = {
     4: (1, 254), 5: (2, 2), 6: (105, 65535), 7: (76, 100),
     8: (2, 2), 9: (2, 2), 10: (2, 2), 11: (740, 65535),
@@ -48,7 +50,7 @@ HIGHLIGHT_METRIC_BOUNDS = {
 }
 PUBLIC_CONFIG = frozenset((2, 3, 5, 6, 7, 20, 21, 22, 23, 24, 27,
                            *ROUND_PRESENTATION_CONFIGS, *PUBLIC_PRESENTATION_COMMANDS,
-                           CLASSIC_SWITCH_CONFIG, HIGHLIGHT_CONFIG, HIGHLIGHT_QUEUE_CONFIG))
+                           CLASSIC_SWITCH_CONFIG, HIGHLIGHT_CONFIG, HIGHLIGHT_QUEUE_CONFIG, MODULE_POLICY))
 PLAYER_FIELDS = frozenset((
     b"n", b"t", b"model", b"hmodel", b"g_redteam", b"g_blueteam", b"c1", b"c2", b"hc",
     b"w", b"l", b"tt", b"tl", b"pc", b"g", b"skill", b"bi", b"ov", b"cl", b"os", b"op",
@@ -120,7 +122,7 @@ class FrameReader:
         self.offset += size
         return self.payload[begin:self.offset]
 
-    def read_config(self, count, configs):
+    def read_config(self, count, configs, keyframe=False):
         previous = -1
         for _ in range(count):
             index, size = self.unpack(CONFIG)
@@ -129,6 +131,11 @@ class FrameReader:
             value = self.take(size)
             if self.offset - FRAME.size > MAX_CONFIG or b"\0" in value:
                 raise ReplayError("Invalid configstring length")
+            if index == MODULE_POLICY:
+                if not keyframe or not re.fullmatch(rb"1(?: [0-9]{1,5}){8}", value):
+                    raise ReplayError("Invalid module policy record")
+                if any(int(field) > limit for field, limit in zip(value.split()[1:], MODULE_LIMITS)):
+                    raise ReplayError("Module policy field out of range")
             if value and index in ROUND_PRESENTATION_CONFIGS:
                 fields = re.fullmatch(rb"([1-9][0-9]{0,9}) ([0-4])", value)
                 if not fields or int(fields[1]) > 0x7fffffff:
@@ -284,7 +291,7 @@ def inspect(path, *, allow_incomplete=False, allow_sealed_partial=False, expecte
 
             previous_positions = {slot: ps[5:8] for slot, ps in players.items()}
             frame = FrameReader(payload)
-            frame.read_config(nc, configs)
+            frame.read_config(nc, configs, keyframe)
             frame.read_states(np, players, player_words, MAX_PLAYERS, keyframe)
             frame.read_states(ne, entities, entity_words, MAX_ENTITIES, keyframe, entity=True)
             for _ in range(event_count):

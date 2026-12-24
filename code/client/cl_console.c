@@ -59,7 +59,7 @@ typedef struct {
 								// for transparent notify lines
 	vec4_t	color;
 
-	int		viswidth;
+	int		viswidth, visheight;
 	int		vispage;		
 
 	qboolean newline;
@@ -281,19 +281,22 @@ If the line width has changed, reformat the buffer.
 */
 void Con_CheckResize( void )
 {
-	int		i, j, width, oldwidth, oldtotallines, oldcurrent, numlines, numchars;
-	uint32_t	tbuf[CON_TEXTSIZE], *src, *dst;
-	static int old_width, old_vispage;
+	int		i, width, oldwidth, oldtotallines, oldcurrent, numlines, numchars;
+	uint32_t	*tbuf;
 	int		vispage;
 	float	scale;
 
-	if ( con.viswidth == cls.glconfig.vidWidth && !con_scale->modified ) {
+	if ( con.viswidth == cls.glconfig.vidWidth && con.visheight == cls.glconfig.vidHeight &&
+	     !con_scale->modified && (!con_height || !con_height->modified) ) {
 		return;
 	}
 
 	scale = con_scale->value;
 
 	con.viswidth = cls.glconfig.vidWidth;
+	con.visheight = cls.glconfig.vidHeight;
+	con_scale->modified = qfalse;
+	if ( con_height ) con_height->modified = qfalse;
 
 	/* Use integral cells. Fractional glyph origins blur strokes at non-native scales. */
     smallchar_height = MAX(8,(int)(SMALLCHAR_HEIGHT * scale * cls.con_factor + .5f));
@@ -313,7 +316,7 @@ void Con_CheckResize( void )
 	}
 	else
 	{
-		width = ((cls.glconfig.vidWidth / smallchar_width) - 2);
+		width = MAX(1, cls.glconfig.vidWidth / smallchar_width - 2);
 
 		g_console_field_width = width;
 		g_consoleField.widthInChars = g_console_field_width;
@@ -323,53 +326,48 @@ void Con_CheckResize( void )
 
 		vispage = MAX(1, (int)(cls.glconfig.vidHeight * (con_height ? con_height->value : 0.46f)) / smallchar_height - 2);
 
-		if ( old_vispage == vispage && old_width == width )
-			return;
+		con.vispage = vispage;
+		if ( con.linewidth == width ) return;
 
 		oldwidth = con.linewidth;
 		oldtotallines = con.totallines;
 		oldcurrent = con.current;
 
+		// This check runs every frame. Allocate only for a real width
+		// change and copy only the history cells that will survive it.
+		numchars = MIN(oldwidth, width);
+		numlines = MIN(oldcurrent + 1, oldtotallines);
+		numlines = MIN(numlines, CON_TEXTSIZE / width);
+		tbuf = NULL;
+		if ( numlines > 0 ) {
+			tbuf = malloc( numlines * numchars * sizeof(*tbuf) );
+			if ( !tbuf ) {
+				con.viswidth = -1;
+				return;
+			}
+			for ( i = 0; i < numlines; ++i ) {
+				int row = (oldcurrent - i + oldtotallines) % oldtotallines;
+				Com_Memcpy( tbuf + i * numchars, con.text + row * oldwidth, numchars * sizeof(*tbuf) );
+			}
+		}
 		con.linewidth = width;
-		con.totallines = CON_TEXTSIZE / con.linewidth;
-		con.vispage = vispage;
-
-		old_vispage = vispage;
-		old_width = width;
-
-		numchars = oldwidth;
-		if ( numchars > con.linewidth )
-			numchars = con.linewidth;
-
-		if ( oldcurrent > oldtotallines )
-			numlines = oldtotallines;	
-		else
-			numlines = oldcurrent + 1;	
-
-		if ( numlines > con.totallines )
-			numlines = con.totallines;
-
-		Com_Memcpy( tbuf, con.text, CON_TEXTSIZE * sizeof( uint32_t ) );
-
-		for ( i = 0; i < CON_TEXTSIZE; i++ ) 
+		con.totallines = CON_TEXTSIZE / width;
+		for ( i = 0; i < CON_TEXTSIZE; ++i )
 			con.text[i] = (ColorIndex(COLOR_WHITE)<< CON_COLOR_SHIFT) | ' ';
-
-		for ( i = 0; i < numlines; i++ )
-		{
-			src = &tbuf[ ((oldcurrent - i + oldtotallines) % oldtotallines) * oldwidth ];
-			dst = &con.text[ (numlines - 1 - i) * con.linewidth ];
-			for ( j = 0; j < numchars; j++ )
-				*dst++ = *src++;
+		for ( i = 0; i < numlines; ++i )
+			Com_Memcpy( con.text + (numlines - 1 - i) * width, tbuf + i * numchars, numchars * sizeof(*tbuf) );
+		free( tbuf );
+		if ( con.x >= width ) {
+			con.x = 0;
+			con.newline = qtrue;
 		}
 
 		Con_ClearNotify();
 
-		con.current = numlines - 1;
+		con.current = MAX(0, numlines - 1);
 	}
 
 	con.display = con.current;
-
-	con_scale->modified = qfalse;
 }
 
 
@@ -676,6 +674,13 @@ Draws the last few lines of output transparently over the game top
 */
 /* Match cgame's chat dimensions; native pixels here, 640x480 in cgame.
  * Reuse Field_Draw so editing, horizontal scrolling and cursor stay intact. */
+/* Leave the bottom center free for the status HUD. Large text must
+ * still have room for the label, the cursor and a few typed characters. */
+static int OVA_ChatBarWidth(int width, int left, int padding, float scale, int minimum) {
+    int room = width / 2 - left - (int)(136.0f * scale);
+    return MIN(width - left - padding, MAX(room, minimum));
+}
+
 static void OVA_DrawChatInput(void) {
     int savedWidth, savedHeight, left, top, barWidth, padding, labelWidth;
     float scale, resolution, pixelScale, sizeX, sizeY;
@@ -698,11 +703,10 @@ static void OVA_DrawChatInput(void) {
     top = cls.glconfig.vidHeight * 440 / 480;
     padding = MAX(2, (int)(2.0f * pixelScale));
     top = MIN(top, cls.glconfig.vidHeight - smallchar_height - padding);
-    barWidth = cls.glconfig.vidWidth * 3 / 5;
     label = chat_team ? "Team: " : "Chat: ";
     labelWidth = (int)strlen(label) * smallchar_width;
-    barWidth = MAX(barWidth, labelWidth + 4 * smallchar_width + 2 * padding);
-    barWidth = MIN(barWidth, cls.glconfig.vidWidth - left - padding);
+    barWidth = OVA_ChatBarWidth(cls.glconfig.vidWidth, left, padding, pixelScale,
+        labelWidth + 4 * smallchar_width + 2 * padding);
     chatField.widthInChars = MAX(2, (barWidth - labelWidth - 2 * padding) / smallchar_width);
     chatField.widthInChars = MIN(chatField.widthInChars, MAX_STRING_CHARS - 1);
     /* Also bring a cursor moved left after a resolution change into view. */
@@ -726,16 +730,21 @@ static void OVA_DrawChatInput(void) {
  * fitted as a whole instead of pinching individual capitals. */
 static void Con_DrawHistoryRow(const uint32_t *text, float left, int y, int *colour) {
     int i, end=con.linewidth;
+    float advances[MAX_CONSOLE_WIDTH];
     float width=0, x=left, scale=1;
     float room=cls.glconfig.vidWidth-left-smallchar_width;
     while(end && (text[end-1]&CON_CHAR_MASK)==' ') --end;
     if(room<=0 || !end) return;
-    for(i=0;i<end;i++) width+=SCR_SansAdvance(text[i]&CON_CHAR_MASK);
+    for(i=0;i<end;i++) {
+        float advance=SCR_SansAdvance(text[i]&CON_CHAR_MASK);
+        if(i<MAX_CONSOLE_WIDTH) advances[i]=advance;
+        width+=advance;
+    }
     if(width>room) scale=room/width;
     for(i=0;i<end;i++) {
         int ch=text[i]&CON_CHAR_MASK;
         int colourIndex=(text[i]>>CON_COLOR_SHIFT)&63;
-        float step=SCR_SansAdvance(ch)*scale;
+        float step=(i<MAX_CONSOLE_WIDTH ? advances[i] : SCR_SansAdvance(ch))*scale;
         if(*colour!=colourIndex) {
             *colour=colourIndex;
             re.SetColor(g_color_table[colourIndex]);
@@ -752,11 +761,8 @@ static void Con_DrawNotify( void )
 	int		i;
 	int		time;
 
-	int		currentColorIndex;
-
-
-	currentColorIndex = ColorIndex( COLOR_WHITE );
-	re.SetColor( g_color_table[ currentColorIndex ] );
+	int		currentColorIndex = -1;
+	const int catcher = Key_GetCatcher();
 
 	v = 0;
 	for (i= con.current-NUM_CON_TIMES+1 ; i<=con.current ; i++)
@@ -771,7 +777,7 @@ static void Con_DrawNotify( void )
 			continue;
 		text = con.text + (i % con.totallines)*con.linewidth;
 
-		if (cl.snap.ps.pm_type != PM_INTERMISSION && Key_GetCatcher( ) & (KEYCATCH_UI | KEYCATCH_CGAME) ) {
+		if (cl.snap.ps.pm_type != PM_INTERMISSION && catcher & (KEYCATCH_UI | KEYCATCH_CGAME) ) {
 			continue;
 		}
 
@@ -779,14 +785,14 @@ static void Con_DrawNotify( void )
 		v += smallchar_height;
 	}
 
-	re.SetColor( NULL );
+	if ( currentColorIndex >= 0 ) re.SetColor( NULL );
 
-	if ( Key_GetCatcher() & (KEYCATCH_UI | KEYCATCH_CGAME) ) {
+	if ( catcher & (KEYCATCH_UI | KEYCATCH_CGAME) ) {
 		return;
 	}
 
 	// draw the chat line
-	if ( Key_GetCatcher( ) & KEYCATCH_MESSAGE )
+	if ( catcher & KEYCATCH_MESSAGE )
 	{
 		OVA_DrawChatInput();
 	}

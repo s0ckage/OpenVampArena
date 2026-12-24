@@ -1474,7 +1474,7 @@ void CG_RegisterWeapon( int weaponNum ) {
         /* OPENVAMPARENA_RUNTIME109B_CANONICAL_ROCKET:
          * Use the selected provider's projectile. QL flash/flare materials are
          * resolved from the local models.shader through the isolated material
-         * namespace. OA adds its compact exhaust sprite to the projectile. */
+         * namespace. Keep the native exhaust at classic default settings. */
         {
             char mode[16];
             qboolean localQL;
@@ -1482,7 +1482,8 @@ void CG_RegisterWeapon( int weaponNum ) {
             localQL = !Q_stricmp(mode, "ql");
             weaponInfo->missileModel = trap_R_RegisterModel(localQL ?
                 "ova/ql/models/ammo/rocket/rocket.md3" : "models/ammo/rocket/ova/rocket_body.md3");
-            if (!localQL && weaponInfo->missileModel) {
+            weaponInfo->nativeExhaust = localQL;
+            if (weaponInfo->missileModel) {
                 weaponInfo->missileFireball = trap_R_RegisterShader("ova/weapon/rocket_fireball");
             }
         }

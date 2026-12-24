@@ -133,6 +133,7 @@ static struct {
 	int64_t lastPresent;
 	int delayUs;
 	qboolean pacing, driverHeld;
+	qboolean slotBusy;
 	PFN_vkSetLatencySleepModeNV setSleepMode;
 	PFN_vkLatencySleepNV sleep;
 	PFN_vkSetLatencyMarkerNV marker;
@@ -321,6 +322,23 @@ static void vk_latency_amd_stage( VkAntiLagStageAMD stage ) {
 	vkLatency.antiLagUpdate( vk.device, &data );
 }
 
+// A rejected draw still ran the entire front end. On the next unlimited
+// frame, give just that slot a short chance to finish before sampling input.
+// Only vk_begin_frame retires the trace and resets the fence.
+static void vk_retry_slot( void ) {
+	const vk_tess_t *slot;
+	VkResult result;
+	if ( !vkLatency.slotBusy ) return;
+	vkLatency.slotBusy = qfalse;
+	if ( vkLatency.maxFps->integer || vkLatency.swapInterval->integer || vk.frame_count ||
+		r_finish->integer || backEnd.screenshotMask || ri.CL_IsMinimized() ) return;
+	slot = &vk.tess[vk.cmd_index];
+	if ( !slot->waitForFence ) return;
+	result = qvkWaitForFences( vk.device, 1, &slot->rendering_finished_fence, VK_FALSE, 150000ULL );
+	if ( result != VK_SUCCESS && result != VK_TIMEOUT )
+		vk_check_result( "vkWaitForFences (retry)", result );
+}
+
 void vk_prepare_input( qboolean foreground ) {
 	ovaLowLatencyMode_t mode;
 	if ( !vkLatency.mode || !vk.swapchain ) return;
@@ -333,6 +351,7 @@ void vk_prepare_input( qboolean foreground ) {
 	if ( mode == OVA_LATENCY_REFLEX && !vkLatency.reflexSwapchain )
 		mode = OVA_LATENCY_NATIVE;
 	vk_pacing_input( foreground, mode );
+	vk_retry_slot();
 	if ( mode == OVA_LATENCY_REFLEX && !vk_latency_reflex_start() ) {
 		vkLatency.pacing = qfalse;
 		vk_latency_reflex_failed();

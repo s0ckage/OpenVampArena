@@ -1,7 +1,7 @@
 /* Cached match award. Decode every field before committing visible state. */
 static void OVA_MatchMvpCommand(void) {
     int start,i,v[11];char name[OVA_NAME_PLAIN_CAPACITY];
-    if(cgs.gametype!=GT_ELIMINATION || trap_Argc()!=14 ||
+    if(!OVA_MATCH_MVP_MS || cgs.gametype!=GT_ELIMINATION || trap_Argc()!=14 ||
        !OVA_MvpInteger(CG_Argv(1),&start) || start>cg.time+10000 ||
        !OVA_MvpName(CG_Argv(2),name))return;
     for(i=0;i<11;i++)if(!OVA_MvpInteger(CG_Argv(3+i),&v[i]) || v[i]>1000000000)return;
@@ -41,7 +41,7 @@ static void OVA_TopRowCommand(void) {
         char label[OVA_NAME_PERSIST_CAPACITY];
         OVA_PlainPlayerName(label,sizeof(label),cgs.clientinfo[id].ovaPlainName);
         if (!strcmp(label,name))
-            CG_FreezePreparedName(&cgs.ovaTopStage.display[phase][row],&cgs.clientinfo[id].ovaPreparedName);
+            cgs.ovaTopStage.display[phase][row]=cgs.clientinfo[id].ovaPreparedName;
     }
     Q_strncpyz(cgs.ovaTopStage.names[phase][row],name,OVA_NAME_PLAIN_CAPACITY);cgs.ovaTopStage.masks[phase]|=1<<row;
 }

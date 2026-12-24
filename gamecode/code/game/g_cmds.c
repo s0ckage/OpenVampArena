@@ -528,6 +528,7 @@ void AccMessage( gentity_t *ent ) {
     char entry[MAX_STRING_CHARS];
     int follow = OVA_AccuracySubject(ent - g_entities);
     const gclient_t *subject = &level.clients[follow];
+    if (g_gametype.integer == GT_ELIMINATION && !(ovaPolicy.accuracy & 1))return;
 
 	Com_sprintf (entry, sizeof(entry),
 				" %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i %i ",
@@ -863,7 +864,7 @@ void Cmd_Acc_f( gentity_t *ent ) {
 }
 
 static void Cmd_AccSubscribe_f( gentity_t *ent ) {
-    if ( g_gametype.integer == GT_ELIMINATION )
+    if ( g_gametype.integer == GT_ELIMINATION && ovaPolicy.accuracy )
         ent->client->pers.ovaAccuracySubscribedUntil = level.time + 7500;
 }
 
@@ -3942,7 +3943,7 @@ void Cmd_CallVote_f( gentity_t *ent ) {
 		trap_SendServerCommand( ent-g_entities, "print \"Not allowed to call a vote as spectator.\n\"" );
 		return;
 	}
-	if (G_ClientMuteFlags(ent->client) & CLMUTE_VOTEMUTED) {
+	if (G_ClientMuteFlags(ent->client) & (CLMUTE_VOTEMUTED | CLMUTE_MUTED)) {
 		trap_SendServerCommand( ent-g_entities, "print \"You are not allowed to call votes.\n\"" );
 		return;
 	}
@@ -4429,7 +4430,8 @@ void Cmd_CallTeamVote_f( gentity_t *ent ) {
 	else
 		return;
 
-	if ( !g_allowVote.integer ) {
+	if ( !g_allowVote.integer || !G_ActionAllowed("g_teamVoteNames", "", "leader") ||
+	     (G_ClientMuteFlags(ent->client) & (CLMUTE_VOTEMUTED | CLMUTE_MUTED)) ) {
 		trap_SendServerCommand( ent-g_entities, "print \"Voting not allowed here.\n\"" );
 		return;
 	}
@@ -4442,19 +4444,8 @@ void Cmd_CallTeamVote_f( gentity_t *ent ) {
 		trap_SendServerCommand( ent-g_entities, "print \"You have called the maximum number of team votes.\n\"" );
 		return;
 	}
-	if ( ent->client->sess.sessionTeam == TEAM_SPECTATOR ) {
-		trap_SendServerCommand( ent-g_entities, "print \"Not allowed to call a vote as spectator.\n\"" );
-		return;
-	}
-
-	// make sure it is a valid command to vote on
 	trap_Argv( 1, arg1, sizeof( arg1 ) );
-	arg2[0] = '\0';
-	for ( i = 2; i < trap_Argc(); i++ ) {
-		if (i > 2)
-			strcat(arg2, " ");
-		trap_Argv( i, &arg2[strlen(arg2)], sizeof( arg2 ) - strlen(arg2) );
-	}
+	Q_strncpyz(arg2, ConcatArgs(2), sizeof(arg2));
 
 	if( strchr( arg1, ';' ) || strchr( arg2, ';' ) ) {
 		trap_SendServerCommand( ent-g_entities, "print \"Invalid vote string.\n\"" );
@@ -4465,25 +4456,17 @@ void Cmd_CallTeamVote_f( gentity_t *ent ) {
 		char leader[OVA_NAME_PLAIN_CAPACITY];
 
 		if ( !arg2[0] ) {
-			i = ent->client->ps.clientNum;
+			i = ent - g_entities;
 		}
 		else {
-			// numeric values are just slot numbers
-			for (i = 0; i < 3; i++) {
-				if ( !arg2[i] || arg2[i] < '0' || arg2[i] > '9' )
-					break;
-			}
-			if ( i >= 3 || !arg2[i]) {
-				i = atoi( arg2 );
-				if ( i < 0 || i >= level.maxclients ) {
-					trap_SendServerCommand( ent-g_entities, va("print \"Bad client slot: %i\n\"", i) );
+			const char *scan = arg2;
+			unsigned int slot;
+			if (OVA_BotUnsigned(&scan, &slot) && !*scan) {
+				if (slot >= (unsigned int)level.maxclients) {
+					trap_SendServerCommand(ent-g_entities, "print \"Bad client slot.\\n\"");
 					return;
 				}
-
-				if ( !G_InUse(&g_entities[i]) ) {
-					trap_SendServerCommand( ent-g_entities, va("print \"Client %i is not active\n\"", i) );
-					return;
-				}
+				i = (int)slot;
 			}
 			else {
 				OVA_PlainPlayerName(leader, sizeof(leader), arg2);
@@ -4502,14 +4485,19 @@ void Cmd_CallTeamVote_f( gentity_t *ent ) {
 				}
 			}
 		}
-		Com_sprintf(arg2, sizeof(arg2), "%d", i);
+		if (!G_InUse(&g_entities[i]) || level.clients[i].pers.connected != CON_CONNECTED ||
+		    level.clients[i].sess.sessionTeam != team) {
+			trap_SendServerCommand(ent-g_entities, "print \"Select an active teammate.\\n\"");
+			return;
+		}
+		Com_sprintf(level.teamVoteString[cs_offset], sizeof(level.teamVoteString[cs_offset]), "leader %d", i);
+		trap_SetConfigstring(CS_TEAMVOTE_STRING + cs_offset,
+		    va("%s\tMake %s team leader?", ent->client->pers.ovaPlainName, level.clients[i].pers.ovaPlainName));
 	} else {
 		trap_SendServerCommand( ent-g_entities, "print \"Invalid vote string.\n\"" );
 		trap_SendServerCommand( ent-g_entities, "print \"Team vote commands are: leader <player>.\n\"" );
 		return;
 	}
-
-	Com_sprintf( level.teamVoteString[cs_offset], sizeof( level.teamVoteString[cs_offset] ), "%s %s", arg1, arg2 );
 
 	for ( i = 0 ; i < level.maxclients ; i++ ) {
 		if ( level.clients[i].pers.connected == CON_DISCONNECTED )
@@ -4530,9 +4518,6 @@ void Cmd_CallTeamVote_f( gentity_t *ent ) {
 	ent->client->ps.eFlags |= EF_TEAMVOTED;
 
 	trap_SetConfigstring( CS_TEAMVOTE_TIME + cs_offset, va("%i", level.teamVoteTime[cs_offset] ) );
-    trap_SetConfigstring(CS_TEAMVOTE_STRING + cs_offset,
-        va("%s\tMake %s team leader?", ent->client->pers.ovaPlainName,
-            level.clients[atoi(arg2)].pers.ovaPlainName));
 	trap_SetConfigstring( CS_TEAMVOTE_YES + cs_offset, va("%i", level.teamVoteYes[cs_offset] ) );
 	trap_SetConfigstring( CS_TEAMVOTE_NO + cs_offset, va("%i", level.teamVoteNo[cs_offset] ) );
 }
@@ -4557,6 +4542,10 @@ void Cmd_TeamVote_f( gentity_t *ent ) {
 
 	if ( !level.teamVoteTime[cs_offset] ) {
 		trap_SendServerCommand( ent-g_entities, "print \"No team vote in progress.\n\"" );
+		return;
+	}
+	if (G_ClientMuteFlags(ent->client) & (CLMUTE_VOTEMUTED | CLMUTE_MUTED)) {
+		trap_SendServerCommand(ent-g_entities, "print \"Not allowed to vote.\\n\"");
 		return;
 	}
 	if ( ent->client->ps.eFlags & EF_TEAMVOTED ) {

@@ -495,7 +495,7 @@ static qboolean SV_HasTeamPlaySpawn( const char *mapname ) {
 	return found;
 }
 
-qboolean SV_SpawnServer( const char *mapname, qboolean killBots, qboolean keepNextmap, qboolean verifiedArenaSpawns ) {
+qboolean SV_SpawnServer( const char *mapname, qboolean killBots, qboolean keepNextmap, qboolean verifiedArenaSpawns, qboolean cheats ) {
 	int			i;
 	int			checksum;
 	qboolean	isBot;
@@ -709,6 +709,9 @@ qboolean SV_SpawnServer( const char *mapname, qboolean killBots, qboolean keepNe
 #endif
 	// load and spawn all other entities
 	SV_ApplyStockMapProvider( mapname );
+	/* GAME captures the record policy at init. Only change it after the old
+	 * VM is gone and this map has passed the server's admission checks. */
+	Cvar_Set( "sv_cheats", cheats ? "1" : "0" );
 	SV_InitGameProgs();
 	sv.ovaTaunts = ( sv.pure || !com_dedicated->integer ) && sv_ovaTaunts->integer == 1 &&
 		!strcmp( sv.configstrings[ CS_GAME_VERSION ], OVA_TAUNT_GAME_VERSION );
@@ -950,6 +953,7 @@ void SV_Init( void )
 
 	// systeminfo
 	Cvar_Get( "sv_cheats", "1", CVAR_SYSTEMINFO | CVAR_ROM );
+	Cvar_Get( "sv_ovaRaceGhostIO", "1", CVAR_ROM );
 	sv_serverid = Cvar_Get( "sv_serverid", "0", CVAR_SYSTEMINFO | CVAR_ROM );
 	sv_pure = Cvar_Get( "sv_pure", "1", CVAR_SYSTEMINFO | CVAR_LATCH );
 	Cvar_SetDescription( sv_pure, "Requires clients to only get data from pk3 files the server is using." );

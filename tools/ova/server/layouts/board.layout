@@ -1,0 +1,5 @@
+# Two teams, eight players per side. Viewport on 640x480, blue and red RGBA.
+v1 board any 0 any tc 0 6 576 360 0000 0000
+0 0 0 0 0 7 0 8 21 server
+names.effects
+original 234f 511f

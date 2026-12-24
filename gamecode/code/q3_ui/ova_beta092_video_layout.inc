@@ -1,11 +1,11 @@
 /* One continuous list per real category, using the existing Apply transaction. */
 static menulist_s ovaRenderer,ovaPreset;
-static const char *ovaPresetNames[]={"Competitive","Balanced","Visibility","Normal","Cinema","Custom",NULL};
-static const int ovaPresetIds[]={1,5,4,3,2,0};
+static const char *ovaPresetNames[]={"Competitive","Visibility","Normal","Balanced","High","Cinema","Custom",NULL};
+static const int ovaPresetIds[]={1,4,3,5,6,2,0};
 static int OVA_PresetIndex(int id) {
     int row;
-    for(row=0;row<6;row++)if(ovaPresetIds[row]==id)return row;
-    return 5;
+    for(row=0;row<7;row++)if(ovaPresetIds[row]==id)return row;
+    return 6;
 }
 static int ovaInitialPreset;
 static int ovaInitialRenderer;

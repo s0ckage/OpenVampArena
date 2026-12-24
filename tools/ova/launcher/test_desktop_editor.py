@@ -8,6 +8,28 @@ from desktop_editor import Assets, Config, sources
 
 
 class DesktopProfileTests(unittest.TestCase):
+    def test_editor_preserves_bom_and_routes_grouped_edits(self):
+        from tempfile import TemporaryDirectory
+        from desktop_editor import Config
+        with TemporaryDirectory() as folder:
+            hardware,rep,imported=[Path(folder)/name for name in ('qzconfig.cfg','repconfig.cfg','oq-import.cfg')]
+            hardware.write_bytes(b'\xef\xbb\xbfseta cl_renderer "vulkan"\r\n// keep \xff\r\nseta sensitivity "3"\r\n')
+            imported.write_bytes(b'seta sensitivity "5"\n')
+            files=[hardware,rep,imported]
+            cfg=Config(files)
+            self.assertEqual(cfg.get("cl_renderer"),"vulkan")
+            self.assertEqual(cfg.get("sensitivity"),"5")
+            cfg.save({"cl_renderer":"opengl2","cg_drawGun":"2","sensitivity":"4"},refresh=True)
+            self.assertEqual(hardware.read_bytes(),b'\xef\xbb\xbfseta cl_renderer "opengl2"\r\n// keep \xff\r\nseta sensitivity "3"\r\n')
+            self.assertEqual(rep.read_bytes(),b'seta cg_drawGun "2"\n')
+            self.assertEqual(imported.read_bytes(),b'seta sensitivity "4"\n')
+            self.assertEqual(cfg.values,Config(files).values)
+            cfg.save({"cg_drawGun":"1"},refresh=True)
+            self.assertEqual(rep.read_bytes(),b'seta cg_drawGun "1"\n')
+            imported.write_bytes(b'// outside edit')
+            with self.assertRaises(ValueError):cfg.save({"cl_renderer":"vulkan"})
+            self.assertEqual(Config(files).get("cl_renderer"),"opengl2")
+
     def test_preserve_existing_settings_and_reject_stale_save(self):
         with tempfile.TemporaryDirectory() as name:
             path = Path(name) / 'ova-profile.cfg'

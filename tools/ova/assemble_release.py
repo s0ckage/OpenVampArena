@@ -294,6 +294,15 @@ def assemble(stage, manifest, output, excluded, *, stock_excluded=frozenset(), a
                 files[member] = dict(bytes=len(content), sha256=digest,
                                      provenance=provenance, executable=executable)
 
+            for module in ("server", "match", "stats", "balance", "ranking", "race",
+                           "presentation", "highlights", "votes", "admin", "persistence"):
+                template = f"server/modules/{module}.cfg"
+                add_file(f"openvamparena/modules/{module}.cfg", source_tool(template), f"{source}:tools/ova/{template}")
+            for view in ("round", "summary", "match", "rank", "board", "final", "accuracy",
+                         "race", "records", "balance", "message", "potm", "series", "arena", "live", "chat"):
+                template = f"server/layouts/{view}.layout"
+                add_file(f"openvamparena/layouts/{view}.layout", source_tool(template), f"{source}:tools/ova/{template}")
+            add_file("LAYOUTS.md", source_tool("server/LAYOUTS.md"), f"{source}:tools/ova/server/LAYOUTS.md")
             for category in ("race", "vamp-classic"):
                 template = f"server/{category}/votemaps.cfg"
                 add_file(f"openvamparena/{category}/votemaps.cfg", source_tool(template), f"{source}:tools/ova/{template}")

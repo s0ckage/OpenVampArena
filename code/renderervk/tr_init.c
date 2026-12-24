@@ -93,6 +93,7 @@ cvar_t *r_vkToneMap;
 cvar_t *r_normalMapping;
 cvar_t *r_deluxeMapping;
 cvar_t *r_specularMapping;
+cvar_t *r_legacyMaterials, *r_legacyParticles, *r_weaponEffects;
 cvar_t *r_pbr;
 cvar_t *r_materialAO;
 cvar_t *r_emissiveMapping;
@@ -1574,6 +1575,10 @@ static void R_Register( void )
 	cg_bloodMaterials = ri.Cvar_Get( "cg_bloodMaterials", "1", CVAR_ARCHIVE );
 	r_weaponEnhancement = ri.Cvar_Get( "r_weaponEnhancement", "1", CVAR_ARCHIVE | CVAR_LATCH );
 	ri.Cvar_SetDescription( r_weaponEnhancement, "Use enhanced local weapon meshes and supported materials at model detail -2 or -3. Independent of player HQ and texture sharpness." );
+	r_weaponEffects = ri.Cvar_Get("r_weaponEffects","0",CVAR_ARCHIVE);
+	ri.Cvar_CheckRange(r_weaponEffects,"0","1",CV_INTEGER);
+	r_legacyParticles = ri.Cvar_Get("r_legacyParticles","1",CVAR_ARCHIVE | CVAR_LATCH);
+    r_legacyMaterials = ri.Cvar_Get("r_legacyMaterials","1",CVAR_ARCHIVE | CVAR_LATCH);
 	r_neatWeapons = ri.Cvar_Get( "r_neatWeapons", "0", CVAR_ARCHIVE | CVAR_LATCH );
 	ri.Cvar_SetDescription( r_neatWeapons, "Keep weapon textures independent of world texture detail." );
 	ri.Cvar_CheckRange( r_picmip, "0", "16", CV_INTEGER );
@@ -2233,6 +2238,10 @@ Touch all images to make sure they are resident
 =============
 */
 static void RE_EndRegistration( void ) {
+    tr.legacyRegistration=qfalse;
+    if (tr.legacyCount && ri.Cvar_VariableIntegerValue("developer"))
+        ri.Printf(PRINT_ALL,"Legacy materials: %d world, %d weapon, %d skin, %d item, %d gib, %d cache hits\n",
+            tr.legacyGroups[0],tr.legacyGroups[1],tr.legacyGroups[2],tr.legacyGroups[3],tr.legacyGroups[4],tr.legacyHits);
 #ifdef USE_VULKAN
 	vk_wait_idle();
 	// command buffer is not in recording state at this stage

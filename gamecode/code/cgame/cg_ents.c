@@ -628,15 +628,25 @@ void CG_AddPlasmaBall(refEntity_t *entity) {
     trap_R_AddRefEntityToScene(&ball);
 }
 
-void CG_AddRocketFireball(const refEntity_t *rocket, qhandle_t shader, float scale) {
+void CG_AddRocketFireball(refEntity_t *rocket, qhandle_t shader, float scale) {
 	refEntity_t fireball;
+    float alpha=cg_effectOpacity[OVA_OPACITY_ROCKET_FLAME];
+    float nozzle=-5.0f;
+    if (cg_weapons[WP_ROCKET_LAUNCHER].nativeExhaust) {
+        // The predicted entity survives across frames, including style changes.
+        rocket->renderfx &= ~RF_OVA_SEPARATE_EXHAUST;
+        if (!cg_modernWeaponEffects.integer && alpha==.5f && cg_effectScale[OVA_OPACITY_ROCKET_FLAME]==1.f) return;
+        rocket->renderfx |= RF_OVA_SEPARATE_EXHAUST;
+        nozzle=-2.0f;
+    }
+    if (alpha<=0) return;
 
 	memset(&fireball, 0, sizeof(fireball));
-	/* The visible OA rocket hull ends just behind the model origin. */
-	VectorMA(rocket->origin, -5.0f * scale, rocket->axis[0], fireball.origin);
+	VectorMA(rocket->origin, nozzle * scale, rocket->axis[0], fireball.origin);
 	fireball.reType = RT_SPRITE;
-	fireball.radius = (7.6f + 0.6f * sin(cg.time * 0.063f)) * scale;
-	fireball.shaderRGBA[3] = 128;
+	fireball.radius = (7.6f + 0.6f * sin(cg.time * 0.063f)) * scale * cg_effectScale[OVA_OPACITY_ROCKET_FLAME];
+    VectorMA(fireball.origin, -fireball.radius, rocket->axis[0], fireball.oldorigin);
+    fireball.shaderRGBA[3] = (byte)(255*alpha+.5f);
 	fireball.customShader = shader;
 	trap_R_AddRefEntityToScene(&fireball);
 }

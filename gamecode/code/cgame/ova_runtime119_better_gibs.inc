@@ -168,5 +168,7 @@ void OVA_GibEvent(const entityState_t *es) {
     OVA_BurstPose(victim,es->apos.trBase[YAW]);
     ovaBetterSeed=(unsigned int)es->time*2654435761u+(unsigned int)victim*97u+(unsigned int)es->frame;
     if(OVA_GS(DEBUG))CG_Printf("OVA GORE EVENT victim=%i damage=%i impulse=%.2f pieces=%i radial=%i seed=%u\n",victim,es->frame,es->angles2[0],ovaBetter.pieces,ovaBetter.radial,ovaBetterSeed);
+    CG_StartGibPose(victim,origin);
     ovaBetterActive=qtrue;CG_GibPlayer(origin);ovaBetterActive=qfalse;
+    gibSource=NULL;
 }

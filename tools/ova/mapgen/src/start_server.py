@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from main import ROOT, find_compiler, sha
+from main import ROOT, CompilerUnavailable, find_compiler, sha
 from map_id import ID
 from server_worker import bootstrap, write_receipt
 
@@ -81,17 +81,24 @@ def main():
     worker = None
     server = None
     try:
-        compiler, _ = find_compiler(args.compiler, tools_dir=queue / "tools")
+        try:
+            compiler, _ = find_compiler(args.compiler, tools_dir=queue / "tools")
+        except CompilerUnavailable:
+            if not args.map or args.compiler is not None:
+                raise
+            compiler = None
+            print("No q3map2 installed. Only installed Race maps are available.", flush=True)
         for name in ("request","receipt","working","request.tmp"):
             (queue/name).unlink(missing_ok=True)
         start = args.map
         if start is None:
             start = bootstrap(game, compiler)
-        worker = subprocess.Popen([sys.executable, "-I", "-B", Path(__file__).with_name("server_worker.py"),
-                                   "--game",game,"--compiler",compiler,"--compiler-sha256",sha(compiler)])
+        if compiler is not None:
+            worker = subprocess.Popen([sys.executable, "-I", "-B", Path(__file__).with_name("server_worker.py"),
+                                       "--game",game,"--compiler",compiler,"--compiler-sha256",sha(compiler)])
         settings = dict(fs_basepath=engine_path(base),fs_homepath=engine_path(profile),sv_fps=100,fs_game="openvamparena",fs_basegame="baseoa",
                         net_ip="127.0.0.1",net_port=args.port,dedicated=1,sv_public=0,sv_pure=1,
-                        sv_allowDownload=1,sv_ovaMapGenerate=1,bot_enable=0,g_allowVote=1,
+                        sv_allowDownload=1,sv_ovaMapGenerate=int(compiler is not None),bot_enable=0,g_allowVote=1,
                         g_voteNames="*",g_gametype=2,g_gameplayProfile=rules)
         if args.dedicated:
             settings.pop("net_ip")
@@ -101,8 +108,9 @@ def main():
                 settings.update(sv_ovaAssetPolicy="ql",fs_ovaPrivateQLPath=engine_path(private))
         print(f"Race on port {args.port}. Starting {start}.",flush=True)
         server = subprocess.Popen([executable,*[item for k,v in settings.items() for item in ("+set",k,str(v))],
+                                   *(["+exec", "modules/server.cfg"] if args.dedicated else []),
                                    "+map",start],cwd=base)
-        return wait_for_server(server, worker, queue)
+        return wait_for_server(server, worker, queue) if worker is not None else server.wait()
     except KeyboardInterrupt:
         return 0
     finally:

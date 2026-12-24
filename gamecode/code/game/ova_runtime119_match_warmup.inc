@@ -79,7 +79,7 @@ qboolean CheckNextmapVote(void);
 qboolean OVA_FinalReviewPending(void) {
     return g_gametype.integer == GT_ELIMINATION &&
         (level.ovaFinalRound || level.intermissionQueued || level.intermissiontime) &&
-        (!level.intermissiontime || level.time - level.intermissiontime < OVA_MATCH_REVIEW_MS + level.ovaReplayReviewDelay);
+        (!level.intermissiontime || level.time - level.intermissiontime < OVA_REVIEW_HOLD_MS + level.ovaReplayReviewDelay);
 }
 static qboolean OVA_CheckMatchIntermission(void) {
     if (g_gametype.integer != GT_ELIMINATION || !level.intermissiontime) return qfalse;

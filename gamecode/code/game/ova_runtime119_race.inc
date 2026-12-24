@@ -33,6 +33,7 @@ static void OVA_RaceTopInvalidate(void);
 static const char *OVA_RaceTopKey(int);
 static void OVA_RaceTopRefresh(int);
 static void OVA_RaceGhostInvalidate(void);
+static void OVA_RaceGhostPreload(void);
 static void OVA_RaceGhostStop(int clientNum);
 static void OVA_RaceGhostFinish(gentity_t *ent, int route, int elapsed);
 #include "ova_runtime119_race_timers.inc"
@@ -50,7 +51,7 @@ void OVA_RaceInit(void) {
         G_Error("OVA Race: unsupported or cyclic start/checkpoint/finish paths (%i race_point entities)",ovaRacePointCount);
         return;
     }
-    OVA_RaceRecordInit();OVA_RacePersistInit();
+    OVA_RaceRecordInit();OVA_RacePersistInit();OVA_RaceGhostPreload();
     level.warmupTime=0;trap_SetConfigstring(CS_WARMUP,"0");
     if(!ovaRaceTimerMode)G_LogPrintf("OVA_RACE_COURSE: valid points=%i; point-trigger axes x2 from RX04; flags161.270x161.270x403.175 CP160x160x352; centers/markers unchanged; QL trigger parity unverified\n",ovaRaceCourse.count);
 }

@@ -340,3 +340,145 @@ archives before signing. Test Graphics Apply and Reset on Vulkan, GL2 and GL1
 with separate homes. Check the first restart after loading a map. Compare all
 five launcher columns with the native renderer tables and verify Pure joins
 with both providers after deploying the matched UI.
+
+## Vulkan sky regression checks
+
+Run tests/ova/test_sky_order.py with a C11 compiler and
+tests/ova/test_cinema.py. Rebuild the embedded scene vertex shader
+with the Vulkan shader toolchain. Verify the embedded bytes against the
+compiled module before building the renderer. Use isolated profiles to
+compare the same bridge view with and without MSAA, then exercise Cinema
+with an occluded sun. Verify actual backend, resolution, camera, depth
+format and effect values from the client logs. Count successful Vulkan
+presentations after warmup. Exclude input-only iterations, loads,
+screenshots and restarts. Keep local map packs and diagnostics out of all
+packages. Verify fog, portals and translucent materials before release.
+
+## Competitive client checks
+
+Run tests/ova/test_competitive_paths.py and the input timing checks with a C11 toolchain.
+Check ties and probe data across radix passes, a wrapped snapshot and
+a map restart. Use isolated profiles and compare successful presentations
+with identical focus, renderer, window, latency mode and cap. Inspect
+the present call separately from client work. Keep unsigned candidates
+outside the update channel. No dedicated package change is required.
+
+## Vulkan frame slot scheduling
+
+Run tests/ova/test_competitive_paths.py with a C11 compiler and
+the existing input tests. Compare visible Vulkan windows with matching
+focus, client extent, present mode, MSAA, cap and latency mode. Exclude
+hidden launcher previews. Record successful presentations and separate
+fence time before input from waits during drawing. Check capture, resize
+and a capped match. Never ship measurement layers or imported game data.
+
+## Frame deadline checks
+
+Run the competitive path tests and native input tests. Check the empty,
+pending and rate-limited fragment cases. Verify UDP reception at the
+deadline and after a network restart. Exercise 125, 250, 360 and 500 FPS
+in visible foreground windows with identical settings. Compare CPU time
+and P99 for successful presents separately from isolated timer checks.
+Keep external multiplayer sessions free of measurement layers. Exclude
+unfocused runs from performance results. No content or protocol change.
+
+## Local integration checks
+
+Run the console, launcher renderer, desktop editor, highlight publication,
+Vamp healing and map generator regression tests. With OVA_TEST_CLIENT set
+to a disposable unpacked Windows client, run tests/ova/test_menu_smoke.py
+and tests/ova/test_aliases.py. Exercise the client and the installed
+Dedicated together on loopback with pure checks enabled. Use
+tests/ova/test_practice.py for the Classic and Vamp multi-client scenarios.
+
+Rebuild vm/qagame.qvm in every ova11.pk3 after a change to Vamp healing.
+Compare all three VM hashes between paired packages and refresh build
+metadata and installation hashes. Keep local builds out of update feeds.
+A new gamecode package also requires a compatibility check against the
+previous pure server before rollout.
+
+Offline assembly names are local constants. The Dedicated installer
+reports build and file metadata under runtime. Run the release set,
+verification and standalone core tests. Shader text can be restored to
+the catalog line endings only when the resulting bytes match its SHA-256.
+Check the finished launcher weapon meshes separately from the generated
+bevel variants. Regression hashes never replace independent asset approval.
+
+Race release checks
+-------------------
+
+Run tests/ova/test_race_store.py with a C11 compiler and run the mapgen
+test_download_recovery.py suite. Rebuild the client, dedicated engine and
+GAME VM together. In isolated profiles, start a pure Race server directly
+on a three-gate course, finish and inspect the first record and ghost.
+Restart both processes with the same profiles and repeat with a slower
+run. The original personal best and ranking should remain. A devmap
+finish must leave the records untouched. Also test a previous engine
+without sv_ovaRaceGhostIO. Build a short and long course with a trusted
+local compiler and confirm the required checkpoint counts on the server.
+Keep the compiler, generated maps, logs and profiles out of packages.
+
+## Dedicated policy compatibility
+
+Assemble the eleven checked-in configuration files from tools/ova/server/modules with the matching installer. Run tests/ova/test_module_policy.py, test_ballots.py, test_race_store.py, test_release_assembly.py and permissions_balance.py before candidate staging. Check both run-server entry points and the Race worker with isolated instance profiles. The startup log must show modules/server.cfg and every child. A custom command invoking the executable directly needs +exec modules/server.cfg before +map.
+
+Keep the complete profile and any site-specific module overrides outside the version directory. Do not overwrite roles, historical records or replay data. Existing installations need no pool conversion for default rules. Reload the map after editing the new policy. Verify the same ova11.pk3 digest across roles and platforms. Different game VM packages require a matching Pure pair. Retain the original pair until a coordinated migration. Servers using custom presentation settings need a current replay reader. Standard recordings omit the optional policy field. A local-test marker or unsigned installation inventory cannot authorize an update.
+
+## OVA layout package checks
+
+Stage tools/ova/server/LAYOUTS.md and all 16 .layout files in each dedicated
+package alongside the module set. Include layouts in the installation digest
+inventory. Rebuild GAME, CGAME and UI together with the OVA engine and HUD
+shader. Keep matched ova11.pk3 on all platforms. Never include private profiles,
+imported assets, test maps, replay tickets or installer logs. Test with isolated
+profiles and disposable loopback services. Keep the replay transfer helper on
+the same configured port as the test service. Verify local replay installation
+and seek separately from the automatic download.
+
+Run tests/ova/test_layouts.py and test_hud_runtime.py with a C compiler.
+Check bad and oversized inputs, skipped events, defaults and local HUD edits.
+Inspect two-team and simultaneous board, accuracy and chat views during the
+round MVP. Capture at least one rendered frame before releasing held keys.
+Check descenders, wrapped messages, the teammate marker, rectangular bars
+and menu consistency at 4:3 and widescreen. Keep official signing separate.
+
+For Race, check the first score request after a recorded finish and again
+after a process restart with the same isolated record directory. The route,
+personal time and published Top 8 must agree. Run test_race_store.py for
+queued reads, backpressure, invalidation and duplicate notifications.
+
+## Vulkan roof and steel checks
+
+Run tests/ova/test_cinema.py and test_sky_order.py. Rebuild the vertex, scene fragment variants, bloom and entity material variants and both Vulkan modules. With an isolated Cinema profile sweep pitch slowly across a skylight. Compare a wall patch at a fixed offset below the moving edge. Check both directions, direct sun, thin beams, saturated strips and neutral walls. Compare local QL weapons 1 to 8 in light and shade, especially the rocket vents, steel blades, coatings and bright panels. Never package private caches or test captures.
+
+## Local profile and pose qualification
+
+Run tests/ova/test_legacy_surface.py with a C compiler on PATH, then the Cinema, relief, profile and launcher checks. Package the matching engine, Vulkan library, profile definition and launcher/editor. Rebuild UI and cgame QVMs, the offline startup UI and matching client and dedicated ova11 archives. Verify the game QVM is unchanged and refresh the build metadata and installation hashes.
+
+Compare six profiles on the same camera, then a second map in Cinema. Use isolated homes and a fresh local cache, repeat with a warmed cache and unprepared assets. Keep all generated weapon and material data outside packages. For a visual fallback set cg_gibTransition 0 before reloading the map. Check stationary and strafing subjects with distinct models, a spectator view, slow playback, teleport, first impact and map restart. Compare physical motion after 96 ms. Confirm that disabled effects do not force another pass. Recheck audio on a real device before release. The numeric stereo fixture does not assess acoustic localization.
+
+For material qualification include the local prepare_ql_weapon_materials.py tool, never its outputs. Rebuild the entity material variants from gen_frag.tmpl and both Vulkan platform libraries. Verify embedded SPIR-V, the local tool digest and the lm3 cache namespace. Run the synthetic paint, highlight, skin ramp, seam, tiled groove and class checks in test_legacy_surface.py and test_relief.py. Compare classic material switches, the previous generator and the candidate on the same map, camera, profile and model. Confirm weapon changes in the images with noclip off. Check chroma edges, high contrast strips, grazing highlights and unprepared maps. Keep private captures and caches out of distributions.
+
+### Vulkan edge qualification
+
+Run test_cinema.py for both depth conventions and mirrored, collapsed and minified UVs. Rebuild both scene stages and all entity material and world parallax variants. Check the embedded shader bytes in both platform modules. Compare an oblique roof opening, a sweep past the screen edge and a dark metal joint from fixed views. Keep clear-depth diagnostics and local gameplay captures outside packages. Use a short frame sample with the same limiter and distinguish capped timing from throughput. No cache migration or replacement game data is needed.
+
+For the aperture regression, run test_cinema.py and capture a fixed view with shafts on and off followed by a camera sweep. Check the penumbra, near silhouettes and flat walls at the early exit. Compare an unshadowed part and the adjacent baked shadow on the same conductor. Check that painted and nonmetallic controls retain their response. Use equal camera commands and verify the captured views before comparing timing or images. Keep test captures out of the client.
+
+### Cinema lighting regression
+
+Rebuild gamma, both scene stages and all entity and world material variants. Check the embedded SPIR-V in both target libraries. Run test_cinema.py, material, graphics and competitive path tests. In isolated profiles compare identical camera positions before and after the change. Include an oblique steel surface, saturated plasma, stone, a character and a sky opening. Inspect for false stripes, colour clipping and near-edge spill. Record short uncapped Vulkan GPU timestamp samples at the same resolution and view. Keep screenshots, cache files and local game data outside all deliverables. A Linux module load check alone cannot certify image quality.
+
+### Vulkan effect regression
+
+Run the Cinema, relief, sky-order and competitive path tests. Recompile the embedded Vulkan shaders and verify the Windows and Linux modules against their SPIR-V. In isolated profiles, capture a grating, a receding floor and a wall at grazing incidence with unchanged optics and maximum shaft, reflection, focus and occlusion strengths. Compare identical views and short GPU timestamps. Check the stationary image for patterns and the near silhouette for light leaks. Keep captures and local material caches outside the packages.
+
+## Effects and desktop acceptance
+
+Run the weapon_effects, cinema, desktop_text, launcher_profile, launcher_renderer and desktop_editor tests. Inspect the five translations and exercise an existing Custom slot, Cinema, Competitive, a manual override and both zero sliders. Capture the same rocket, grenade and Lightning Gun views on Vulkan and verify OpenGL fallback, demo replay and silent video export. Check generated SPIR-V inclusion on both systems. Stage matching UI and cgame VMs, startup VM and package manifests. Compare the game VM hash with the previous build. Never include imported meshes, local preparations or comparison videos in the package.
+
+Exercise simultaneous update and asset work, portable import, server discovery, editor start and failure with test jobs. Verify that input during the lock and on the completion frame has no effect. Confirm the following click works and the installer can complete its normal exit handshake.
+
+## 1.0.4 release scope
+
+Compare the startup UI with vm/ui.qvm in all four installations, including Dedicated. Verify the eleven module files, sixteen layouts and install manifests. Exercise Pure at 100 Hz, a completed match, replay transfer and Race persistence using isolated profiles. Check the Cinema focus distance of 780 and both rocket flame controls.

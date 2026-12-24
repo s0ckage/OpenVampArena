@@ -23,7 +23,7 @@ import urllib.request
 import zipfile
 
 PROJECT = "OpenVampArena"
-VERSION = (1, 0, 3)
+VERSION = (1, 0, 4)
 OVA = PROJECT == "OpenVampArena"
 WINDOWS = os.name == "nt"
 ROOT = Path(__file__).resolve().parents[1]

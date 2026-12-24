@@ -264,7 +264,7 @@ The desktop preview uses an isolated SDL context and a GLSL 1.20 lighting pass w
 
 ## Cinema and material controls
 
-Keep the positional Custom slots stable. The empty map greyscale entry reserves its old index. Named profiles leave manual greyscale unchanged. Cinema uses a 704 unit focus distance, a 960 unit transition and strength 32. Its screen reflection strength is 76. Normal keeps the scene in focus. Screen reflections depend on visible ray hits. Material response and weapon highlights can remain visible even when no reflected object is on screen.
+Keep the positional Custom slots stable. The empty map greyscale entry reserves its old index. Named profiles leave manual greyscale unchanged. Cinema uses a 780 unit focus distance, a 1280 unit transition and strength 26. Its screen reflection strength is 56. Normal keeps the scene in focus. Screen reflections depend on visible ray hits. Material response and weapon highlights can remain visible even when no reflected object is on screen.
 
 The Vulkan HUD must resolve a fresh texture binding when switching from the scene to a solid drawing primitive. First person model parts share a camera light sample. Keep the analytic shoulder normals continuous across the barrel seam when regenerating local weapon caches. Gameplay and view offsets remain independent.
 
@@ -320,7 +320,7 @@ cover. The gauntlet uses a camera-space grip correction of (6, 2, -5.25)
 before applying user offsets, only for its own first-person model. The QL
 variant uses (3.5, 0, 0.5) in this client. Both leave contact traces alone.
 
-Cinema uses a 704 unit focus distance. The Vulkan scene pass projects up to 28
+Cinema uses a 780 unit focus distance. The Vulkan scene pass projects up to 28
 lamp candidates and allocates up to 14 visible lights after the visibility test.
 Depth and edge coverage soften the glow. This is a bounded approximation.
 The cg_weaponLight control scales projectile and muzzle illumination from 0 to
@@ -446,3 +446,194 @@ Apply requests a full restart even immediately after cgame initialization.
 The vote menu loads one visible card per frame before adjacent cards. Renderer
 handles live in the UI VM. A connection transition retries missing thumbnails.
 The intro initializes interpolation from the run and standing poses.
+
+## Vulkan sky rendering
+
+The draw list can defer a leading group of up to 64 sky surfaces until
+immediately after the adjacent single-pass, depth-writing opaque world
+surfaces. This allows early depth rejection behind walls and beams. The
+rotation preserves order within both groups and stops at fog, remaps,
+entities or incompatible materials. Portal views, debug drawing and
+disabled sky rendering retain the previous order.
+
+The scene vertex shader groups independent sky depth reads in batches of
+eight. The solar aperture, flare and upper sky retain 384, 96 and 1152
+samples respectively, in their original spiral order. Offscreen taps
+contribute zero to both sums. No profile or network setting changes.
+
+## Competitive client hot paths
+
+The Vulkan front end keeps draw order stable for equal keys. It returns on
+ordered lists, uses insertion sort through 16 items and counts all radix
+digits in one pass for larger lists. Uniform digits require no scatter.
+Scratch storage belongs to the same single front end as the draw list.
+Snapshot export copies the validated ring in at most two spans after the
+existing entity limit. No wire layout, interpolation or tick rate changes.
+
+After a driver wait of at least 250 microseconds, focused remote play
+performs a nonblocking network drain before sampling input. Early input
+service wakes, local games, demos and capture bypass this extra poll.
+
+## Vulkan frame slot scheduling
+
+Interactive frames query the current slot without blocking in the backend.
+Only after a rejected draw can the next uncapped input pass request a
+150 microsecond fence wait for this same slot. It is a driver timeout,
+not a wall clock guarantee. Capped, VSync, synchronous and captured draws
+bypass the retry. Only a successful backend fence check permits retirement
+and reset. The last remote service poll now falls on the deadline, including
+when a Windows message arrives at that boundary. Earlier input wakes
+retain their existing clock and do not incur the final poll.
+
+## Frame deadlines and queue servicing
+
+The Windows clock uses an exact divide by ten for a 10 MHz counter.
+Other frequencies retain the split integer conversion. The focused hybrid
+limiter leaves the final sub-100 microsecond remainder above its guard
+to the existing polling loop. This avoids a second timer when the adaptive
+margin contracts. Regular capped frames now drain UDP on the deadline
+as input service frames do. Input wakes still return early. A packet that
+arrives before the deadline invalidates the local server's idle estimate.
+
+The server send queue computes a rate delay only for clients with unsent
+fragments or queued messages. Ordinary clients cannot schedule an empty
+fragment wake. The download scheduler remains independent.
+
+## Console, profiles and match tools
+
+Console reflow storage is allocated only when the column count changes.
+A failed allocation preserves the old ring. Height changes update paging.
+The notification pass computes glyph advances once per visible row and
+leaves the renderer untouched for an empty history. The input field
+reserves space for the default center status HUD. Its character count
+adapts to resolution and text size without changing saved settings.
+
+The launcher reads back the active renderer. An explicit launcher choice
+remains pending until a successful start. The editor indexes configuration
+keys per file, preserves the UTF-8 signature and batches new assignments.
+Highlight export uses a unique temporary file beside the chosen destination.
+An existing movie wins a filename collision, including concurrent completion.
+
+Vamp healing caps the positive gain. A hit preserves excess health that the
+attacker already had. A Race server with an installed course can start
+without a compiler. Only a missing compiler disables generation. An invalid
+explicit compiler or a damaged archive still fails validation.
+
+Race records and ghosts
+-----------------------
+
+The engine sets the validated map's cheat policy after the previous game
+shuts down and before GAME captures the record rules. Normal and generated
+maps start with cheats off. A full restart preserves the active policy.
+Race loads the two existing ghost banks per route at map initialization
+and on movement rule changes. A supported engine exposes the optional
+sv_ovaRaceGhostIO capability. GAME reads pending banks across map changes
+and submits complete poses to eight bounded slots on the archive worker.
+The worker publishes each bank atomically and retries storage failures.
+A full queue retains the new ghost in the session and logs the missed
+submission. Personal records and rankings use their own journal. Older
+engines retain the original synchronous ghost writer.
+
+The generator and recovery tool share compiler arguments. Pinned builds
+retain the explicit base game parameter. Other local compilers use the
+Quake III game definition's baseq3 path, including older NetRadiant builds
+that misinterpret an unsupported base game parameter during VIS.
+
+## Map-scoped server policy and ordered events
+
+The dedicated launchers load modules/server.cfg explicitly before map startup. The core PK3 also contains a default.cfg and can shadow a loose default file. Each of the ten module files documents the registered defaults. Operators uncomment only overrides in their writable instance profiles. Existing cvars, command-line options and the private data directory remain authoritative.
+
+GAME snapshots the new options once at map initialization. The synchronous dispatcher in ova_module_events.inc connects existing match, stats, skill, team, replay, voting, administration and persistence routines at defined boundaries. It opens the ruleset before the round and freezes score before rank updates and balance reservation. Identity checks still run at the moment a move is applied. Race board publication no longer depends on replay recording. Damage, movement, prediction and the hit path remain direct. Existing archive workers report completion on the simulation thread. The event dispatcher itself does no file I/O.
+
+CS_OVA_MODULES immediately follows the private replay range. Version 1 carries the active feature bits, five bounded display durations and two visibility masks. The client decodes complete records on initial state, change and replay resynchronization. Legacy live records with no valid policy select presentation defaults. Server replay keyframes record a non-default policy in a separate validated slot. Delta frames inherit it. The player and inspector reject malformed replay records or an attempt to change policy between keyframes. Standard recordings omit the extension. Presentation switches never change stored match counters. Suppressing ranking prevents rated persistence while preserving session skill when balancing is enabled. Stock pool identities and data formats are retained. Nonstandard swap thresholds keep their own unranked rule identity.
+
+Scoreboard and accuracy data are filtered at the server and rendered using the same column masks. These are presentation controls, not access controls on engine-level public playerstate. The state check still runs every 250 ms. A stable state refreshes every 750 ms, inside the two-second display timeout. The live clock uses the original deadline. Accuracy subscribers retain their separate update path. The rendering, input, local audio and HUD settings never come from this wire record.
+
+## OVA map layouts and local HUD ownership
+
+GAME loads fixed files under layouts at map initialization. Both VMs use
+qcommon/ova_layout.h. The 16 configstrings following CS_OVA_MODULES hold
+public, mode-filtered definitions. The normalized total including terminators
+is bounded to 4096 bytes with a separate gamestate reserve. V1 uses typed
+fields per event and restricted colours, resources, coordinates and times.
+Live1, chat1 and arena1 carry bounded defaults in dedicated slots. Invalid
+input selects local defaults. Slot changes invalidate cached data. The server
+publishes match and round deadlines. The client renders a subinterval and
+never prolongs the match. Native award cards and two-team boards remain
+available via original. Local board, history and accuracy commands coexist.
+The summary collapses unused rows and supports a full 8v8 roster.
+
+The HUD editor owns personal layout values. Chat uses OVA Sans advances,
+cached hanging indents and leading rounded to physical pixels. Board and
+final use prepared name effects by default. Other v1 views opt in explicitly.
+Unidentified archive records, chat and arena surfaces remain plain. Award
+bars are rectangular. The teammate V uses mip filtering and the existing
+marker-size cvar. The preferences menu exposes five steps without rewriting
+existing profiles on load. The live replay bridge exposes clip type, epoch
+and public display name to CGAME. The OVA replay file omits map layouts.
+Neither the OQ wire protocol nor QL HUD handling depends on these slots.
+
+The Race Top 8 cache primes route zero on activation and invalidates each
+finished route after the archive accepts its update. A bounded queue merges
+duplicate route requests and polls the existing asynchronous read interface
+at most once per 50 ms. It retires each route on completion or after 40
+pending polls. Later scoreboard requests can still retry. Map and ruleset
+resets clear both rows and pending work. Only decoded records are displayed.
+
+## Vulkan skylight continuity and first-person steel
+
+The fullscreen vertex shader fades both solar apertures before the view cutoffs. The fragment stage uses the same ray aperture to share energy between direct sunlight and skylight. For indirect shafts each stratum samples a finite aperture, including openings inside a grating. Sub-white peak bloom responds more strongly to saturated emitters with no extra texture fetch.
+
+The local weapon fallback derives brushed steel from existing albedo, metal and smoothness. A wide indirect reflection follows the dominant light, respects contact shadows and keeps dark machined returns reflective. The view-weapon flag still excludes active probes. No texture, mesh, profile, content cache or interface changes are needed.
+
+## Registration, profile selection and fragment continuity
+
+Keep graphics_profiles.def authoritative for the six presets. High uses ID 6, leaving Custom and existing slots in place. Balanced, High and Cinema enable r_legacyMaterials and r_legacyParticles in Vulkan. Both can be turned off in Custom. For opaque map colour with high picmip, reduce in linear light. Keep the atlas and lightmap path independent. Competitive and Visibility request picmip 5 and 3. OpenArena data works independently of any optional local import.
+
+During registration legacy_surface.inc filters by shader, image path, opacity and image statistics. The existing relief bake supplies surface detail from bilateral depressions supported at two scales. Lighting ramps, chroma boundaries, isolated highlights and UV padding are unreliable height cues. Unknown surfaces use a rough dielectric response. Exposed metal requires a material hint and local confirmation. Model colours stay unchanged in the generated albedo. A high pigment contrast, transparency or an emission stage suppresses reconstruction. Eligible 16 to 1024 pixel inputs share a budget of 384 images and 40 MiB, with a 32 MiB world threshold and a separate combined relief cap. The private lm3 cache binds content, dimensions and material group to the algorithm version. Rebuild an invalid entry from authorized input. Fall back to ordinary rendering if the input or budget is unsuitable. The weapon-rims-v11 key scopes the local rocket vent UV correction. No original storage is modified.
+
+OVA packs smoothness, metal fraction and occlusion. The fallback relief cache uses v6. Generated displacement requires tiled stone or concrete and a bounded fraction of supported valleys. An alpha value of 255 means no offset. Entity surfaces use normals without generated parallax. The weapon shader blends the ambient and brushed lobe according to exposed steel and suppresses the paint lobe there.
+
+The local weapon preparation job uses mesh roles and a diffuse-derived coverage mask. Dark padding, strong pigments and bright uncorroborated lines cannot promote material to metal. The tool digest invalidates earlier bakes, including the former non-rocket reuse shortcut. Weapon jobs run in the existing process pool. Vulkan map registration still builds missing surface maps synchronously during loading. No file processing is added to drawing. Keep authored maps and the original image fallback.
+
+The renderer uses the existing particle submission and depth test for near droplet meshes and layered mist, with a 128-detail budget per frame and a distance fallback. No second simulation or depth readback. gamecode/code/cgame/gib_pose.inc snapshots the interpolated legs, torso, head and velocity of living players. cg_gibTransition is sampled at local entity initialization. An eligible event consumes one pose, at most 150 ms old and 48 units away, on the same side of a teleport. Model bounds, axes and tag_weapon approximate the body regions. The displacement follows the side of the physical launch point projected onto the animated lateral axis. A short solid trace limits the visual displacement. Generation-checked slots hold at most 256 bindings. A smooth 96 ms envelope blends offset, relative drift, scale and a small vertex tint into the simulated transform. Collision ends the fragment adjustment. Invalidation, time reversal and slot reuse fall back to ordinary drawing. The render copy never updates physical trajectories, rotation, hit detection, event payloads or the death camera.
+
+The software Doppler mixer advances aligned stereo frames. Leave the existing volume and output timing path intact.
+
+### Vulkan visibility and surface continuity
+
+The sky mask compares each depth sample to the clear value before filtering. The direct path uses fractional texel coverage. The skylight path integrates 24 staggered depth gathers over a triangular aperture. Adjacent fragments exchange only the scalar scattering estimate with a depth-dependent weight. The phase remains fixed across frames. The angular footprint grows with path length and receiver distance. The direct aperture and its complement share one off-screen fade. Only the scattering estimate changes. No temporal history, colour blur or additional pass is required.
+
+The material path checks UV area relative to the squared footprint. Mirroring preserves the quality test. A collapsed chart cannot define tangent relief. The existing first-person metal lobe retains a bounded, skin-coloured ambient return on dark conductors with weak directional reflection. It uses the existing occlusion and material channels. No new texture, asset conversion, profile setting or network state is involved.
+
+The shaft integrator smooths its residual transmission to zero at the same optical depth that stops the row loop. This avoids a contour whenever one more row would otherwise be evaluated. The rim uses four contiguous 2x2 depth footprints. The 32 direct samples span the projected aperture in a stationary order. They converge at the receiving pixel. No frame history is needed.
+
+On prepared first-person materials a resolved metallic channel reduces the dependence of the finish classification on baked brightness. The chroma, smoothness and black rejection gates remain active. Both world lighting paths and the entity path scale relief with UV conditioning. Height offsets fade with the same factor as the normal perturbation before a chart collapses.
+
+### Cinema lighting and display transfer
+
+The Cinema transfer folds post-gamma overbright into exposure before applying the peak shoulder and gamma once. Scalar lightmaps guide an in-plane relief response bounded to 0.83 through 1.17 on eligible surfaces. Prepared weapon materials retain local grid light in the indirect lobe.
+
+The existing material shader centres the broad first-person highlight on the dominant light. A bounded mip comparison only adjusts moderate dark dips on recognised steel. Colour discontinuities, deep cuts and black texels suppress the return. The reference supplies a scalar gain only. The cache format and imported files stay unchanged.
+
+The scene shader reuses the four neighbouring depths for contact normals and interleaves two sets of four contact samples across each quad. The bilateral filter shares the linear sum before the occlusion cap. It runs in uniform control flow and drops neighbour contributions at depth discontinuities. The independent solar visibility estimate is unchanged. Haze extinction still applies when the far focus makes the additional colour filter redundant. These changes add no pass or new texture binding.
+
+### Vulkan focus and receiver filtering
+
+The far-focus gather grows a single disk continuously with the circle of confusion. The fractional outer sample enters with its own area weight. Existing near-field rejection, lens controls and the 32-sample limit stay in place. Unclassified reflection receivers use a rough dielectric fallback with a view-dependent lobe and a wider depth-tested footprint. Explicit material channels still take precedence.
+
+Scalar lightmaps can consume a prepared surface normal using the existing world material pipeline. A zero displacement preserves the original UV. The parallax specialization bit is separate from the presence of the normal. Reflectance uses the lightmap gradient, smoothness and metal fraction. Missing directions reserve no descriptor. A lightmap-only debug draw bypasses the response.
+
+## Projectile visuals and launcher input ownership
+
+The effects panel, launcher and console share cg_rocketFlameSize and cg_rocketFlameOpacity (0–100, default 50). Either zero suppresses the plume before submission. Both prediction and snapshot rendering attach it to the interpolated missile axis. Classic default settings retain the native local exhaust where present. RF_OVA_SEPARATE_EXHAUST suppresses just the two duplicate exhaust surfaces when the client supplies its own. Neither motion nor impact logic uses this flag.
+
+r_weaponEffects is the final Vulkan profile field. Competitive, Visibility and Normal select 0. Balanced, High and Cinema select 1. The previous 81-option prefix remains readable. Changing only a slider never changes the chosen profile. Explicit style overrides use the existing Custom slot. OpenGL, picmip and views without the required depth composite use the original path.
+
+The Vulkan renderer queues up to 32 effects per eligible main view. The existing composite reads scene colour and depth. The instanced shader draws eight plume particles, twenty blast instances or 51 bolt segments and contact instances per submission. Time is derived from the replay clock. The auxiliary views and overflow retain ordinary draws. The scene depth comparison estimates contact lighting and never participates in hit detection.
+
+SDL shows a blocking progress card while the updater, preparation, copy, import, directory or editor owns the launcher. The final event batch is discarded before controls become active. Window and installer lifecycle events still run. Hover queries are background work.
+
+## 1.0.4 release scope
+
+The existing renderer, material preparation, fragment simulation and sound mixer remain in place. A new material pipeline, GPU particle simulation and spatial audio redesign are deferred. A general layout language and independent server modules are also deferred. Map policies are read on full map load. Preserve ranking, archive and replay data across upgrades.

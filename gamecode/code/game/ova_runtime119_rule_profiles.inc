@@ -115,6 +115,14 @@ static qboolean OVA_RefreshRuleHash(qboolean capture) {
             OVA_ShaWord(&sha,0);OVA_ShaString(&sha,value);official=qfalse;
         }
     }
+    /* Keep old pool keys for stock balance. Nonstandard map-scoped
+     * decisions never inherit or write the competitive pool. */
+    if (ovaSwapCooldown!=2 || ovaSwapDelta!=50 || (int)(ovaSwapImprovement*100+.5)!=10) {
+        official=qfalse;
+        OVA_ShaString(&sha,"balance-v1");
+        OVA_ShaWord(&sha,ovaSwapCooldown); OVA_ShaWord(&sha,ovaSwapDelta);
+        OVA_ShaWord(&sha,(int)(ovaSwapImprovement*100+.5));
+    }
     OVA_ShaFinish(&sha,level.ovaRuleHash);
     Q_strncpyz(level.ovaRuleProfile,official?(classic?"CLASSIC":"OVA_COMPETITIVE"):"CUSTOM",
         sizeof(level.ovaRuleProfile));
@@ -187,7 +195,7 @@ void OVA_StartRuleMatch(void) {
     if(level.ovaRulesMatchStarted || g_gametype.integer!=GT_ELIMINATION)return;
     official=OVA_RefreshRuleHash(qtrue);
     level.ovaRulesMatchStarted=qtrue;
-    level.ovaRulesRankEligible=official && g_ranked.integer==1 && g_dedicated.integer && OVA_RecordPolicyValid();
+    level.ovaRulesRankEligible=official && OVA_ENABLED(OVA_MOD_RANKING) && g_ranked.integer==1 && g_dedicated.integer && OVA_RecordPolicyValid();
     for(i=0;i<level.maxclients;i++)if(level.clients[i].pers.connected!=CON_DISCONNECTED &&
         (g_entities[i].r.svFlags&SVF_BOT))level.ovaRulesRankEligible=qfalse;
     level.ovaRulesLocked=level.ovaRulesRankEligible;

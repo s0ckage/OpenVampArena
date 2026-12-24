@@ -363,7 +363,7 @@ void SV_GetUserinfo( int index, char *buffer, int bufferSize );
 
 qboolean SV_AssetPolicyAllowsMap( const char *mapname );
 void SV_ApplyStockMapProvider( const char *mapname );
-qboolean SV_SpawnServer( const char *mapname, qboolean killBots, qboolean keepNextmap, qboolean verifiedArenaSpawns );
+qboolean SV_SpawnServer( const char *mapname, qboolean killBots, qboolean keepNextmap, qboolean verifiedArenaSpawns, qboolean cheats );
 void SV_PollGeneratedMap( void );
 void SV_ClearMapGenerationNoticeOnEntry( client_t *client );
 #ifndef DEDICATED
@@ -378,6 +378,7 @@ void SV_MatchArchivePoll( void );
 int SV_RaceFinishSubmit( const char *dir, const char *key, const char *board, const char *player,
 	const char *name, int route, int elapsed );
 int SV_RaceRecordRead( const char *path, void *data, int capacity );
+int SV_RaceGhostIO( const char *key, int bank, void *header, void *poses, int bytes, qboolean pending );
 typedef enum {
 	RACE_RANK1_UNAVAILABLE,
 	RACE_RANK1_MISMATCH,

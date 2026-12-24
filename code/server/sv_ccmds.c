@@ -249,17 +249,7 @@ static void SV_Map_f( void ) {
 	Q_strncpyz(mapname, map, sizeof(mapname));
 
 	// start up the map
-	SV_SpawnServer( mapname, killBots, qfalse, qfalse );
-
-	// set the cheat value
-	// if the level was started with "map <levelname>", then
-	// cheats will not be allowed.  If started with "devmap <levelname>"
-	// then cheats will be allowed
-	if ( cheat ) {
-		Cvar_Set( "sv_cheats", "1" );
-	} else {
-		Cvar_Set( "sv_cheats", "0" );
-	}
+	SV_SpawnServer( mapname, killBots, qfalse, qfalse, cheat );
 }
 
 
@@ -317,7 +307,7 @@ static void SV_MapRestart_f( void ) {
 		// restart the map the slow way
 		Q_strncpyz( mapname, Cvar_VariableString( "mapname" ), sizeof( mapname ) );
 
-		SV_SpawnServer( mapname, qfalse, qtrue, qfalse );
+		SV_SpawnServer( mapname, qfalse, qtrue, qfalse, Cvar_VariableIntegerValue( "sv_cheats" ) != 0 );
 		return;
 	}
 

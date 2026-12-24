@@ -18,6 +18,7 @@ static void OVA_PlayFight(int end,int stamp) {
        (end==ovaRoundCueDeadline && (ovaRoundCueMask&1)))return;
     ovaLastFightStamp=stamp;ovaRoundCueDeadline=end;ovaRoundCueMask|=1;
     cgs.ovaRoundCountdownEnd=0;cgs.ovaRoundFightEnd=cg.time+1000;
+    if (!OVA_ENABLED(OVA_MOD_CUES)) return;
     ovaRoundSpeechUntil=cg.time+OVA_FIGHT_CLIP_MS+OVA_ROUND_CUE_GAP_MS;
     cg.soundTime=MAX(cg.soundTime,ovaRoundSpeechUntil);
     cg.rewardSoundTime=MAX(cg.rewardSoundTime,cg.soundTime);
@@ -37,6 +38,7 @@ void OVA_PlayMatchEndSound(int stamp) {
     if (ovaMatchEndStamp || stamp <= 0 || stamp > cg.time + 200) return;
     ovaMatchEndStamp = stamp;
     OVA_CancelRoundCues();
+    if (!OVA_ENABLED(OVA_MOD_CUES)) return;
     /* Keep the announcer queue clear while the buzzer plays. */
     ovaRoundSpeechUntil = cg.time + 1250 + OVA_ROUND_CUE_GAP_MS;
     cg.soundTime = MAX(cg.soundTime, ovaRoundSpeechUntil);
@@ -104,13 +106,14 @@ static void OVA_RoundCueCommand(void) {
         CG_CenterPrint("LAST STANDING",160,BIGCHAR_WIDTH);
         /* Low-priority existing preloaded Treb last-man asset and shared
          * award queue/ducking; important spree/match/countdown cues win. */
-        if(cg_fragAnnouncer.integer && !cg.warmup && cgs.ovaMvpEnd<=cg.time) {
+        if(OVA_ENABLED(OVA_MOD_CUES) && cg_fragAnnouncer.integer && !cg.warmup && cgs.ovaMvpEnd<=cg.time) {
             cg.lastStandingSoundTime=cg.time;
             CG_AddBufferedSound(cgs.media.ovaLastManSound);
         }
         return;
     }
     case 6:
+        if (!OVA_ENABLED(OVA_MOD_CUES)) return;
         if(cg.time<ovaRoundSpeechUntil){CG_AddBufferedSound(cgs.media.perfectSound);return;}
         sound=cgs.media.perfectSound;break;
     case 7:
@@ -123,6 +126,7 @@ static void OVA_RoundCueCommand(void) {
         cgs.ovaRoundFightEnd = cgs.ovaRoundNumberCue = 0;
         ovaRoundCueDeadline = end;
         ovaRoundCueMask = 0;
+        if (!OVA_ENABLED(OVA_MOD_CUES)) return;
         /* Silence buffered awards during preparation, including on rejoin. */
         cg.soundTime = MAX(cg.soundTime, end);
         cg.rewardSoundTime = MAX(cg.rewardSoundTime, end);
@@ -143,7 +147,7 @@ static void OVA_RoundCueCommand(void) {
     case 8:
         if(trap_Argc()!=4)return;
         team=atoi(CG_Argv(2));end=atoi(CG_Argv(3));
-        if(team<=cgs.ovaRoundDrawRound || end<=cg.time || end-cg.time>10000)return;
+        if(team<=cgs.ovaRoundDrawRound || end<=cg.time || end-cg.time>12000)return;
         cgs.ovaRoundDrawRound=team;cgs.ovaRoundDrawEnd=end;
         sound=cgs.media.teamsTiedSound;break;
     case 9:
@@ -155,7 +159,7 @@ static void OVA_RoundCueCommand(void) {
         sound=cgs.media.ovaThirtySecondSound;break;
     default:return;
     }
-    if(sound) {
+    if(sound && OVA_ENABLED(OVA_MOD_CUES)) {
         if ((cue >= 0 && cue <= 3) || cue == 10) {
             int length = cue == 10 ? OVA_PREPARE_CLIP_MS : clipMillis[cue];
             ovaRoundSpeechUntil = cg.time + length + OVA_ROUND_CUE_GAP_MS;

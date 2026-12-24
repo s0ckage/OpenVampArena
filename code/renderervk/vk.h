@@ -353,6 +353,8 @@ void vk_draw_dot( uint32_t storage_offset );
 void vk_read_pixels( byte* buffer, uint32_t width, uint32_t height ); // screenshots
 qboolean vk_bloom( void );
 void vk_scene_effects( const void *drawCommand );
+void vk_begin_weapon_effects( void );
+qboolean vk_queue_weapon_effect( int kind );
 void VK_DrawPlayerVelocity( const vkUniform_t *uniform );
 
 qboolean vk_alloc_vbo( const byte *vbo_data, int vbo_size );
@@ -507,6 +509,8 @@ typedef struct {
 		VkPipelineLayout halfDofLayout;
 		VkPipeline halfDofGatherPipeline, halfDofCompositePipeline;
 		VkShaderModule halfDofGatherShader, halfDofCompositeShader;
+		VkPipeline weaponPipeline;
+		VkShaderModule weaponVS, weaponFS;
 	} sceneEffects;
 
     struct {

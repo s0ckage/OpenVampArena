@@ -1,4 +1,4 @@
-# OpenVampArena 1.0.3
+# OpenVampArena 1.0.4
 
 Standalone multiplayer FPS for Windows and Linux. Play Vamp Arena, Classic Arena or Race.
 
@@ -14,7 +14,7 @@ Optional Steam Workshop items for Quake Live include [Weapons](https://steamcomm
 2. On Windows run `OpenVampArena.exe`. On Linux install SDL2, OpenAL, libcurl and Python 3.11 or later, then run `./play.sh`. Use a Vulkan or OpenGL driver. For the Linux desktop editors also install Tk and Pillow with ImageTk support.
 3. Select **OpenArena** for the included assets and click **Play**. Join a server or select **Create Game** for local play.
 
-For a new installation, choose the Windows or Linux client. The 1.0.3 download still has **-Update** in its filename for compatibility with older launchers. For later releases, close the game and choose **Update** in the launcher. It downloads and verifies the matching package, preserves personal data and restarts the launcher. The download is a full package. The same archive supports automatic migration from the previous launcher. Do not unpack it over an existing installation. Private drafts are excluded from automatic updates.
+For a new installation, choose the Windows or Linux client. The 1.0.4 download still has **-Update** in its filename for compatibility with older launchers. For later releases, close the game and choose **Update** in the launcher. It downloads and verifies the matching package, preserves personal data and restarts the launcher. The download is a full package. The same archive supports automatic migration from the previous launcher. Do not unpack it over an existing installation. Private drafts are excluded from automatic updates.
 
 ## Crosshair
 

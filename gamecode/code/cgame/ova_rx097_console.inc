@@ -13,10 +13,9 @@ static char *OVA_WriteRGB(char *p,unsigned int rgb) {
 static char *OVA097_ConsoleCommit(console_t *console,char *p) {
     *p=0;
     CG_InvalidateConsoleRow(console, console->insertIdx%CONSOLE_MAXHEIGHT);
-    CG_InvalidateConsoleRow(console, (console->insertIdx+1)%CONSOLE_MAXHEIGHT);
     console->msgTimes[console->insertIdx%CONSOLE_MAXHEIGHT]=cg.time;
     console->insertIdx++;
-    p=console->msgs[console->insertIdx%CONSOLE_MAXHEIGHT];*p=0;
+    p=console->msgs[console->insertIdx%CONSOLE_MAXHEIGHT];
     return p;
 }
 static char *OVA_ContinueInk(char *p,const ovaNameInk_t *ink) {
@@ -29,7 +28,7 @@ static char *OVA_ContinueInk(char *p,const ovaNameInk_t *ink) {
     if(ink->flash){*p++='^';*p++=ink->flash;}
     *p=0;return p;
 }
-static void CG_AddConsoleRows(const char *str,console_t *console,qboolean wrap) {
+static void CG_AddConsoleRows(const char *str,console_t *console) {
     char *line,*p;int len=0,bytes,capacity,token;
     unsigned int rgb;
     ovaNameInk_t ink;
@@ -44,12 +43,6 @@ static void CG_AddConsoleRows(const char *str,console_t *console,qboolean wrap) 
         rgb=0;token=OVA_NameToken(str,&rgb);
         bytes=token?token:OVA097_ConsoleScalarBytes(str);
         if((!token && len>=CONSOLE_WIDTH) || p-line+bytes>capacity) {
-            if (!wrap) {
-                /* Keep explicit line breaks from multi-line system messages. */
-                str = strchr(str,'\n');
-                if (!str) break;
-                continue;
-            }
             line=OVA097_ConsoleCommit(console,p);p=OVA_ContinueInk(line,&ink);len=0;
         }
         if (*str == OVA_NAME_BOUNDARY)
@@ -65,10 +58,23 @@ static void CG_AddConsoleRows(const char *str,console_t *console,qboolean wrap) 
 
 void CG_AddToGenericConsole(const char *str,console_t *console) {
     qboolean chat = console == &cgs.chat || console == &cgs.teamChat;
-    if (chat) CG_AddConsoleRows(str,&cgs.ovaChatHistory,qfalse);
-    CG_AddConsoleRows(str,console,!chat && console != &cgs.ovaChatHistory);
+    int first=console->insertIdx;
+    CG_AddConsoleRows(str,console);
+    if(chat){
+        console_t *history=&cgs.ovaChatHistory;
+        int i;
+        OVA_MeasureChat(console,first);
+        for(i=MAX(first,console->insertIdx-CONSOLE_MAXHEIGHT);i<console->insertIdx;i++){
+            int from=i%CONSOLE_MAXHEIGHT,to=history->insertIdx%CONSOLE_MAXHEIGHT;
+            Q_strncpyz(history->msgs[to],console->msgs[from],sizeof(history->msgs[to]));
+            history->msgTimes[to]=console->msgTimes[from];
+            history->indent[to]=console->indent[from];history->span[to]=console->span[from];
+            CG_InvalidateConsoleRow(history,to);
+            history->insertIdx++;
+        }
+    }else if(console==&cgs.ovaChatHistory)OVA_MeasureChat(console,first);
 }
 
 void CG_AddToSingleLineConsole(const char *str,console_t *console) {
-    CG_AddConsoleRows(str,console,qfalse);
+    CG_AddConsoleRows(str,console);
 }

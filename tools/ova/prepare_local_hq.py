@@ -856,7 +856,8 @@ def rocket_crown(chart):
             parts.extend(((b,k,c),(k,a,c)))
         result.extend(parts)
     # The two vent floors collapse onto a single atlas row. Give them
-    # their own planar UVs in the dark recess of the stock inner shell.
+    # their own planar UVs on the shaded steel beside the bore. Sampling
+    # the bore itself turns both floors black, even in direct light.
     # Split only the UV seam. All positions and the convex lips stay intact.
     if any(v[:3] == (1528,102,154) for v in verts):
         floor_indices = {}
@@ -871,7 +872,7 @@ def rocket_crown(chart):
                     x,y,z,n = verts[k]
                     floor_indices[k] = len(verts)
                     verts.append(verts[k])
-                    uv.append(((110 + (x-1460)*.16)/256, (85 + (abs(y+24)-125)*.28)/256))
+                    uv.append(((23 + (x-1460)*.095)/256, (58 + (abs(y+24)-125)*.25)/256))
             result[index] = tuple(floor_indices[k] for k in tri)
     return repack_surface(h,buf,verts,uv,result)
 
@@ -1263,6 +1264,9 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
                           "output": name, "topology": "weapon-rims-v10" if prefix else "adaptive-curvature-v2",
                           "authored_sha256": sha256(override[0]).hexdigest() if override else None}
 
+                if stock == "models/weapons2/rocketl/rocketl.md3" and override is None:
+                    inputs["topology"] = "weapon-rims-v11"
+
                 guard_animation = stock == "models/players/keel/lower.md3"
                 if guard_animation:
                     inputs["topology"] = "adaptive-curvature-v2-keel-lower-guard"
@@ -1279,6 +1283,11 @@ def prepare(installation, profile, models, *, cache_dir=None, report=lambda *_: 
             require(source_identity(source_path) == identity, "Local source changed during export")
 
         def previous_inputs(inputs):
+            if inputs["topology"] == "weapon-rims-v11":
+                return
+            # Only the generated rocket vent UVs changed in this revision.
+            yield {**inputs, "generator": {**inputs["generator"], Path(__file__).name:
+                "a76af83baef2f50d4e4c260373b0fe2a078e7a9a2a94492bf37173c95a2323e4"}}
             if inputs["topology"] == "weapon-rims-v10":
                 return
             for digest in ("14829244edcbca390838678b291552b98be58e1e3121cbbc3e0da40e418d4eea", "ff8485292fe25442c9da9bb1510e77bdc058e26aae156e44ea2e52bdee4fdb72", "bc781c6a12388c5ced87568d7e17d67d8cbffc5554d55f1e597f1a1795a44142",

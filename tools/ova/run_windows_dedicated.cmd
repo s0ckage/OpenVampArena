@@ -11,7 +11,7 @@ set provider=+set sv_ovaAssetPolicy ql +set fs_ovaPrivateQLPath "%CD%-private-ql
 set "startup=+map campgrounds"
 :ready
 if not "%~1"=="" goto custom
-bin\openvamparena.ded.x64.exe +set fs_basepath "." +set fs_basegame baseoa +set fs_game openvamparena +set dedicated 1 +set sv_pure 1 %provider% %startup%
+bin\openvamparena.ded.x64.exe +set fs_basepath "." +set fs_basegame baseoa +set fs_game openvamparena +set dedicated 1 +set sv_pure 1 +exec modules/server.cfg %provider% %startup%
 exit /b %errorlevel%
 :raceDefault
 "runtime\python\python.exe" -I -B "runtime\mapgen\src\start_server.py" race --dedicated --port 27960
@@ -20,5 +20,5 @@ exit /b %errorlevel%
 "runtime\python\python.exe" -I -B "runtime\mapgen\src\start_server.py" --dedicated --port 27960 %*
 exit /b %errorlevel%
 :custom
-bin\openvamparena.ded.x64.exe +set fs_basepath "." +set fs_basegame baseoa +set fs_game openvamparena +set dedicated 1 +set sv_pure 1 %provider% %*
+bin\openvamparena.ded.x64.exe +set fs_basepath "." +set fs_basegame baseoa +set fs_game openvamparena +set dedicated 1 +set sv_pure 1 +exec modules/server.cfg %provider% %*
 exit /b %errorlevel%

@@ -759,7 +759,7 @@ static void vk_create_swapchain( VkPhysicalDevice physical_device, VkDevice devi
 	vkLatency.reflexSwapchain = qfalse;
 	vkLatency.lastPresent = 0;
 	vkLatency.delayUs = 0;
-	vkLatency.pacing = vkLatency.driverHeld = qfalse;
+	vkLatency.pacing = vkLatency.driverHeld = vkLatency.slotBusy = qfalse;
 	if ( vk_latency_selection() == OVA_LATENCY_REFLEX ) {
 		if ( !vkLatency.sleepSemaphore ) {
 			const VkSemaphoreTypeCreateInfoKHR type = {
@@ -3813,8 +3813,13 @@ static void vk_create_shader_modules( void )
 		vk.sceneEffects.halfDofGatherShader = SHADER_MODULE( scene_effects_half_dof_gather_frag_spv );
 		vk.sceneEffects.halfDofCompositeShader = SHADER_MODULE( scene_effects_half_dof_composite_frag_spv );
 	}
-	if ( vk.sceneEffects.enabled )
+	if ( vk.sceneEffects.enabled ) {
 		vk.sceneEffects.vertexShader = SHADER_MODULE( scene_effects_vert_spv );
+		if ( !r_picmip->integer ) {
+			vk.sceneEffects.weaponVS = SHADER_MODULE( weapon_fx_vert_spv );
+			vk.sceneEffects.weaponFS = SHADER_MODULE( weapon_fx_frag_spv );
+		}
+	}
 	vk.modules.gamma_vs = SHADER_MODULE( gamma_vert_spv );
 
 	SET_OBJECT_NAME( vk.modules.gamma_fs, "gamma post-processing fragment module", VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT );
@@ -4090,6 +4095,8 @@ void vk_update_post_process_pipelines( void )
 		}
 		if ( vk.sceneEffects.enabled )
 			vk_create_post_process_pipeline( 4, glConfig.vidWidth, glConfig.vidHeight );
+		if ( vk.sceneEffects.weaponVS )
+			vk_create_post_process_pipeline( 7, glConfig.vidWidth, glConfig.vidHeight );
 		if ( vk.sceneEffects.halfDofLayout && vk_half_dof_available() ) {
 			vk_create_post_process_pipeline( 5, glConfig.vidWidth / 2, glConfig.vidHeight / 2 );
 			vk_create_post_process_pipeline( 6, glConfig.vidWidth, glConfig.vidHeight );
@@ -6080,6 +6087,10 @@ static void vk_destroy_pipelines( qboolean resetCounter )
 		qvkDestroyPipeline( vk.device, vk.capture_pipeline, NULL );
 		vk.capture_pipeline = VK_NULL_HANDLE;
 	}
+	if ( vk.sceneEffects.weaponPipeline ) {
+		qvkDestroyPipeline( vk.device, vk.sceneEffects.weaponPipeline, NULL );
+		vk.sceneEffects.weaponPipeline = VK_NULL_HANDLE;
+	}
 	if ( vk.sceneEffects.pipeline ) {
 		qvkDestroyPipeline( vk.device, vk.sceneEffects.pipeline, NULL );
 		vk.sceneEffects.pipeline = VK_NULL_HANDLE;
@@ -6328,6 +6339,9 @@ void vk_shutdown( refShutdownCode_t code )
 
 	qvkDestroyShaderModule(vk.device, vk.modules.gamma_vs, NULL);
 	qvkDestroyShaderModule(vk.device, vk.modules.gamma_fs, NULL);
+	qvkDestroyShaderModule(vk.device, vk.sceneEffects.weaponVS, NULL);
+	qvkDestroyShaderModule(vk.device, vk.sceneEffects.weaponFS, NULL);
+	vk.sceneEffects.weaponVS = vk.sceneEffects.weaponFS = VK_NULL_HANDLE;
 	qvkDestroyShaderModule(vk.device, vk.sceneEffects.vertexShader, NULL);
 	qvkDestroyShaderModule(vk.device, vk.sceneEffects.shader, NULL);
 	qvkDestroyShaderModule(vk.device, vk.sceneEffects.halfDofGatherShader, NULL);
@@ -6929,6 +6943,15 @@ void vk_create_post_process_pipeline( int program_index, uint32_t width, uint32_
 			pipeline_name = "half-resolution DOF composite pipeline";
 			blend = qfalse;
 			break;
+		case 7:
+			pipeline = &vk.sceneEffects.weaponPipeline;
+			fsmodule = vk.sceneEffects.weaponFS;
+			renderpass = vk.sceneEffects.pass;
+			layout = vk.sceneEffects.layout;
+			samples = VK_SAMPLE_COUNT_1_BIT;
+			pipeline_name = "weapon particles";
+			blend = qtrue;
+			break;
 		default: // gamma correction
 			pipeline = &vk.gamma_pipeline;
 			fsmodule = vk.modules.gamma_fs;
@@ -6969,6 +6992,7 @@ void vk_create_post_process_pipeline( int program_index, uint32_t width, uint32_
 
 	// shaders
 	set_shader_stage_desc( shader_stages+0, VK_SHADER_STAGE_VERTEX_BIT,
+		program_index == 7 ? vk.sceneEffects.weaponVS :
 		program_index == 4 || program_index == 6 ? vk.sceneEffects.vertexShader : vk.modules.gamma_vs, "main" );
 	set_shader_stage_desc( shader_stages+1, VK_SHADER_STAGE_FRAGMENT_BIT, fsmodule, "main" );
 
@@ -7119,6 +7143,10 @@ void vk_create_post_process_pipeline( int program_index, uint32_t width, uint32_
 		attachment_blend_state.blendEnable = VK_TRUE;
 		attachment_blend_state.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
 		attachment_blend_state.dstColorBlendFactor = VK_BLEND_FACTOR_CONSTANT_COLOR;
+		if ( program_index == 7 ) {
+			attachment_blend_state.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+			attachment_blend_state.colorWriteMask &= ~VK_COLOR_COMPONENT_A_BIT;
+		}
 	} else {
 		attachment_blend_state.blendEnable = VK_FALSE;
 	}
@@ -7555,11 +7583,16 @@ VkPipeline create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPassI
 			break;
 
 		case TYPE_WORLD_PARALLAX:
+			if ( vk.modules.vert.worldParallax[0] == VK_NULL_HANDLE ) {
+				vk.modules.vert.worldParallax[0] = SHADER_MODULE( vert_world_parallax );
+				vk.modules.vert.worldParallax[1] = SHADER_MODULE( vert_world_parallax_fog );
+			}
+			if ( !( def->materialMaps & VK_WORLD_MATERIAL_BAKED_DIRECTION ) &&
+			     vk.modules.frag.worldParallax[0] == VK_NULL_HANDLE ) {
+				vk.modules.frag.worldParallax[0] = SHADER_MODULE( frag_world_parallax );
+				vk.modules.frag.worldParallax[1] = SHADER_MODULE( frag_world_parallax_fog );
+			}
 			if ( def->materialMaps & VK_WORLD_MATERIAL_BAKED_DIRECTION ) {
-				if ( vk.modules.vert.worldParallax[0] == VK_NULL_HANDLE ) {
-					vk.modules.vert.worldParallax[0] = SHADER_MODULE( vert_world_parallax );
-					vk.modules.vert.worldParallax[1] = SHADER_MODULE( vert_world_parallax_fog );
-				}
 				if ( def->materialMaps & VK_WORLD_MATERIAL_PBR ) {
 					vs_module = &vk.modules.vert.worldParallax[0];
 					fs_module = world_baked_pbr_modules( def );
@@ -8094,7 +8127,8 @@ VkPipeline create_pipeline( const Vk_Pipeline_Def *def, renderPass_t renderPassI
 	spec_entries[12].offset = 11 * sizeof( int32_t );
 	spec_entries[12].size = sizeof( int32_t );
 
-	frag_spec_info.mapEntryCount = def->shader_type == TYPE_ENTITY_MATERIAL || ( def->materialMaps & ( VK_WORLD_MATERIAL_DIRECT_MAP | VK_WORLD_MATERIAL_BAKED_DIRECTION ) ) ? 12 : 11;
+	frag_spec_info.mapEntryCount = def->shader_type == TYPE_ENTITY_MATERIAL || def->shader_type == TYPE_WORLD_PARALLAX ||
+		( def->materialMaps & ( VK_WORLD_MATERIAL_DIRECT_MAP | VK_WORLD_MATERIAL_BAKED_DIRECTION ) ) ? 12 : 11;
 	frag_spec_info.pMapEntries = spec_entries + 1;
 	frag_spec_info.dataSize = sizeof( int32_t ) * frag_spec_info.mapEntryCount;
 	frag_spec_info.pData = &frag_spec_data[0];
@@ -9530,6 +9564,8 @@ static qboolean vk_has_player_model_motion( void ) {
 }
 
 
+#include "weapon_fx.inc"
+
 void vk_scene_effects( const void *drawCommand )
 {
 	vec4_t lamps[VK_SCENE_LAMPS] = {{0}};
@@ -9752,6 +9788,7 @@ void vk_scene_effects( const void *drawCommand )
 		sceneInputCount, inputs, 0, NULL );
 	qvkCmdPushConstants( commands, sceneLayout, scenePushStages, 0, sizeof(effects), &effects );
 	qvkCmdDraw( commands, 4, 1, 0, 0 );
+	if ( vk.sceneEffects.weaponPipeline && weaponCount ) VK_DrawWeapons( commands, inputs );
 	vk_end_render_pass();
 	vk_trace_pass( FRAME_TRACE_VK_SCENE, qtrue );
 
@@ -9891,18 +9928,25 @@ qboolean vk_begin_frame( void )
 
 	if ( vk.cmd->waitForFence ) {
 		if ( vk.cmd->traceFrame ) ri.FrameTraceMark( FRAME_TRACE_FENCE_BEGIN );
-		res = qvkWaitForFences( vk.device, 1, &vk.cmd->rendering_finished_fence, VK_FALSE,
-			synchronous ? 10000000000ULL : 0 );
+		if ( !synchronous && vkLatency.fenceStatus )
+			res = vkLatency.fenceStatus( vk.device, vk.cmd->rendering_finished_fence );
+		else
+			res = qvkWaitForFences( vk.device, 1, &vk.cmd->rendering_finished_fence, VK_FALSE,
+				synchronous ? 10000000000ULL : 0 );
 		if ( vk.cmd->traceFrame ) ri.FrameTraceMark( FRAME_TRACE_FENCE_END );
 		// The in-flight slot and its trace remain owned by the GPU on a miss.
-		if ( res == VK_TIMEOUT && !synchronous ) {
+		if ( !synchronous && (res == VK_NOT_READY || res == VK_TIMEOUT) ) {
+			vkLatency.slotBusy = qtrue;
 			if ( vk.cmd->traceFrame ) ri.FrameTraceMark( FRAME_TRACE_VK_FENCE_TIMEOUT );
 			return qfalse;
 		}
+		if ( res != VK_SUCCESS ) {
+			vk_check_result( synchronous || !vkLatency.fenceStatus ? "vkWaitForFences" : "vkGetFenceStatus", res );
+			return qfalse;
+		}
+		vkLatency.slotBusy = qfalse;
 		vk.cmd->waitForFence = qfalse;
-		if ( res == VK_SUCCESS ) vk_trace_collect( vk.cmd_index );
-		else vk.cmd->traceQuery = 0;
-		if ( res != VK_SUCCESS ) vk_check_result( "vkWaitForFences", res );
+		vk_trace_collect( vk.cmd_index );
 		VK_CHECK( qvkResetFences( vk.device, 1, &vk.cmd->rendering_finished_fence ) );
 	}
 

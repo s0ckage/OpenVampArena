@@ -1,0 +1,14 @@
+# OVA 1 | race | geometry, RGBA, timeline, rows, order
+v1 race race 0 any cc 0 -24 590 258 111e 5556
+0 0 100 0 4 7 0 8 25 server
+names.plain
+original
+# Replace original with the following block to use a custom panel.
+# box 0 0 4 258 712f
+# title 15 10 245 13 ffff left mono RACE___PERSONAL_BEST
+# title 314 10 236 13 ffff left mono TOP_8___MAP_RECORDS
+# racer 16 45 146 14 ffff left mono
+# best 167 45 105 14 dddf right mono
+# place 305 45 28 13 ffff left mono
+# name 340 45 118 14 ffff left mono
+# time 460 45 111 14 dddf right mono

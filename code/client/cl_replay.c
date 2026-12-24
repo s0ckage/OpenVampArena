@@ -4,6 +4,9 @@
 #include "../qcommon/cm_public.h"
 #include "../qcommon/ova_replay.h"
 #include "../qcommon/ova_highlight.h"
+#include "../../gamecode/code/qcommon/ova_module_decode.h"
+#define OVA_NAME_STYLE_IMPLEMENTATION
+#include "../../gamecode/code/qcommon/ova_name_style.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -531,6 +534,7 @@ static qboolean Replay_PublicConfig( int index ) {
 	case CS_OVA_REPLAY_LEGACY_ROUND: case CS_OVA_REPLAY_ARENA_ROUND:
 	case CS_OVA_REPLAY_ROUND_MVP: case CS_OVA_REPLAY_ROUND_WEAPONS:
 	case CS_OVA_REPLAY_MATCH_MVP: case CS_OVA_REPLAY_MATCH_WEAPONS: case CS_OVA_REPLAY_CUE:
+	case CS_OVA_MODULES:
 	case CS_OVA_REPLAY_CLASSIC_SWITCH: case CS_OVA_REPLAY_HIGHLIGHT: case CS_OVA_REPLAY_HIGHLIGHT_QUEUE:
 		return qtrue;
 	default:
@@ -567,7 +571,7 @@ static qboolean Replay_ApplyConfig( replayFrameState_t *frame, replayBytes_t *r,
 	char info[MAX_INFO_STRING];
 
 	if ( !count && !key ) return qtrue;
-	if ( count > CS_OVA_REPLAY_END ) return qfalse;
+	if ( count > CS_OVA_CAPTURE_END ) return qfalse;
 	memset( dst, 0, sizeof(*dst) );
 	dst->dataCount = 1;
 	Com_sprintf( info, sizeof(info), "\\mapname\\%s\\g_gametype\\%i\\sv_maxclients\\%i",
@@ -575,11 +579,19 @@ static qboolean Replay_ApplyConfig( replayFrameState_t *frame, replayBytes_t *r,
 	if ( !Replay_CopyConfig( dst, CS_SERVERINFO, info, strlen(info) ) ) return qfalse;
 
 	index = count ? Replay_Read16( r ) : MAX_CONFIGSTRINGS;
-	for ( i = 2; i < CS_OVA_REPLAY_END; ++i ) {
+	for ( i = 2; i < CS_OVA_CAPTURE_END; ++i ) {
 		if ( index == (unsigned)i ) {
 			if ( !Replay_PublicConfig( i ) ) return qfalse;
 			len = Replay_Read16( r );
 			value = (const char *)Replay_Take( r, len );
+			if ( i == CS_OVA_MODULES ) {
+				char policyWire[64];
+				ovaModulePolicy_t policy;
+				if ( !key || !value || len >= sizeof(policyWire) ) return qfalse;
+				memcpy( policyWire, value, len );
+				policyWire[len] = 0;
+				if ( !OVA_ReadPolicy( &policy, policyWire ) ) return qfalse;
+			}
 			if ( value && i == CS_OVA_REPLAY_HIGHLIGHT_QUEUE ) {
 				ovaHighlight_t possible[OVA_HIGHLIGHT_BOARD_COUNT];
 				if ( len >= OVA_HIGHLIGHT_BOARD_COUNT * OVA_HIGHLIGHT_TEXT ||
@@ -1601,15 +1613,29 @@ const char *CL_ArenaReplayLabel( void ) {
 	return va( "%s %d %s", kind, highlight.metric, unit );
 }
 
-void CL_ArenaReplayPlayer( char *name, int size ) {
-	if ( raceBoard.end ) {
-		Q_strncpyz( name, raceBoard.name, size );
-		Q_CleanStr( name );
-		return;
-	}
-	const char *clientInfo = liveReplay.config.stringData + liveReplay.config.stringOffsets[CS_PLAYERS + (boardReplay ? boardReplay : &mainReplay)->highlight.attacker];
-	Q_strncpyz( name, Info_ValueForKey( clientInfo, "n" ), size );
-	Q_CleanStr( name );
+/* Only read the public player label from the selected recording. The
+ * current live roster may already have reused the recorded slot. */
+static const char *CL_ClipName(int seat) {
+    if(seat<0 || seat>=MAX_CLIENTS)return "";
+    return Info_ValueForKey(liveReplay.config.stringData+
+        liveReplay.config.stringOffsets[CS_PLAYERS+seat],"n");
+}
+void CL_ArenaReplayPlayer(char *name,int size) {
+    OVA_PlainPlayerName(name,size,raceBoard.end?raceBoard.name:
+        CL_ClipName((boardReplay?boardReplay:&mainReplay)->highlight.attacker));
+}
+qboolean CL_LiveReplayPlayer(char *name,int size){
+    if(!replay.live || !replay.started || liveReplay.arena || replay.highlightFrag<0)return qfalse;
+    Q_strncpyz(name,CL_ClipName(replay.highlight.attacker),size);
+    return name[0]!=0;
+}
+
+int CL_LiveReplayLayout(int *start) {
+    *start=liveReplay.startAt;
+    if (!replay.live || !replay.started || liveReplay.arena || replay.highlightFrag<0 ||
+        !*start || *start>cl.serverTime) return 1;
+    return OVA_HighlightPairWindow(replay.highlight.kind) ||
+        replay.highlight.kind==OVA_HIGHLIGHT_MULTIKILL ? 562 : 561;
 }
 
 void CL_LiveReplayTitle( void ) {
@@ -1618,11 +1644,15 @@ void CL_LiveReplayTitle( void ) {
 	const vec4_t edge = { .30f, .24f, .25f, 1.f };
 	const qboolean playing = CL_LiveReplayPlaying();
 	int x = 428;
-	char player[MAX_NAME_LENGTH];
+	char player[OVA_NAME_PLAIN_CAPACITY];
 	int elapsed = OVA_HIGHLIGHT_TITLE_LEAD_MS;
 
 	if ( !replay.live || !replay.started || liveReplay.arena ||
 		 (replay.highlightFrag < 0 && replay.highlight.kind != OVA_HIGHLIGHT_ROUND_END) ) return;
+    if (playing && cl_replayLayoutDrawn) {
+        if (liveReplay.rank) Film_Prompt();
+        return;
+    }
 	if ( !playing ) {
 		const int64_t untilStart = (int64_t)liveReplay.startAt - cl.serverTime;
 		float remaining;
@@ -1640,9 +1670,7 @@ void CL_LiveReplayTitle( void ) {
 			va( "TOP %d    /    ROUND %d", liveReplay.rank, round ) :
 			va( "MATCH HIGHLIGHT    /    #%d", liveReplay.rank ), colorWhite );
 		if ( playing ) {
-			Q_strncpyz( player, Info_ValueForKey( liveReplay.config.stringData +
-				liveReplay.config.stringOffsets[CS_PLAYERS + replay.highlight.attacker], "n" ), sizeof(player) );
-			Q_CleanStr( player );
+            OVA_PlainPlayerName(player,sizeof(player),CL_ClipName(replay.highlight.attacker));
 			SCR_FillRect( x, 42, 196, 20, panel );
 			SCR_DrawLabelBox( x+6, 46, 184, qtrue, player, colorWhite );
 		}
@@ -1658,9 +1686,7 @@ void CL_LiveReplayTitle( void ) {
 		const char *letter;
 		int width = 0, captionWidth;
 
-		const char *clientInfo = liveReplay.config.stringData +
-			liveReplay.config.stringOffsets[CS_PLAYERS + replay.highlight.attacker];
-		Q_strncpyz( player, Info_ValueForKey( clientInfo, "n" ), sizeof(player) );
+        OVA_PlainPlayerName(player,sizeof(player),CL_ClipName(replay.highlight.attacker));
 		for ( letter = player; *letter; ) {
 			if ( Q_IsColorString( letter ) ) letter += 2;
 			else {

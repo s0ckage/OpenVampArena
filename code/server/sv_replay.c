@@ -35,7 +35,7 @@
 #define REPLAY_ROUND_OFFER_MSEC 6500
 #define REPLAY_INTERMISSION_TAIL 15000
 #define REPLAY_BOARD_INTERMISSION_TAIL 45000
-#define REPLAY_REVIEW_LIMIT (OVA_MATCH_REVIEW_MS + OVA_PODIUM_LIMIT_MS)
+#include "../../gamecode/code/qcommon/ova_module_decode.h"
 /* Basic frag rewards and the match cue can occupy the voice channel even
  * when the server has no recent extended award events to budget. */
 #define REPLAY_HIGHLIGHT_LEAD 4000
@@ -189,6 +189,8 @@ static struct {
 	int match;
 	int lastKey;
 	int intermissionAt;
+	int reviewLimit;
+	ovaModulePolicy_t policy;
 	int64_t highlightStartAt;
 	int reviewDelay;
 	qboolean reviewRecording;
@@ -1103,6 +1105,9 @@ int SV_ReplayState( int phase, int match, int gametype, int round, int roundStar
 		++replay.serial;
 		replay.attempted = qtrue;
 		replay.active = qtrue;
+		OVA_ReadPolicy( &replay.policy, sv.configstrings[CS_OVA_MODULES] );
+		replay.reviewLimit = replay.policy.introMs + replay.policy.matchMvpMs +
+			replay.policy.rankMs + replay.policy.scoreMs + OVA_PODIUM_LIMIT_MS;
 		replay.beginning = qtrue;
 		replay.firstTime = sv.time;
 		replay.highlight[0] = '\0';
@@ -1242,6 +1247,7 @@ static qboolean Replay_PublicConfig( int index ) {
 	case CS_OVA_REPLAY_CLASSIC_SWITCH:
 	case CS_OVA_REPLAY_HIGHLIGHT:
 	case CS_OVA_REPLAY_HIGHLIGHT_QUEUE:
+	case CS_OVA_MODULES:
 		return qtrue;
 	default:
 		return qfalse;
@@ -1285,6 +1291,12 @@ static void Replay_ConsiderHighlight( const char *value ) {
 		 clip.kind == OVA_HIGHLIGHT_ROUND_END || clip.impact != sv.time ||
 		 !replay.playerSince[clip.attacker] || sv.time > INT_MAX - 6000 ||
 		 replay.playerConnection[clip.attacker] != svs.clients[clip.attacker].lastConnectTime ) return;
+
+	/* Categorise verified events only. Race and end-of-round cuts have
+	 * independent entry points and do not participate in the podium. */
+	if ( !(replay.policy.flags & OVA_MOD_HIGHLIGHT) ||
+		 !(replay.policy.flags & ((OVA_HighlightPairWindow(clip.kind) ||
+		     clip.kind == OVA_HIGHLIGHT_MULTIKILL) ? OVA_MOD_SERIES : OVA_MOD_POTM)) ) return;
 
 	/* Expand from the verified shot, bounded by this life, round and the
 	 * decoder window. Never pull warmup or a previous occupant into a cut. */
@@ -1516,7 +1528,7 @@ static qboolean Replay_CaptureConfig( replayFrame_t *frame ) {
 	frame->configCount = 0;
 	frame->configBytes = 0;
 
-	for ( index = 0; index < CS_OVA_REPLAY_END; ++index ) {
+	for ( index = 0; index < CS_OVA_CAPTURE_END; ++index ) {
 		const char *value;
 		size_t len;
 		byte *dst;
@@ -1524,7 +1536,19 @@ static qboolean Replay_CaptureConfig( replayFrame_t *frame ) {
 		if ( key ? !Replay_PublicConfig( index ) : !(replay.dirty[index / 32] & (1u << (index % 32))) ) {
 			continue;
 		}
-		value = Replay_PresentationValue( index );
+		/* Policy is immutable for the map. Emit only a validated, non-stock
+		 * override on keyframes. Legacy recordings keep their existing layout. */
+		if ( index == CS_OVA_MODULES ) {
+			static const ovaModulePolicy_t defaults = OVA_POLICY_DEFAULT;
+			if ( !key || !memcmp( &replay.policy, &defaults, sizeof(defaults) ) ) continue;
+			Com_sprintf( appearance, sizeof(appearance), "1 %i %i %i %i %i %i %i %i",
+				replay.policy.flags, replay.policy.roundMvpMs, replay.policy.matchMvpMs,
+				replay.policy.rankMs, replay.policy.introMs, replay.policy.scoreMs,
+				replay.policy.board, replay.policy.accuracy );
+			value = appearance;
+		} else {
+			value = Replay_PresentationValue( index );
+		}
 		if ( !value ) value = sv.configstrings[index];
 		if ( !value || (key && !*value) ) {
 			continue;
@@ -1562,7 +1586,7 @@ static void Replay_ScheduleHighlight( void ) {
 	int i;
 	replay.intermissionAt = sv.time;
 	replay.highlightStartAt = (int64_t)sv.time + (replay.reviewRecording ?
-		OVA_MATCH_INTRO_MS + OVA_MATCH_PANELS_MS + OVA_HIGHLIGHT_TITLE_LEAD_MS : REPLAY_HIGHLIGHT_LEAD);
+		replay.policy.introMs + replay.policy.matchMvpMs + replay.policy.rankMs + OVA_HIGHLIGHT_TITLE_LEAD_MS : REPLAY_HIGHLIGHT_LEAD);
 	/* Allow queued live rewards and match speech to clear before a shared start.
 	 * Clients still check their actual locally loaded voices before playing. */
 	for ( i = 0; i < sv.maxclients; ++i ) {
@@ -1639,7 +1663,7 @@ void SV_ReplayCapture( void ) {
 	}
 	if ( replay.intermissionAt ) {
 		const int tail = replay.boardCount ? REPLAY_BOARD_INTERMISSION_TAIL : REPLAY_INTERMISSION_TAIL;
-		finish = replay.reviewRecording ? sv.time - replay.intermissionAt >= REPLAY_REVIEW_LIMIT :
+		finish = replay.reviewRecording ? sv.time - replay.intermissionAt >= replay.reviewLimit :
 			sv.time >= MAX( (int64_t)replay.intermissionAt + tail, replay.highlightStartAt + OVA_HIGHLIGHT_MAX_MSEC );
 	}
 	frame = Replay_Reserve( replay.finishing || finish );
@@ -1673,7 +1697,9 @@ void SV_ReplayCapture( void ) {
 	if ( frame->flags & REPLAY_KEY ) {
 		replay.lastKey = sv.time;
 	}
-	if ( !replay.intermissionAt ) Replay_CheckHighlights( replay.finishing );
+	if ( !replay.intermissionAt ) {
+		if ( replay.policy.flags & OVA_MOD_HIGHLIGHT ) Replay_CheckHighlights( replay.finishing );
+	}
 	else frame->flags |= REPLAY_TAIL;
 	if ( replay.finishing ) {
 		frame->flags |= REPLAY_CLIPS;
