@@ -280,10 +280,16 @@ vec3 weaponIllumination(vec3 origin, vec2 inner) {
         vec3 p=uintBitsToFloat(a.xyz);
         vec3 span=uintBitsToFloat(b.xyz)-p;
         if(a.w>0u) {
-            float u=clamp(dot(origin-p,span)/max(.001,dot(span,span)),0.,1.);
-            vec3 nearPoint=p+span*u;
-            float power=1.-smoothstep(0.,124.,length(nearPoint-origin));
-            if(power>0. && nearPoint.z>16.) {
+            // Points have identical endpoints. Avoid projecting onto a null segment.
+            vec3 nearPoint=p;
+            if(any(notEqual(a.xyz,b.xyz))) {
+                float u=clamp(dot(origin-p,span)/max(.001,dot(span,span)),0.,1.);
+                nearPoint+=span*u;
+            }
+            vec3 offset=nearPoint-origin;
+            float d2=dot(offset,offset);
+            if(d2<124.*124. && nearPoint.z>16.) {
+                float power=1.-smoothstep(0.,124.,sqrt(d2));
                 vec2 loc=projectedUV(nearPoint);
                 vec3 mid=mix(nearPoint,origin,.5);
                 if(all(greaterThan(loc,inner)) && all(lessThan(loc,1.-inner)) &&
@@ -307,9 +313,12 @@ vec3 weaponReflection(vec3 origin, vec3 ray, vec2 inner, float roughness) {
         if(a.w>=256u || b.w==0u) break;
         vec3 p=uintBitsToFloat(a.xyz);
         vec3 span=uintBitsToFloat(b.xyz)-p;
-        vec3 side=span-ray*dot(span,ray);
-        float t=clamp(dot(origin-p,side)/max(.0001,dot(side,side)),0.,1.);
-        vec3 emitter=p+t*span;
+        vec3 emitter=p;
+        if(any(notEqual(a.xyz,b.xyz))) {
+            vec3 side=span-ray*dot(span,ray);
+            float t=clamp(dot(origin-p,side)/max(.0001,dot(side,side)),0.,1.);
+            emitter+=t*span;
+        }
         vec3 delta=emitter-origin;
         float reach=dot(ray,delta);
         if(reach<1. || reach>896. || emitter.z<max(16.,camera.projectionZ.z)) continue;
@@ -321,8 +330,10 @@ vec3 weaponReflection(vec3 origin, vec3 ray, vec2 inner, float roughness) {
         if(sourceRadius<=0.) continue;
         float spread=min(14.,reach*(.008+.048*roughness*roughness));
         float radius=sourceRadius+spread;
-        float dist=length(delta-reach*ray)/radius;
-        if(dist>2.5) continue;
+        vec3 residual=delta-reach*ray;
+        float gap2=dot(residual,residual);
+        if(gap2>6.25*radius*radius) continue;
+        float dist2=gap2/(radius*radius);
         vec2 source=projectedUV(emitter);
         if(any(lessThan(source,inner))||any(greaterThan(source,1.-inner))) continue;
         float depth=viewDistance(source);
@@ -336,7 +347,7 @@ vec3 weaponReflection(vec3 origin, vec3 ray, vec2 inner, float roughness) {
             vec3 tint=unpackUnorm4x8(b.w).rgb;
             float coverage=sourceRadius/radius;
             float energy=segment ? .33*coverage : .83*coverage*coverage;
-            float falloff=exp2(-2.1*dist*dist)+.12*exp2(-.9*dist*dist);
+            float falloff=exp2(-2.1*dist2)+.12*exp2(-.9*dist2);
             light+=tint*energy*falloff*(1.-smoothstep(480.,896.,reach));
         }
     }

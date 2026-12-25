@@ -662,3 +662,5 @@ Diffuse sky shafts follow projected world up, with soft aperture attenuation. Ve
 The Vulkan pass reuses up to six pairs of projected light slots for additive sources. Eight nearby lamp candidates retain priority. Visible beam lighting uses scene depth independently of the specular surface response. Off is 0, Classic 1 and Modern 2. The modern blood option uses the existing droplet pool with up to 16 close mesh submissions per client frame. Wet surfaces, collisions and sleeping fragments remain in their original systems.
 
 The client marks modern missile smoke for the weapon batch. The fragment shader shapes each puff against scene depth. Classic sprites remain the fallback. Adhering fragments may shed timed drops through the existing pool.
+
+The fire trail pool skips idle frames, rearming on the first new trajectory. Identical packed emitter endpoints skip segment projection. Squared-distance rejection retains the same light and reflection radii.

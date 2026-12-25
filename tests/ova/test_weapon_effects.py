@@ -12,6 +12,17 @@ EDITOR = runpy.run_path(str(LAUNCHER / "desktop_editor.py"))
 
 
 class WeaponEffects(unittest.TestCase):
+    def test_empty_trail_pool_and_point_emitters(self):
+        trail = (ROOT / "gamecode/code/cgame/ova_fire_missile_trail.inc").read_text()
+        draw = trail.split("void CG_AddFireMissileTrails(void)", 1)[1]
+        self.assertLess(draw.index("if (!fireTrailsActive) return"), draw.index("for ("))
+        self.assertLess(draw.index("fireTrailsActive = qfalse"), draw.index("fireTrailsActive = qtrue"))
+        self.assertIn("fireTrailsActive = qtrue", trail.split("trail->updatedAt = cg.time")[0])
+        shader = (ROOT / "code/renderervk/shaders/scene_effects.frag").read_text()
+        self.assertEqual(shader.count("if(any(notEqual(a.xyz,b.xyz)))"), 2)
+        self.assertIn("gap2>6.25*radius*radius", shader)
+        self.assertIn("viewDistance(projectedUV(q))", shader)
+
     def test_surface_contact_and_visibility(self):
         vk = ROOT / "code/renderervk"
         local = (ROOT / "gamecode/code/cgame/cg_localents.c").read_text()

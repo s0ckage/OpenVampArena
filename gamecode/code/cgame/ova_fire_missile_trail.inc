@@ -14,7 +14,11 @@ typedef struct {
 #define OVA_FIRE_TRAIL_CAPACITY 48
 static ovaFireTrail_t fireTrails[OVA_FIRE_TRAIL_CAPACITY];
 
+static qboolean fireTrailsActive;
+
 void CG_ClearFireMissileTrails(void) {
+    if (!fireTrailsActive) return;
+    fireTrailsActive = qfalse;
     memset(fireTrails, 0, sizeof(fireTrails));
 }
 
@@ -40,6 +44,7 @@ static void CG_TrackFireMissileTrail(centity_t *ent, qboolean grenade, int impac
         trail->scale = CG_RaceActorVisualScale(CG_MissileOwner(ent));
         trail->active = qtrue;
     }
+    fireTrailsActive = qtrue;
     trail->updatedAt = cg.time;
     trail->stopped = impact > 0 && impact <= cg.time;
     trail->endTime = trail->stopped ? impact : cg.time;
@@ -181,12 +186,15 @@ static void CG_DrawFireMissileTrail(const ovaFireTrail_t *trail, float opacity) 
 }
 
 void CG_AddFireMissileTrails(void) {
-    const float opacity = Com_Clamp(0.0f, 1.0f, cg_ovaFireTrailOpacity.value * .01f);
+    float opacity;
     int i;
+    if (!fireTrailsActive) return;
+    opacity = Com_Clamp(0.0f, 1.0f, cg_ovaFireTrailOpacity.value * .01f);
     if (cg_ovaMissileTrail.integer != 3 || opacity <= 0.0f) {
         CG_ClearFireMissileTrails();
         return;
     }
+    fireTrailsActive = qfalse;
     for (i = 0; i < (int)(sizeof(fireTrails)/sizeof(fireTrails[0])); ++i) {
         ovaFireTrail_t *trail = &fireTrails[i];
         if (!trail->active) continue;
@@ -195,6 +203,7 @@ void CG_AddFireMissileTrails(void) {
             continue;
         }
         if (trail->updatedAt < cg.time) trail->stopped = qtrue;
+        fireTrailsActive = qtrue;
         CG_DrawFireMissileTrail(trail, opacity);
     }
 }

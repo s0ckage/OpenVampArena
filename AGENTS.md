@@ -30,3 +30,5 @@ Verify Campgrounds roof pitch changes in motion and both sides of the local rock
 Keep cg_modernBlood, cg_gibStyle and cg_rocketHeat independently selectable. Preserve the thin lightning core, projectile opacity, existing trail settings, and a strictly classic OverQuake client.
 
 Keep modern projectile smoke in the existing batched depth-tested path. Exercise both visual modes and the disabled case before publishing.
+
+Measure frame intervals and hardware load separately from simulation, transport and input. Keep diagnostic builds, telemetry and fixture content outside distributions.

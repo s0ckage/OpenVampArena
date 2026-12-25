@@ -500,3 +500,5 @@ Check Campgrounds from the bridge at level and upward pitch, then inspect both r
 Verify cg_modernBlood on and off near steps, walls and ceilings. Test the local profile after changing dynamic light mode alone. Check projectile trails through a bounce, compare multiple emitter opacity and verify the spectator view.
 
 Verify crossing trails, a grenade bounce, smoke against geometry and delayed wall drops in an isolated game. Exclude all test VMs from both packages.
+
+Compare the same camera, cap and effect sequence with the reference before accepting rendering optimizations. Include an empty trail pool, reactivation, projectiles, beam occlusion and concurrent impacts.
